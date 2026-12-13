@@ -1,0 +1,13 @@
+[Unit]
+Description=Note that this kernel starts well
+RequiresMountsFor=/boot
+After=multi-user.target
+
+[Service]
+ExecStart=/bin/sh -c "sleep 20; exec gs-boot-ok"
+# Shut down before that? A system that shuts down properly came up properly.
+ExecStopPost=/usr/sbin/gs-boot-ok
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

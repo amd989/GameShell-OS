@@ -1,0 +1,4 @@
+#!/usr/bin/python3
+import sys
+from gsbase import bootstate
+sys.exit(bootstate.main_install(sys.argv[1:]))
