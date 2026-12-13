@@ -6,12 +6,13 @@ Owner's GameShell: AP6212A Wi-Fi/Bluetooth, no working battery. Filled in as the
 
 | What | Result |
 | --- | --- |
-| `gs-check` | |
-| Heat test (`heat.py`, 10 minutes, four cores) | |
-| Time to the menu (`systemd-analyze`) | |
-| Memory free | |
-| Broken new kernel falls back to the old one | |
-| Update over SSH | |
+| `gs-check` | Nothing bad, on kernels gs1 and gs3. Battery not detected, as expected |
+| Heat test (`heat.py`, 10 minutes, four cores) | PASS. 31 °C to 59 °C at 1008 MHz, still rising slowly at the end. It never reached 75 °C, so slowing down was shown by asking for it (120 MHz), not by heat |
+| Time to the menu (`systemd-analyze`) | 17 to 18 s (kernel 3 s), without the time before Linux. A restart over SSH takes 42 to 45 s until SSH answers |
+| Memory free | 924 of 1000 MB at the menu |
+| Broken new kernel falls back to the old one | Yes, by itself, 53 s after the restart. Repairing it did not stick at first: `gs-boot-ok` put the old choice back at shutdown. Fixed in gs-base 0.1.2, and break, fall back, repair was repeated on the device |
+| Update over SSH | gs1 to gs3 and gs-base 0.1.1 to 0.1.2, gs1 kept as `prev`. With no TV plugged in, gs3 (which knows HDMI) stays on the screen |
+| Power button | Short press shuts down, next press boots (seen by the owner). No logo yet: stage 3 |
 
 ## Questions that could change the design
 
