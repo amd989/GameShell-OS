@@ -1,0 +1,24 @@
+#!/bin/sh
+# Everything needed to see how the hardware came up, onto the FAT partition.
+mount -t debugfs none /sys/kernel/debug 2>/dev/null
+s() { echo; echo "===== $*"; }
+{
+	date; uname -a; cat /proc/cmdline; uptime
+	s xz round trip "(one report says Debian 13's xz breaks on this board)"
+	t=$(mktemp -d); head -c 16000000 /dev/urandom > $t/a; tar -C /usr/lib -cf - python3 2>/dev/null | head -c 32000000 >> $t/a
+	if xz -T4 -1 -k $t/a && xz -dc $t/a.xz | cmp - $t/a; then echo OK; else echo FAILED; fi; rm -rf $t
+	s tests; cat /run/gs-test.txt
+	s display; cat /sys/kernel/debug/dri/*/state; cat /sys/class/drm/*/modes; grep . /sys/class/backlight/*/*brightness
+	s clocks; cat /sys/kernel/debug/clk/clk_summary
+	s pins; grep -E 'PB2 |PC0 |PC2 |PC3 |PD|PH1 |PL2 |PL3 ' /sys/kernel/debug/pinctrl/*/pinmux-pins
+	s gpio; cat /sys/kernel/debug/gpio
+	s power; grep . /sys/class/power_supply/*/uevent; cat /sys/kernel/debug/regulator/regulator_summary
+	s input; cat /proc/bus/input/devices
+	s sound; cat /proc/asound/cards; amixer -c0 contents
+	s network; ip -br addr; iw dev; rfkill
+	s thermal and cpu; cat /sys/class/thermal/thermal_zone*/temp; cat /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq
+	s deferred; cat /sys/kernel/debug/devices_deferred
+	s units; systemctl --failed --no-pager; free -m
+	s dmesg; dmesg
+} > /boot/gs-log.txt 2>&1
+sync

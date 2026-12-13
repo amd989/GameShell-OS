@@ -1,0 +1,20 @@
+#!/bin/sh
+# Boot: Wi-Fi and SSH from the card's FAT partition, if the user asked for them.
+val() { tr -d '\r' < /boot/wifi.txt | sed -n "s/^$1=//p" | head -1; }
+if [ -f /boot/wifi.txt ]; then
+	f=/etc/NetworkManager/system-connections/card.nmconnection
+	umask 077
+	printf '[connection]\nid=card\ntype=wifi\n[wifi]\nmode=infrastructure\nssid=%s\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=%s\n[ipv4]\nmethod=auto\n[ipv6]\nmethod=auto\n' \
+		"$(val ssid)" "$(val psk)" > "$f"
+	umask 022
+	modprobe cfg80211
+	c=$(val country); [ -n "$c" ] && iw reg set "$c"
+fi
+if [ -f /boot/ssh-key.txt ]; then
+	ssh-keygen -A >/dev/null
+	install -d -m 700 -o gs -g gs /home/gs/.ssh
+	tr -d '\r' < /boot/ssh-key.txt > /home/gs/.ssh/authorized_keys
+	chown gs:gs /home/gs/.ssh/authorized_keys; chmod 600 /home/gs/.ssh/authorized_keys
+	systemctl start --no-block ssh
+fi
+exit 0
