@@ -1,0 +1,15 @@
+[Unit]
+Description=Games part of the card
+RequiresMountsFor=/boot
+After=systemd-udev-trigger.service local-fs.target
+Before=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/gs-card
+# a big card takes a while to check after a power cut
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target
