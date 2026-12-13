@@ -1,0 +1,4 @@
+#!/usr/bin/python3
+import sys
+from gsbase import update
+sys.exit(update.main(sys.argv[1:]))
