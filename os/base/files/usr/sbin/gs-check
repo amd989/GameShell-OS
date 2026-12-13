@@ -1,0 +1,4 @@
+#!/usr/bin/python3
+import sys
+from gsbase import check
+sys.exit(check.main())
