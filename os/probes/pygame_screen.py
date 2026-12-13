@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Can pygame draw without a desktop, as user cpi, and hand the screen to another program and back?
 As root: apt-get install -y python3-pygame; python3 pygame_screen.py   (starts itself as a service on tty1)"""
-import os, subprocess, sys, time
+import glob, os, subprocess, sys, time
 
 if "inner" not in sys.argv:
     subprocess.run(["systemctl", "stop", "gs-test"])
@@ -34,8 +34,9 @@ def draw(seconds, colour):
     return fps
 
 
+card = next("/dev/dri/" + os.path.basename(c) for c in glob.glob("/sys/class/drm/card[0-9]") if "sun4i" in os.path.realpath(c + "/device/driver"))
 first = draw(60, (255, 200, 0))
-print("other program:", subprocess.run(["kmscube", "-c", "300"], stdin=sys.stdin, capture_output=True, text=True).stdout.strip().splitlines()[-1:], flush=True)
+print("other program:", subprocess.run(["kmscube", "-D", card, "-c", "300"], stdin=sys.stdin, capture_output=True, text=True).stdout.strip().splitlines()[-1:], flush=True)
 second = draw(10, (0, 200, 255))
 mem = next(int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.startswith("VmRSS"))
 print("memory %d MB" % mem)
