@@ -23,9 +23,33 @@ Owner's GameShell: AP6212A Wi-Fi/Bluetooth, no working battery. Filled in as the
 | pygame without a desktop | Works, as user `cpi`, and hands the screen to another program and back. Keypad not tried yet | 59.6 frames a second for 60 s, 59.4 after the hand-over, longest gap 78 ms, 56 MB of memory (limit set: 60) | Usable for the launcher. Keep an eye on memory |
 | RetroArch without a desktop | Debian's own build (1.20.0) draws straight on the screen, as user `cpi`. Sound not judged by ear yet: the test game is silent | Game Boy (gambatte) with 2048-gb (zlib license, github.com/Sanqui/2048-gb, built from source): 59.5 to 59.8 frames a second in one-minute runs, full speed over five minutes, 45 °C at most, 2 sound dropouts in five minutes. 170 packages, about 1.1 GB on the card | Debian's build will do. Its keyboard shortcuts sit on our buttons (B pauses, LK1 restarts, LK5 runs fast): clear them in our settings. The button layout is 0.5's |
 | Sleep and waking up | Works from kernel gs5 on. Before, the board description did not say that Wi-Fi keeps its power, and Wi-Fi was dead after waking (`-110`) | Ten sleeps of 20 s in a row: keypad and network back within 2 s each time, backlight and sound card there. Then a sleep of over four hours, ended with a short press of the power button (by the owner): keypad back at once, network after 6 s, 36 °C. Only light sleep (`s2idle`); power use not measured. The clock programs see does not stop, because this chip has no idle driver (`cpuidle`), so after a long sleep systemd thought the log service had hung and restarted it | Possible as the optional extra of stage 6. To solve there: the clock during sleep, so that systemd does not restart services (those with a 3 minute watchdog: log, login, time, udev) |
-| Bluetooth sound: PipeWire or bluez-alsa | | | |
+| Bluetooth sound: PipeWire or bluez-alsa | Both play to the owner's headset, five minutes each, as a service without a desktop. **Both have cuts now and then** (owner: PipeWire "cut off a couple times", bluez-alsa more at the beginning, then normal, and much louder). See below | Processor, all four cores: PipeWire 15 %, bluez-alsa 5 %. The chip had no address of its own (`AA:AA:AA:AA:AA:AA`); gs-base 0.1.4 gives it one | PipeWire, for now: it can move sound that is already playing between speaker, headphones, HDMI and Bluetooth. It needs two things from us: `monitor.bluez.seat-monitoring = disabled` (else no Bluetooth for a service), and a description of our sound chip (it takes the speaker for unplugged and offers no output). If that fails or costs too much: bluez-alsa |
 | Planet-Busters | | | |
 | A browser for GSPLauncher | | | |
+
+### Cuts in Bluetooth sound
+
+Wi-Fi and Bluetooth share one chip and both use 2.4 GHz. `bluetooth_link.py` measures how long each sound packet waits
+for the radio, a minute per line (bluez-alsa, about 5,100 to 5,300 packets a minute). The headset lay next to the
+GameShell. Packets that waited over 0.2 s:
+
+| Wi-Fi | First run | With the Raspberry Pi's three lines | Afterwards, without them |
+| --- | --- | --- | --- |
+| Connected, idle | 106 | 130 | 0 |
+| Looking for networks | 521 | 441 | |
+| Downloading | 1,583 | 1,522 | |
+| Off | 0 | 0 | |
+| Connected, idle again | 222 | 0 | |
+| Connected, power saving off | | | 0 |
+
+- With Wi-Fi off it was perfect every time, also between two bad minutes. So the cuts need our own Wi-Fi.
+- With Wi-Fi idle they come and go, on the same network, channel and signal. The cause of that is not known.
+- The three lines (`btc_mode=1`, `btc_params1=0x7530`, `btc_params8=0x4e20` in the Wi-Fi settings file) are neither
+  proven nor ruled out, because good and bad minutes also took turns without them. Not used.
+- Wi-Fi suffers too: while sound played, SSH often did not get through and downloads hung for minutes.
+- To do when Bluetooth gets its settings screen: try changes in turns (A, B, A, B), several times each. Candidates: the
+  three lines, the missing Bluetooth patch file for chip A1 at 26 MHz, no looking for networks while sound plays.
+  First check on the 0.5 card whether it has the same cuts.
 
 ## 0.5, for comparison
 
