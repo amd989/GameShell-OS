@@ -41,7 +41,13 @@ def installed(boot, tmp_path, *releases, good=True):
     for r in releases:
         install_kernel(boot, source(tmp_path, r), r)
         if good:
-            mark_ok(boot, "gs.kernel=new")
+            mark_ok(boot, "gs.kernel=new", r)
+
+
+def fell_back(boot, running):
+    """"new" used up its two starts, so U-Boot started "prev", and the system confirms that."""
+    (boot / "try1").touch(), (boot / "try2").touch()
+    return mark_ok(boot, "gs.kernel=prev", running)
 
 
 def test_first_install(boot, tmp_path):
@@ -70,24 +76,51 @@ def test_a_kernel_that_never_started_does_not_become_the_fallback(boot, tmp_path
 def test_good_start_clears_the_try_files(boot, tmp_path):
     installed(boot, tmp_path, "A", good=False)
     (boot / "try1").touch(), (boot / "try2").touch()
-    assert mark_ok(boot, "quiet gs.kernel=new x") == "new"
+    assert mark_ok(boot, "quiet gs.kernel=new x", "A") == "new"
     assert not (boot / "try1").exists() and not (boot / "try2").exists()
     assert read_settings(boot)["kernel"] == "new"
 
 
 def test_failed_new_kernel_is_not_tried_again(boot, tmp_path):
     installed(boot, tmp_path, "A", "B")
-    (boot / "try1").touch(), (boot / "try2").touch()
-    assert mark_ok(boot, "gs.kernel=prev") == "prev"
+    assert fell_back(boot, "A") == "prev"
     assert read_settings(boot)["kernel"] == "prev" and not (boot / "try1").exists()
+    assert not (boot / "kernel/new/ok").exists()
 
 
 def test_next_install_tries_new_again_and_drops_the_broken_one(boot, tmp_path):
     installed(boot, tmp_path, "A")
     installed(boot, tmp_path, "B", good=False)
-    mark_ok(boot, "gs.kernel=prev")                     # B failed, A is running
+    fell_back(boot, "A")                                # B failed, A is running
     install_kernel(boot, source(tmp_path, "C"), "C")
     assert read_settings(boot)["kernel"] == "new" and not (boot / "try1").exists()
+    assert (release(boot, "new"), release(boot, "prev")) == ("C", "A")
+
+
+# gs-boot-ok runs a second time at shutdown, when an update may have put another kernel in "new" since the start
+
+@pytest.mark.parametrize("repair", ["B", "C"])
+def test_shutdown_after_an_update_on_prev_keeps_the_choice(boot, tmp_path, repair):
+    installed(boot, tmp_path, "A", "B")
+    fell_back(boot, "A")
+    install_kernel(boot, source(tmp_path, repair), repair)
+    assert mark_ok(boot, "gs.kernel=prev", "A") == "prev"
+    assert read_settings(boot)["kernel"] == "new"
+
+
+def test_shutdown_without_an_update_stays_on_prev(boot, tmp_path):
+    installed(boot, tmp_path, "A", "B")
+    fell_back(boot, "A")
+    mark_ok(boot, "gs.kernel=prev", "A")
+    assert read_settings(boot)["kernel"] == "prev"
+
+
+def test_shutdown_after_an_update_does_not_confirm_the_kernel_that_never_ran(boot, tmp_path):
+    installed(boot, tmp_path, "A")
+    install_kernel(boot, source(tmp_path, "B"), "B")
+    mark_ok(boot, "gs.kernel=new", "A")                 # A is still the one running
+    assert not (boot / "kernel/new/ok").exists()
+    install_kernel(boot, source(tmp_path, "C"), "C")
     assert (release(boot, "new"), release(boot, "prev")) == ("C", "A")
 
 
@@ -136,7 +169,7 @@ def cut_after(monkeypatch, n):
 def test_power_cut_at_any_step_leaves_a_bootable_card(boot, tmp_path, cut, running, monkeypatch):
     installed(boot, tmp_path, "A", "B")
     if running == "prev":
-        mark_ok(boot, "gs.kernel=prev")
+        fell_back(boot, "A")
     with monkeypatch.context() as m:
         cut_after(m, cut)
         with suppress(PowerCut):

@@ -105,14 +105,16 @@ def install_kernel(boot, source, release):
     fs.sync()
 
 
-def mark_ok(boot, cmdline):
-    """The system is up: forget the failed starts, and stop trying a kernel that did not make it."""
+def mark_ok(boot, cmdline, release):
+    """The system is up: forget the failed starts, and stop trying a kernel that did not make it.
+
+    Also runs at shutdown. An update may have replaced "new" by then, and that one has not had its chance yet."""
     running = "prev" if "gs.kernel=prev" in cmdline.split() else "new"
     if running == "prev":
-        ok = boot / "kernel/new/ok"
-        fs.unlink(ok)
-        write_settings(boot, kernel="prev")
-    elif (boot / "kernel/new").exists():
+        if (boot / "try2").exists():            # installing a kernel removes it
+            fs.unlink(boot / "kernel/new/ok")
+            write_settings(boot, kernel="prev")
+    elif _release(boot / "kernel/new") == release:
         fs.write(boot / "kernel/new/ok", b"")
     for t in ("try1", "try2"):
         fs.unlink(boot / t)
@@ -132,7 +134,7 @@ def install_script(boot, source):
 
 
 def main_ok():
-    print("running kernel:", mark_ok(BOOT, Path("/proc/cmdline").read_text()))
+    print("running kernel:", mark_ok(BOOT, Path("/proc/cmdline").read_text(), os.uname().release))
     return 0
 
 
