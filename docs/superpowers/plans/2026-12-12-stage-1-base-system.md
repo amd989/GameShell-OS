@@ -10,6 +10,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-gameshell-os-design.md`, stage 1 under "Order of work".
 
+**Elsewhere:** `Code/Kernel/v0.6/*` and the mainboard schematic are in [clockworkpi/GameShell](https://github.com/clockworkpi/GameShell).
+The plan was started in a fork of it and moved here on 2026-12-13.
+
 ## Global Constraints
 
 - Nothing under `spike/` is changed; needed files are copied into `os/` with their credits.
@@ -23,7 +26,7 @@
 - **No emulator runs on the device before Task 3's heat check has passed on it.**
 - SSH is off unless a public key file is on part 1.
 - No em dashes in any text. Commits follow Conventional Commits.
-- Work on branch `feat/os-base`. Nothing is pushed unless the owner asks.
+- Work on branch `feat/os-base`. Nothing is pushed until the owner says it is ready.
 - The owner's checks are marked **OWNER**. There are two main sessions, in Tasks 7 and 13. In between, Tasks 10, 11 and 12 need them to swap the card, plug in a TV, pair a Bluetooth device and copy one folder; ask for these together.
 - Later stages, not this one: the USB network service and its Gateway page (only the kernel part is built here), RetroArch builds, the launcher, the public repository and the real signing key.
 

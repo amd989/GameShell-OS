@@ -4,6 +4,9 @@ Status: approved by the owner on 2026-12-12. Nothing here is built yet, except t
 
 In this document **Owner** marks what the owner decided. **Call** marks a choice made for them, open to change.
 
+**Repository:** this is GameShell-OS, separate from ClockworkPi's hardware and documentation repository. Files named
+`Code/...` and `clockwork_*.pdf` are in [clockworkpi/GameShell](https://github.com/clockworkpi/GameShell). License: GPL-3.0. (Owner)
+
 ## Why
 
 The GameShell is a good little machine with an abandoned system: ClockworkOS 0.5 dates from January 2020, and the
