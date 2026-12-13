@@ -1,0 +1,78 @@
+drm/sun4i: rgb: let an IT66121 HDMI chip hang on the RGB output
+
+The bridge insists that its user makes the connector, and on a reset line that the GameShell ties to the
+reset of the whole board.
+
+diff -ru a/drivers/gpu/drm/bridge/Kconfig b/drivers/gpu/drm/bridge/Kconfig
+--- a/drivers/gpu/drm/bridge/Kconfig	2026-12-13 04:53:27.826382341 +0000
++++ b/drivers/gpu/drm/bridge/Kconfig	2026-12-13 04:53:27.847612146 +0000
+@@ -188,6 +188,7 @@
+ 	tristate "ITE IT66121 HDMI bridge"
+ 	depends on OF
+ 	select DRM_KMS_HELPER
++	select SND_SOC_HDMI_CODEC if SND_SOC
+ 	select REGMAP_I2C
+ 	help
+ 	  Support for ITE IT66121 HDMI bridge.
+diff -ru a/drivers/gpu/drm/bridge/ite-it66121.c b/drivers/gpu/drm/bridge/ite-it66121.c
+--- a/drivers/gpu/drm/bridge/ite-it66121.c	2026-12-13 04:53:27.813644458 +0000
++++ b/drivers/gpu/drm/bridge/ite-it66121.c	2026-12-13 04:53:27.847612146 +0000
+@@ -1559,7 +1559,7 @@
+ 		return ret;
+ 	}
+ 
+-	ctx->gpio_reset = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
++	ctx->gpio_reset = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
+ 	if (IS_ERR(ctx->gpio_reset))
+ 		return dev_err_probe(dev, PTR_ERR(ctx->gpio_reset),
+ 				     "Failed to get reset GPIO\n");
+diff -ru a/drivers/gpu/drm/sun4i/Kconfig b/drivers/gpu/drm/sun4i/Kconfig
+--- a/drivers/gpu/drm/sun4i/Kconfig	2026-12-13 04:53:27.822136380 +0000
++++ b/drivers/gpu/drm/sun4i/Kconfig	2026-12-13 04:53:27.847612146 +0000
+@@ -3,7 +3,9 @@
+ 	tristate "DRM Support for Allwinner A10 Display Engine"
+ 	depends on DRM && COMMON_CLK
+ 	depends on ARCH_SUNXI || COMPILE_TEST
++	select DRM_BRIDGE_CONNECTOR
+ 	select DRM_CLIENT_SELECTION
++	select DRM_DISPLAY_HELPER
+ 	select DRM_GEM_DMA_HELPER
+ 	select DRM_KMS_HELPER
+ 	select DRM_PANEL
+diff -ru a/drivers/gpu/drm/sun4i/sun4i_rgb.c b/drivers/gpu/drm/sun4i/sun4i_rgb.c
+--- a/drivers/gpu/drm/sun4i/sun4i_rgb.c	2026-12-13 04:53:27.817890419 +0000
++++ b/drivers/gpu/drm/sun4i/sun4i_rgb.c	2026-12-13 04:53:27.847612146 +0000
+@@ -10,6 +10,7 @@
+ 
+ #include <drm/drm_atomic_helper.h>
+ #include <drm/drm_bridge.h>
++#include <drm/drm_bridge_connector.h>
+ #include <drm/drm_of.h>
+ #include <drm/drm_panel.h>
+ #include <drm/drm_print.h>
+@@ -233,9 +234,23 @@
+ 	}
+ 
+ 	if (rgb->bridge) {
+-		ret = drm_bridge_attach(encoder, rgb->bridge, NULL, 0);
+-		if (ret)
++		struct drm_connector *connector;
++
++		ret = drm_bridge_attach(encoder, rgb->bridge, NULL,
++					DRM_BRIDGE_ATTACH_NO_CONNECTOR);
++		if (ret) {
++			dev_err(drm->dev, "Couldn't attach the bridge: %d\n", ret);
+ 			goto err_cleanup_connector;
++		}
++
++		connector = drm_bridge_connector_init(drm, encoder);
++		if (IS_ERR(connector)) {
++			ret = PTR_ERR(connector);
++			dev_err(drm->dev, "Couldn't make the bridge connector: %d\n", ret);
++			goto err_cleanup_connector;
++		}
++
++		drm_connector_attach_encoder(connector, encoder);
+ 	}
+ 
+ 	return 0;

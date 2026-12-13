@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * The GameShell on a TV: the LCD controller's wires go to the screen and to an IT66121 HDMI chip alike, with
+ * timings for one of them. U-Boot picks this tree when something is plugged into the HDMI socket.
+ * Wiring from the schematic's page "HDMI&LCD"; the chip's reset pin is tied to the board's reset.
+ */
+#include "sun8i-r16-clockworkpi-cpi3.dts"
+
+/ {
+	/delete-node/ spi-lcd;
+	/delete-node/ backlight;
+
+	hdmi-connector {
+		compatible = "hdmi-connector";
+		type = "d";
+
+		port {
+			hdmi_socket: endpoint {
+				remote-endpoint = <&it66121_out>;
+			};
+		};
+	};
+
+	reg_hdmi_1v2: regulator-hdmi-1v2 {
+		compatible = "regulator-fixed";
+		regulator-name = "vdd-hdmi";
+		regulator-min-microvolt = <1200000>;
+		regulator-max-microvolt = <1200000>;
+		vin-supply = <&reg_dcdc1>;
+	};
+};
+
+&i2c0 {
+	status = "okay";
+
+	hdmi@4c {
+		compatible = "ite,it66121";
+		reg = <0x4c>;
+		vcn33-supply = <&reg_eldo1>;
+		vcn18-supply = <&reg_eldo1>;	/* the board feeds these pins 3.3 V as well */
+		vrf12-supply = <&reg_hdmi_1v2>;
+		#sound-dai-cells = <0>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				it66121_in: endpoint {
+					bus-width = <24>;
+					remote-endpoint = <&tcon0_out_rgb>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+
+				it66121_out: endpoint {
+					remote-endpoint = <&hdmi_socket>;
+				};
+			};
+		};
+	};
+};
+
+&reg_eldo1 {
+	regulator-always-on;
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	regulator-name = "vcc-hdmi";
+};
+
+&tcon0_out_rgb {
+	remote-endpoint = <&it66121_in>;
+};
