@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """GameShell hardware test menu, driven by the keypad (a USB keyboard)."""
 import fcntl, glob, math, mmap, os, select, struct, subprocess, sys, termios, time, tty, wave
+from gsbase import console
 
 KEYS = {b"\x1b[A": "UP", b"\x1b[B": "DOWN", b"\x1b[C": "RIGHT", b"\x1b[D": "LEFT",
         b"j": "A", b"k": "B", b"u": "X", b"i": "Y", b"\x1b": "MENU", b" ": "SELECT",
@@ -308,6 +309,10 @@ def status():
 def main():
     old = termios.tcgetattr(0)
     tty.setcbreak(0)
+    try:
+        console.fit(0, int(read("/sys/class/graphics/fb0/modes", ":0x240p").split("x")[1].split("p")[0]))
+    except (OSError, ValueError, IndexError) as e:     # small letters are better than no menu
+        print("letters stay small: %s" % e, file=sys.stderr)
     out("\x1b[?25l")
     i, state = 0, status()
     out("\x1b[2J")
