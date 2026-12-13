@@ -1,0 +1,12 @@
+[Unit]
+Description=Give Bluetooth its own address
+Before=bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/gs-bluetooth
+TimeoutStartSec=60
+
+[Install]
+WantedBy=bluetooth.service

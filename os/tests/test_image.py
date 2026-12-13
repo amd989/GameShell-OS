@@ -80,6 +80,10 @@ def test_our_services_are_on(root):
         assert u + ".service" in on
 
 
+def test_bluetooth_gets_its_address_before_it_starts(root):
+    assert "gs-bluetooth.service" in ls(root, "/etc/systemd/system/bluetooth.service.wants")
+
+
 def test_root_is_at_most_70_percent_full(root):
     s = debugfs(root, "stats -h")
     total, free = (int(re.search(w + r": +(\d+)", s).group(1)) for w in ("Block count", "Free blocks"))
