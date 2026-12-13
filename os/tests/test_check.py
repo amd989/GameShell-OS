@@ -80,6 +80,16 @@ def test_on_a_tv_any_size_is_fine(root):
     assert get(root, "screen") == Result("screen", "ok", "HDMI 1280x720")
 
 
+def test_backlight_is_only_expected_with_the_built_in_screen(root):
+    assert status(root, "backlight") == "bad"
+    put(root, "proc/cmdline", "gs.kernel=new gs.video=hdmi")
+    assert get(root, "backlight") == Result("backlight", "info", "off, the picture is on HDMI")
+    put(root, "proc/cmdline", "gs.kernel=new gs.video=lcd")
+    assert status(root, "backlight") == "bad"
+    put(root, "sys/class/backlight/gameshell/brightness", "5\n")
+    assert status(root, "backlight") == "ok"
+
+
 def test_keypad_is_found_by_its_usb_id(root):
     put(root, "sys/bus/usb/devices/2-1/idVendor", "4242\n"), put(root, "sys/bus/usb/devices/2-1/idProduct", "e131\n")
     assert status(root, "keypad") == "ok"

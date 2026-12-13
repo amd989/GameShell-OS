@@ -61,8 +61,12 @@ def cpu_max(s):
     return "ok" if khz == CPU_MAX else "bad", "%d MHz" % (int(khz) // 1000) if khz else "unknown"
 
 
+def on_tv(s):
+    return "gs.video=hdmi" in (s.read("proc/cmdline") or "").split()
+
+
 def screen(s):
-    if "gs.video=hdmi" in (s.read("proc/cmdline") or "").split():
+    if on_tv(s):
         for c in s.find("sys/class/drm/card*-HDMI*/status"):
             modes = (c.parent / "modes").read_text().split()
             if c.read_text().strip() == "connected" and modes:
@@ -86,6 +90,12 @@ def exists(pattern):
         found = s.find(pattern)
         return ("ok", found[0].name) if found else ("bad", "not found")
     return look
+
+
+def backlight(s):
+    if on_tv(s):
+        return "info", "off, the picture is on HDMI"
+    return exists("sys/class/backlight/*")(s)
 
 
 def sound(s):
@@ -143,7 +153,7 @@ def memory(s):
 
 
 CHECKS = {"temperature": temperature, "cooling": cooling, "cpu_max": cpu_max, "screen": screen, "keypad": keypad,
-          "backlight": exists("sys/class/backlight/*"), "sound": sound,
+          "backlight": backlight, "sound": sound,
           "3d": exists("sys/bus/platform/drivers/lima/*.gpu"), "wifi": wifi,
           "bluetooth": exists("sys/class/bluetooth/hci*"), "battery": battery, "games_part": games_part,
           "kernel": kernel, "failed_units": failed_units, "memory": memory}
