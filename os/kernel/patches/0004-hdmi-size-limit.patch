@@ -1,0 +1,21 @@
+drm/sun4i: rgb: only offer sizes over HDMI that arrive
+
+On the GameShell (A33, 18 bits to an IT66121) a monitor shows 1280x720 at 60 Hz and 640x480 at 75 Hz, and nothing
+at 1920x1080 at 60 Hz. The bridge alone would allow that. 1080p at 30 Hz has a low enough clock, but is no use for
+games, and as the largest size it would be picked by default.
+
+diff -ru a/drivers/gpu/drm/sun4i/sun4i_rgb.c b/drivers/gpu/drm/sun4i/sun4i_rgb.c
+--- a/drivers/gpu/drm/sun4i/sun4i_rgb.c
++++ b/drivers/gpu/drm/sun4i/sun4i_rgb.c
+@@ -74,6 +74,11 @@
+ 
+ 	DRM_DEBUG_DRIVER("Validating modes...\n");
+ 
++	if (rgb->bridge && mode->hdisplay > 1280)
++		return MODE_BAD_HVALUE;
++	if (rgb->bridge && mode->clock > 80000)
++		return MODE_CLOCK_HIGH;
++
+ 	if (hsync < 1)
+ 		return MODE_HSYNC_NARROW;
+ 
