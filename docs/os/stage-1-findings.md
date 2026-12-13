@@ -18,7 +18,7 @@ Owner's GameShell: AP6212A Wi-Fi/Bluetooth, no working battery. Filled in as the
 
 | Question | Result | Numbers | Decision |
 | --- | --- | --- | --- |
-| Headphones mute the speaker | | | |
+| Headphones mute the speaker | Yes with a plain plug (2 rings). No with a headset plug (3 rings, microphone): tone from both, heard by the owner | Sensor reads 16 with a plain plug, 3 of 3 tries. With the headset plug 0, as with nothing plugged in; it only shows up while sliding in or out. The sensor measures the current through the last contact, and a microphone draws too little. ClockworkPi's 5.15 driver makes the same check; not tried on a 0.5 card | Keep it. A manual "Headphones" switch in Sound (stage 3) |
 | HDMI picture | | | |
 | pygame without a desktop | | | |
 | RetroArch without a desktop | | | |

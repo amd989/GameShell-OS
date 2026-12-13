@@ -85,7 +85,8 @@ low battery warnings; power light blinking while the screen is off; the Konami c
 A logo on screen from power-on until the menu appears, instead of kernel text. (Owner)
 
 **Hardware:** screen, backlight, keypad, speaker, headphones (which mute the speaker), Wi-Fi, Bluetooth, HDMI with
-sound, network over USB, battery level and charging, power button, power light.
+sound, network over USB, battery level and charging, power button, power light. The board cannot see plugs with a
+microphone contact (3 rings), so Sound has a "Headphones" switch that turns the speaker off by hand.
 
 ## Feature list, part 2: D.E.O.T. V2 (on top)
 
