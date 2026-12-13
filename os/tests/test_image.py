@@ -1,0 +1,118 @@
+"""The finished card image, read from the outside."""
+import re
+from pathlib import Path
+import pytest
+from conftest import RELEASE, run
+
+IMG = Path("/work/os/img/gameshell-os.img")
+BUILT = IMG.with_name("release").read_text().strip() if IMG.with_name("release").exists() else None
+pytestmark = pytest.mark.skipif(BUILT != RELEASE, reason="no image of kernel %s (there is: %s): run os/build.sh image" % (RELEASE, BUILT))
+MIB = 1 << 20
+
+
+@pytest.fixture(scope="session")
+def root(tmp_path_factory):
+    """Part 2 on its own, for debugfs."""
+    p = tmp_path_factory.mktemp("image") / "root.img"
+    run("dd", "if=%s" % IMG, "of=%s" % p, "bs=1M", "skip=257", "conv=sparse")
+    return p
+
+
+def debugfs(root, cmd):
+    return run("debugfs", "-R", cmd, root)
+
+
+def cat(root, path):
+    return debugfs(root, "cat " + path)
+
+
+def ls(root, path):
+    return [l.split("/")[5] for l in debugfs(root, "ls -p " + path).splitlines() if l.count("/") > 5]
+
+
+def fat(*args):
+    return run("mdir", "-b", "-i", "%s@@1M" % IMG, *args)
+
+
+def test_parts():
+    d = run("sfdisk", "-d", IMG)
+    p = re.findall(r"start= *(\d+), size= *(\d+), type=(\w+)", d)
+    assert p == [("2048", "524288", "c"), ("526336", "8388608", "83")] and "label-id: 0x4753364b" in d
+
+
+def test_bootloader_is_in_place():
+    with open(IMG, "rb") as f:
+        f.seek(8192 + 4)
+        assert f.read(8) == b"eGON.BT0"
+
+
+def test_first_part_is_ready_to_start():
+    names = fat("-/", "::/").split()
+    for f in ("boot.scr", "gs.txt", "README.txt", "kernel/new/zImage", "kernel/new/lcd.dtb", "kernel/new/release"):
+        assert "::/" + f in names
+    assert run("mtype", "-i", "%s@@1M" % IMG, "::/kernel/new/release").strip() == RELEASE
+
+
+def test_boot_script_is_the_packaged_one(root):
+    on_card = run("mtype", "-i", "%s@@1M" % IMG, "::/boot.scr", errors="replace")
+    assert on_card == run("debugfs", "-R", "cat /usr/lib/gs-kernel/boot.scr", root, errors="replace") and "gs.video" in on_card
+
+
+def test_no_password_anywhere(root):
+    accounts = [l.split(":") for l in cat(root, "/etc/shadow").splitlines()]
+    assert any(a[0] == "cpi" for a in accounts)
+    assert [a[0] for a in accounts if a[1] not in ("*", "!", "!*", "!!")] == []
+
+
+def test_no_host_keys_shipped(root):
+    assert [f for f in ls(root, "/etc/ssh") if f.startswith("ssh_host")] == []
+
+
+def test_ssh_is_off_by_default(root):
+    for d in ("multi-user.target.wants", "sockets.target.wants"):
+        assert [f for f in ls(root, "/etc/systemd/system/" + d) if f.startswith("ssh")] == []
+    assert "PasswordAuthentication no" in cat(root, "/etc/ssh/sshd_config.d/gameshell.conf")
+
+
+def test_our_services_are_on(root):
+    on = ls(root, "/etc/systemd/system/multi-user.target.wants")
+    for u in ("gs-card", "gs-setup", "gs-boot-ok", "gs-test", "NetworkManager"):
+        assert u + ".service" in on
+
+
+def test_root_is_at_most_70_percent_full(root):
+    s = debugfs(root, "stats -h")
+    total, free = (int(re.search(w + r": +(\d+)", s).group(1)) for w in ("Block count", "Free blocks"))
+    assert 1 - free / total <= 0.70
+
+
+def test_wifi_settings_for_both_modules(root):
+    updates = ls(root, "/usr/lib/firmware/updates/brcm")
+    for chip in ("43430a0", "43430"):
+        assert "brcmfmac%s-sdio.clockwork,clockworkpi-cpi3.txt" % chip in updates
+    assert "brcmfmac43430-sdio.AP6212.txt" in ls(root, "/usr/lib/firmware/brcm")
+
+
+def test_wifi_rules_use_upstream_signature(root):
+    for f in ("regulatory.db", "regulatory.db.p7s"):
+        assert f + "-upstream" in debugfs(root, "stat /etc/alternatives/" + f)
+
+
+def test_every_part_can_be_repaired_after_a_power_cut(root):
+    sbin = ls(root, "/usr/sbin")
+    for tool in ("fsck.vfat", "fsck.ext4", "fsck.exfat"):
+        assert tool in sbin
+
+
+def test_modules_match_the_kernel(root):
+    assert RELEASE in ls(root, "/usr/lib/modules")
+    assert "modules.dep" in ls(root, "/usr/lib/modules/" + RELEASE)
+
+
+def test_no_roms_or_bios(root, tmp_path):
+    out = tmp_path / "tree"
+    out.mkdir()
+    debugfs(root, "rdump /home /opt /srv /usr/local %s" % out)
+    names = [p.name.lower() for p in out.rglob("*") if p.is_file()] + [Path(n).name.lower() for n in fat("-/", "::/").split()]
+    bad = re.compile(r"\.(nes|sfc|smc|gb|gbc|gba|z64|n64|v64|gen|smd|32x|gg|col|lnx|cue|iso|pbp|chd|adf|wad)$|^(scph\d+|gba_bios|neogeo)\b")
+    assert [n for n in names if bad.search(n)] == []
