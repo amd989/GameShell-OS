@@ -49,12 +49,35 @@ GameShell. Packets that waited over 0.2 s:
 - Wi-Fi suffers too: while sound played, SSH often did not get through and downloads hung for minutes.
 - To do when Bluetooth gets its settings screen: try changes in turns (A, B, A, B), several times each. Candidates: the
   three lines, the missing Bluetooth patch file for chip A1 at 26 MHz, no looking for networks while sound plays.
-  First check on the 0.5 card whether it has the same cuts.
+  0.5 cannot be compared: it has no Bluetooth sound. Its card does have the patch file.
 
 ## 0.5, for comparison
 
-| System | Game | Frames a second on 0.5 | On the new system |
-| --- | --- | --- | --- |
+Read over SSH from the owner's card, its own RetroArch 1.8.1 and emulators, each game from its start without any
+button pressed. "Normal" is what a player gets (2,400 frames less 600, so that starting up does not count). "Flat out"
+is without waiting for screen or sound (4,800 less 600): what is above 60 there is spare speed.
+
+| System | Game (emulator) | 0.5, normal | 0.5, flat out | New system, normal | New system, flat out |
+| --- | --- | --- | --- | --- | --- |
+| Super Nintendo | Chrono Trigger (snes9x2005_plus) | 63.0 | 81.4 | | |
+| Super Nintendo | Yoshi's Island (snes9x2005_plus) | 59.5 | 71.7 | | |
+| Game Boy Advance | Castlevania: Aria of Sorrow (mGBA) | **43.9** | 46.6 | | |
+| Game Boy Advance | Golden Sun: The Lost Age (mGBA) | **47.4** | 47.4 | | |
+| Game Gear | Sailor Moon S (Gearsystem) | 78.4 | 79.0 | | |
+
+- Game Boy Advance with mGBA is too slow on 0.5 (a game needs 60). The Game Gear game runs too fast: 0.5 does not hold
+  it at 60. Neither is something to copy.
+- The owner's card has games for Super Nintendo, Game Boy Advance and Game Gear. The other Retro Games entries are empty.
+
+| | 0.5 | New system |
+| --- | --- | --- |
+| Linux, Debian | 5.3.6, Debian 9 | 6.18.67, Debian 13 |
+| Start, as `systemd-analyze` counts it (without the time before Linux, and not when the menu is drawn) | 11.6 s | 17 to 19 s |
+| Memory available at the menu | 796 of 1004 MB | 924 of 1000 MB (the test menu, not the launcher yet) |
+| Processor speed | always 1008 MHz | 120 to 1008 MHz as needed |
+| Bluetooth sound | no program for it is installed | works, with cuts (above) |
+| Bluetooth patch file for chip A1 | yes (`bcm43438a1.hcd`, 33,376 bytes, loaded with `brcm_patchram_plus`) | no, and no right to ship it found yet |
+| The three Wi-Fi lines that make room for Bluetooth | no | no |
 
 Already known: HDMI **sound** needs another kernel change (mainline cannot feed the second sound port of this chip from
 the same stream). It belongs to stage 4.

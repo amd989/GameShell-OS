@@ -9,9 +9,9 @@ The owner:
    Display > On-Screen Notifications > Display Framerate. Play for a minute and note the number and the game.
 3. To let the PC read the rest, run this once in PowerShell. It asks for the 0.5 card's password:
 
-       type $env:USERPROFILE\.ssh\id_rsa.pub | ssh -o "UserKnownHostsFile=$HOME\.ssh\known_hosts.old" cpi@<address> "mkdir -p .ssh && cat >> .ssh/authorized_keys && chmod 700 .ssh && chmod 600 .ssh/authorized_keys"
+       type $env:USERPROFILE\.ssh\id_rsa.pub | ssh -o UserKnownHostsFile=~/.ssh/known_hosts_gameshell05 -o HostKeyAlias=gameshell05 -o StrictHostKeyChecking=accept-new cpi@<address> "mkdir -p .ssh && cat >> .ssh/authorized_keys && chmod 700 .ssh && chmod 600 .ssh/authorized_keys"
 
-   SSH must not complain about a changed host key here. If it does, stop.
+   The old card has another host key than the new one at the same address, so it gets a list of its own here.
 
 Then, reading only:
 
