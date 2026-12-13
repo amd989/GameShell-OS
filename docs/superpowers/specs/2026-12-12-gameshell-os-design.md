@@ -82,6 +82,7 @@ Dropped with the owner's knowledge: GPU driver switch (one good driver now), Swi
 **Everywhere:** English, Japanese, Korean, Simplified and Traditional Chinese, Spanish, French, German, Bulgarian and
 Russian; on-screen keyboard; Shift+Start and Shift+Select for volume; status bar with sound, Wi-Fi, battery and clock;
 low battery warnings; power light blinking while the screen is off; the Konami code screen.
+A logo on screen from power-on until the menu appears, instead of kernel text. (Owner)
 
 **Hardware:** screen, backlight, keypad, speaker, headphones (which mute the speaker), Wi-Fi, Bluetooth, HDMI with
 sound, network over USB, battery level and charging, power button, power light.
@@ -297,7 +298,7 @@ Each stage gives the owner something to try. Each gets its own plan.
    sound, sleep and waking up, pygame and RetroArch drawing without a desktop, Planet-Busters, and a browser for
    GSPLauncher.
 2. **Games.** RetroArch and all 15 entries, startable from a plain list. Saves.
-3. **Launcher.** Home, Retro Games, every Settings page, themes, languages.
+3. **Launcher.** Home, Retro Games, every Settings page, themes, languages. The boot logo.
 4. **Apps.** Music, TinyCloud, Warehouse, Indie Games, Utils, the rest of Home, HDMI finished.
 5. **First release.** GitHub builds, the public package repository and its key, a guide, the full part 1 checklist.
 6. **D.E.O.T. extras.** Everything in part 2. It reaches devices as a normal update, so nobody has to write a new card.
