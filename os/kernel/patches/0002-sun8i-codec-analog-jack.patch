@@ -1,0 +1,219 @@
+ASoC: sun8i-codec-analog: detect headphones on the A33, and mute the speaker
+
+The GameShell routes its jack to the headset ADC; nothing on the board mutes the speaker amplifier.
+Mainline supports this circuit only in the A64, where it has other registers.
+
+diff -ru a/drivers/mfd/sun6i-prcm.c b/drivers/mfd/sun6i-prcm.c
+--- a/drivers/mfd/sun6i-prcm.c	2026-12-13 04:47:10.073981305 +0000
++++ b/drivers/mfd/sun6i-prcm.c	2026-12-13 04:47:10.090211283 +0000
+@@ -12,7 +12,7 @@
+ #include <linux/of.h>
+ 
+ #define SUN8I_CODEC_ANALOG_BASE	0x1c0
+-#define SUN8I_CODEC_ANALOG_SIZE	0x4
++#define SUN8I_CODEC_ANALOG_SIZE	0x10
+ 
+ struct prcm_data {
+ 	int nsubdevs;
+diff -ru a/sound/soc/sunxi/sun8i-codec-analog.c b/sound/soc/sunxi/sun8i-codec-analog.c
+--- a/sound/soc/sunxi/sun8i-codec-analog.c	2026-12-13 04:47:10.073981305 +0000
++++ b/sound/soc/sunxi/sun8i-codec-analog.c	2026-12-13 04:47:10.086153789 +0000
+@@ -6,13 +6,16 @@
+  * Copyright 2016 Chen-Yu Tsai <wens@csie.org>
+  */
+ 
++#include <linux/bitfield.h>
+ #include <linux/io.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/regmap.h>
++#include <linux/workqueue.h>
+ 
++#include <sound/jack.h>
+ #include <sound/soc.h>
+ #include <sound/soc-dapm.h>
+ #include <sound/tlv.h>
+@@ -789,6 +792,135 @@
+ 	return 0;
+ }
+ 
++/*
++ * Headphone detection on the A33: the headset microphone bias feeds a small ADC
++ * which reads 0 with nothing plugged in. Its registers sit right behind the one
++ * that gives access to the analog controls. (On the A64 the same circuit is part
++ * of the digital codec, see sun8i-codec.c.) Values from ClockworkPi's 5.x kernels.
++ */
++#define SUN8I_A33_HMIC_CTL		0x8
++#define SUN8I_A33_HMIC_CTL_TH2_KEY_MASK		GENMASK(12, 8)
++#define SUN8I_A33_HMIC_CTL_DS_SAMP_MASK		GENMASK(15, 14)
++#define SUN8I_A33_HMIC_CTL_IRQ_EN_MASK		GENMASK(20, 16)
++#define SUN8I_A33_HMIC_CTL_TH1_EARPHONE_MASK	GENMASK(4, 0)
++#define SUN8I_A33_HMIC_CTL_M_N_MASK		GENMASK(31, 24)
++#define SUN8I_A33_HMIC_DATA		0xc
++#define SUN8I_A33_HMIC_DATA_ADC_MASK		GENMASK(4, 0)
++#define SUN8I_A33_HMIC_SIZE		0x10
++
++#define SUN8I_JACK_POLL_MS	250
++
++struct sun8i_codec_analog {
++	void __iomem			*base;
++	bool				has_jack;
++	struct snd_soc_component	*component;
++	struct snd_soc_jack		*jack;
++	struct delayed_work		jack_work;
++	bool				jack_ready;
++	int				jack_last;
++	int				jack_reported;
++};
++
++static struct snd_soc_jack_pin sun8i_codec_analog_jack_pins[] = {
++	{ .pin = "Headphone Jack", .mask = SND_JACK_HEADPHONE },
++	{ .pin = "Speaker", .mask = SND_JACK_HEADPHONE, .invert = 1 },
++};
++
++static void sun8i_codec_analog_jack_work(struct work_struct *work)
++{
++	struct sun8i_codec_analog *priv = container_of(work, struct sun8i_codec_analog,
++						       jack_work.work);
++	struct snd_soc_component *component = priv->component;
++	int plugged;
++	u32 val;
++
++	/* The jack is handed over before the sound card is complete. */
++	if (!component->card || !snd_soc_card_is_instantiated(component->card))
++		goto again;
++
++	if (!priv->jack_ready) {
++		struct snd_soc_dapm_context *dapm = &component->card->dapm;
++
++		snd_soc_component_update_bits(component, SUN8I_ADDA_MIC1G_MICBIAS_CTRL,
++					      BIT(SUN8I_ADDA_MIC1G_MICBIAS_CTRL_HMICBIAS_MODE),
++					      BIT(SUN8I_ADDA_MIC1G_MICBIAS_CTRL_HMICBIAS_MODE));
++		snd_soc_dapm_force_enable_pin(dapm, "HBIAS");
++		snd_soc_dapm_sync(dapm);
++
++		val = readl(priv->base + SUN8I_A33_HMIC_CTL);
++		val &= ~(SUN8I_A33_HMIC_CTL_M_N_MASK | SUN8I_A33_HMIC_CTL_IRQ_EN_MASK |
++			 SUN8I_A33_HMIC_CTL_DS_SAMP_MASK | SUN8I_A33_HMIC_CTL_TH2_KEY_MASK |
++			 SUN8I_A33_HMIC_CTL_TH1_EARPHONE_MASK);
++		val |= FIELD_PREP(SUN8I_A33_HMIC_CTL_TH1_EARPHONE_MASK, 1);
++		writel(val, priv->base + SUN8I_A33_HMIC_CTL);
++		priv->jack_ready = true;
++		/* the bias voltage takes 600 ms to settle */
++		schedule_delayed_work(&priv->jack_work, msecs_to_jiffies(700));
++		return;
++	}
++
++	val = readl(priv->base + SUN8I_A33_HMIC_DATA);
++	plugged = !!(val & SUN8I_A33_HMIC_DATA_ADC_MASK);
++	if (plugged == priv->jack_last && plugged != priv->jack_reported) {
++		dev_dbg(component->dev, "headphones %s (%#x)\n", plugged ? "in" : "out", val);
++		snd_soc_jack_report(priv->jack, plugged ? SND_JACK_HEADPHONE : 0,
++				    SND_JACK_HEADPHONE);
++		priv->jack_reported = plugged;
++	}
++	priv->jack_last = plugged;
++again:
++	queue_delayed_work(system_freezable_power_efficient_wq, &priv->jack_work,
++			   msecs_to_jiffies(SUN8I_JACK_POLL_MS));
++}
++
++static int sun8i_codec_analog_get_jack_type(struct snd_soc_component *component)
++{
++	struct sun8i_codec_analog *priv = snd_soc_component_get_drvdata(component);
++
++	return priv->has_jack ? SND_JACK_HEADPHONE : 0;
++}
++
++static int sun8i_codec_analog_set_jack(struct snd_soc_component *component,
++				       struct snd_soc_jack *jack, void *data)
++{
++	struct sun8i_codec_analog *priv = snd_soc_component_get_drvdata(component);
++	int ret;
++
++	if (!priv->has_jack)
++		return 0;
++
++	cancel_delayed_work_sync(&priv->jack_work);
++	priv->jack = jack;
++	if (!jack)
++		return 0;
++
++	ret = snd_soc_jack_add_pins(jack, ARRAY_SIZE(sun8i_codec_analog_jack_pins),
++				    sun8i_codec_analog_jack_pins);
++	if (ret)
++		return ret;
++
++	priv->component = component;
++	priv->jack_ready = false;
++	priv->jack_last = -1;
++	priv->jack_reported = -1;
++	schedule_delayed_work(&priv->jack_work, msecs_to_jiffies(SUN8I_JACK_POLL_MS));
++	return 0;
++}
++
++static void sun8i_codec_analog_cmpnt_remove(struct snd_soc_component *component)
++{
++	struct sun8i_codec_analog *priv = snd_soc_component_get_drvdata(component);
++
++	cancel_delayed_work_sync(&priv->jack_work);
++}
++
++static void sun8i_codec_analog_stop_jack(void *data)
++{
++	struct sun8i_codec_analog *priv = data;
++
++	cancel_delayed_work_sync(&priv->jack_work);
++}
++
+ static const struct snd_soc_component_driver sun8i_codec_analog_cmpnt_drv = {
+ 	.controls		= sun8i_codec_common_controls,
+ 	.num_controls		= ARRAY_SIZE(sun8i_codec_common_controls),
+@@ -797,6 +929,9 @@
+ 	.dapm_routes		= sun8i_codec_common_routes,
+ 	.num_dapm_routes	= ARRAY_SIZE(sun8i_codec_common_routes),
+ 	.probe			= sun8i_codec_analog_cmpnt_probe,
++	.remove			= sun8i_codec_analog_cmpnt_remove,
++	.get_jack_type		= sun8i_codec_analog_get_jack_type,
++	.set_jack		= sun8i_codec_analog_set_jack,
+ };
+ 
+ static const struct of_device_id sun8i_codec_analog_of_match[] = {
+@@ -818,10 +953,17 @@
+ 
+ static int sun8i_codec_analog_probe(struct platform_device *pdev)
+ {
++	struct sun8i_codec_analog *priv;
++	struct resource *res;
+ 	struct regmap *regmap;
+ 	void __iomem *base;
++	int ret;
++
++	priv = devm_kzalloc(&pdev->dev, sizeof(*priv), GFP_KERNEL);
++	if (!priv)
++		return -ENOMEM;
+ 
+-	base = devm_platform_ioremap_resource(pdev, 0);
++	base = devm_platform_get_and_ioremap_resource(pdev, 0, &res);
+ 	if (IS_ERR(base)) {
+ 		dev_err(&pdev->dev, "Failed to map the registers\n");
+ 		return PTR_ERR(base);
+@@ -833,6 +975,16 @@
+ 		return PTR_ERR(regmap);
+ 	}
+ 
++	priv->base = base;
++	priv->has_jack = resource_size(res) >= SUN8I_A33_HMIC_SIZE &&
++			 of_property_read_bool(pdev->dev.of_node, "clockwork,jack-detect");
++	INIT_DELAYED_WORK(&priv->jack_work, sun8i_codec_analog_jack_work);
++	platform_set_drvdata(pdev, priv);
++
++	ret = devm_add_action_or_reset(&pdev->dev, sun8i_codec_analog_stop_jack, priv);
++	if (ret)
++		return ret;
++
+ 	return devm_snd_soc_register_component(&pdev->dev,
+ 					       &sun8i_codec_analog_cmpnt_drv,
+ 					       NULL, 0);
