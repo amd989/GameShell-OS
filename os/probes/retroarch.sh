@@ -14,9 +14,23 @@ audio_device = "plughw:0"
 input_driver = "udev"
 fps_show = "true"
 config_save_on_exit = "false"
+input_player1_a = "j"
+input_player1_b = "k"
+input_player1_x = "u"
+input_player1_y = "i"
+input_player1_l = "h"
+input_player1_r = "l"
+input_player1_l2 = "y"
+input_player1_r2 = "o"
+input_player1_start = "enter"
+input_player1_select = "space"
 input_exit_emulator = "escape"
 input_menu_toggle = "backspace"
 C
+# The keypad types letters, and RetroArch has shortcuts on them: k (B) pauses, h restarts the game, l runs it fast.
+for k in frame_advance reset hold_fast_forward toggle_fast_forward movie_record_toggle netplay_flip_players cheat_toggle cheat_index_plus; do
+	echo "input_$k = \"nul\"" >> $D/probe.cfg
+done
 chown -R cpi: $D; retroarch --features 2>/dev/null | grep -iE 'KMS|EGL|GLES|ALSA|udev' | head
 systemctl stop gs-test
 systemd-run --unit=ra-probe --quiet -p User=cpi -p PAMName=login -p TTYPath=/dev/tty1 -p StandardOutput=file:/tmp/ra.log -p StandardError=file:/tmp/ra.log \
