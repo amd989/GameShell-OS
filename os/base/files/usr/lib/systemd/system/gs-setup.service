@@ -1,0 +1,14 @@
+[Unit]
+Description=Wi-Fi and SSH settings from the card
+RequiresMountsFor=/boot /home
+Wants=modprobe@cfg80211.service
+After=modprobe@cfg80211.service
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/gs-setup
+
+[Install]
+WantedBy=multi-user.target

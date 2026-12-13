@@ -1,0 +1,43 @@
+#!/bin/sh
+# Runs in the tools container (../build.sh). Makes /out/packages/gs-base_*.deb from base/.
+set -e
+. /src/versions.env
+P=/tmp/gs-base
+rm -rf $P; mkdir -p $P/DEBIAN $P/usr/lib/python3/dist-packages/gsbase $P/usr/share/doc/gs-base /out/packages
+cp -r /src/base/files/. $P/
+cp /src/base/gsbase/*.py $P/usr/lib/python3/dist-packages/gsbase/
+find $P -type d -exec chmod 755 {} +; find $P -type f -exec chmod 644 {} +
+chmod 755 $P/usr/sbin/*; chmod 440 $P/etc/sudoers.d/*
+# newer GameShells have an AP6212A (chip A1): Debian has its settings, under other boards' names
+ln -s ../../brcm/brcmfmac43430-sdio.AP6212.txt "$P/usr/lib/firmware/updates/brcm/brcmfmac43430-sdio.clockwork,clockworkpi-cpi3.txt"
+# U-Boot's script goes with the tools that share its folders on the card
+[ -f /out/uboot/boot.scr ] || { echo "run os/build.sh uboot first"; exit 1; }
+install -D -m 644 /out/uboot/boot.scr $P/usr/lib/gs-kernel/boot.scr
+echo "GameShell OS device tools, GPL-3.0. Wi-Fi settings (NVRAM) as linux-firmware ships them, GPL-2.0." > $P/usr/share/doc/gs-base/copyright
+(cd $P; find etc -type f | sed 's#^#/#') > $P/DEBIAN/conffiles
+cat > $P/DEBIAN/control <<C
+Package: gs-base
+Version: $BASE_VERSION
+Architecture: all
+Maintainer: GameShell OS
+Section: admin
+Priority: optional
+Depends: python3, exfatprogs, dosfstools, e2fsprogs, fdisk, sudo, openssh-server, openssh-client, network-manager, iw, wireless-regdb, firmware-brcm80211, systemd-zram-generator
+Description: GameShell OS device tools
+ Card setup, kernel switching, Wi-Fi and SSH from the card, self-check.
+C
+UNITS=$(cd $P/usr/lib/systemd/system; ls *.service | tr '\n' ' ')
+cat > $P/DEBIAN/postinst <<C
+#!/bin/sh
+set -e
+if [ "\$1" = configure ]; then
+	# our kernel trusts the upstream signature on the Wi-Fi country rules, not Debian's
+	update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstream >/dev/null
+	python3 -c "from gsbase import bootstate; bootstate.main_script()"
+	systemctl enable $UNITS >/dev/null 2>&1 || true
+	[ ! -d /run/systemd/system ] || systemctl daemon-reload
+fi
+C
+chmod 755 $P/DEBIAN/postinst
+rm -f /out/packages/gs-base_*.deb
+dpkg-deb --root-owner-group -b $P /out/packages/gs-base_${BASE_VERSION}_all.deb

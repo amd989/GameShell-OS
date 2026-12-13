@@ -1,0 +1,9 @@
+[Unit]
+Description=Hardware log onto the card's first part
+RequiresMountsFor=/boot
+
+[Service]
+ExecStart=/bin/sh -c "sleep 40; exec gs-log"
+
+[Install]
+WantedBy=multi-user.target

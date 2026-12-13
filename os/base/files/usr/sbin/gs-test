@@ -1,0 +1,338 @@
+#!/usr/bin/python3
+"""GameShell hardware test menu, driven by the keypad (a USB keyboard)."""
+import fcntl, glob, math, mmap, os, select, struct, subprocess, sys, termios, time, tty, wave
+
+KEYS = {b"\x1b[A": "UP", b"\x1b[B": "DOWN", b"\x1b[C": "RIGHT", b"\x1b[D": "LEFT",
+        b"j": "A", b"k": "B", b"u": "X", b"i": "Y", b"\x1b": "MENU", b" ": "SELECT",
+        b"\r": "START", b"\n": "START", b"h": "LK1", b"y": "LK2", b"o": "LK4", b"l": "LK5",
+        # LK3 and the small SHIFT key send nothing alone; they change what these send
+        b"\x1b[1~": "Shift+LK1", b"\x1b[5~": "Shift+LK2", b"\x1b[6~": "Shift+LK4", b"\x1b[4~": "Shift+LK5",
+        b"\x7f": "Shift+MENU", b"-": "Shift+SELECT", b"+": "Shift+START"}
+results = []    # for gs-log
+
+
+def sh(cmd, timeout=30, stdin=subprocess.DEVNULL):
+    try:
+        p = subprocess.run(cmd, shell=True, stdin=stdin, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, timeout=timeout)
+        return p.returncode, p.stdout.decode(errors="replace").strip()
+    except subprocess.TimeoutExpired:
+        return 1, "timed out"
+
+
+def read(path, default=""):
+    for p in glob.glob(path):
+        try:
+            with open(p) as f:
+                return f.read().strip()
+        except OSError:
+            pass
+    return default
+
+
+def key(timeout=None):
+    """Next key as (name, raw bytes), or (None, b'') on timeout."""
+    if not select.select([0], [], [], timeout)[0]:
+        return None, b""
+    raw = os.read(0, 16)
+    if not raw:             # the terminal went away: let systemd restart us
+        sys.exit(1)
+    return KEYS.get(raw, KEYS.get(raw[:1]) if raw[:1] != b"\x1b" else None), raw
+
+
+def out(text):
+    sys.stdout.write(text.replace("\n", "\r\n"))
+    sys.stdout.flush()
+
+
+def page(title):
+    out("\x1b[2J\x1b[H\x1b[1;33m%s\x1b[0m\n\n" % title)
+
+
+def record(text):
+    """Test results end up in gs-log.txt."""
+    results.append("%s  %s" % (time.strftime("%H:%M:%S"), text))
+    with open("/run/gs-test.txt", "w") as f:
+        f.write("\n".join(results) + "\n")
+
+
+def wait():
+    out("\n\x1b[1mB: back\x1b[0m")
+    while key()[0] not in ("B", "MENU"):
+        pass
+
+
+# ---- screen -----------------------------------------------------------------
+class Screen:
+    """Draws straight to /dev/fb0, with the text console switched off."""
+    def __enter__(self):
+        self.fd = os.open("/dev/fb0", os.O_RDWR)
+        self.var = fcntl.ioctl(self.fd, 0x4600, bytes(160))
+        v = struct.unpack("8I", self.var[:32])
+        self.w, self.h, self.bpp = v[0], v[1], v[6] // 8
+        self.line = int(read("/sys/class/graphics/fb0/stride"))
+        self.pages = v[3] // v[1]       # 2: there is room for a hidden second picture
+        self.map = mmap.mmap(self.fd, self.line * self.h * self.pages)
+        fcntl.ioctl(0, 0x4B3A, 1)       # KDSETMODE, KD_GRAPHICS
+        return self
+
+    def __exit__(self, *_):
+        fcntl.ioctl(0, 0x4B3A, 0)
+        self.map.close()
+        os.close(self.fd)
+
+    def px(self, r, g, b):
+        if self.bpp == 2:
+            return struct.pack("<H", (r >> 3) << 11 | (g >> 2) << 5 | b >> 3)
+        return bytes((b, g, r, 255))
+
+    def rows(self, f):
+        """f(y) gives one row of pixels"""
+        for y in range(self.h):
+            self.map[y * self.line:y * self.line + self.w * self.bpp] = f(y)
+
+    def flip(self, page):
+        """Show picture 0 or 1, at the next refresh."""
+        fcntl.ioctl(self.fd, 0x4606, self.var[:20] + struct.pack("I", page * self.h) + self.var[24:])
+
+    def vsync(self):
+        try:
+            fcntl.ioctl(self.fd, 0x40044620, struct.pack("I", 0))
+        except OSError:
+            time.sleep(1 / 60)
+
+
+def patterns(s):
+    W, K, G = s.px(255, 255, 255), s.px(0, 0, 0), s.px(128, 128, 128)
+    n = s.w // 2
+    bars = [(255, 255, 255), (255, 255, 0), (0, 255, 255), (0, 255, 0), (255, 0, 255), (255, 0, 0), (0, 0, 255), (0, 0, 0)]
+    bar = b"".join(s.px(*c) * (s.w // 8) for c in bars)
+    ramp = b"".join(s.px(*[x * 255 // s.w] * 3) for x in range(s.w))
+    red = b"".join(s.px(x * 255 // s.w, 0, 0) for x in range(s.w))
+    edge = lambda y: W * s.w if y in (0, s.h - 1) else W + K * (s.w - 2) + W
+    return [lambda y: bar, edge, lambda y: ramp, lambda y: red, lambda y: G * s.w, lambda y: W * s.w,
+            lambda y: (W + K) * n if y & 1 else (K + W) * n,
+            lambda y: (W + K) * n, lambda y: (W if y & 1 else K) * s.w]
+
+
+def moving(s):
+    """Draw out of sight, then swap: the way games do it. Anything else tears."""
+    back, box = s.px(40, 40, 60), s.px(255, 200, 0) * 32
+    x, dx, page = 0, 2, 0
+    two = s.pages > 1
+    try:
+        while True:
+            row = (back * x + box + back * (s.w - x - 32)).ljust(s.line, b"\0")
+            if two:
+                page ^= 1
+                start = page * s.line * s.h
+                s.map[start:start + s.line * s.h] = row * s.h
+                try:
+                    s.flip(page)
+                except OSError as e:
+                    record("moving bar: no page flip: %s" % e)
+                    two = False
+            else:
+                s.vsync()
+                s.map[:s.line * s.h] = row * s.h
+            if not 0 <= x + dx <= s.w - 32:
+                dx = -dx
+            x += dx
+            k = key(0)[0]
+            if k:
+                return k
+    finally:
+        if two:
+            s.flip(0)
+        record("moving bar: " + ("page flip" if two else "drawn in view, may tear"))
+
+
+def test_screen():
+    page("Screen patterns")
+    out("LEFT/RIGHT  change pattern (10 of them)\nUP/DOWN     brightness\nB           back\n\n"
+        "Look at each one for a while. Watch for:\n- flicker, jitter or rolling lines\n- shifted picture: pattern 2 is a white\n"
+        "  frame that must touch all four edges\n- colours: white yellow cyan green\n  magenta red blue black\n\nA: start")
+    if key()[0] in ("B", "MENU"):
+        return
+    with Screen() as s:
+        p, i = patterns(s), 0
+        while True:
+            if i == len(p):
+                k = moving(s)
+            else:
+                s.rows(p[i])
+                k = key()[0]
+            if k in ("B", "MENU"):
+                return
+            if k in ("UP", "DOWN"):
+                brightness(1 if k == "UP" else -1)
+            i = (i + {"LEFT": -1, "RIGHT": 1, "A": 1}.get(k, 0)) % (len(p) + 1)
+
+
+def brightness(step):
+    for d in glob.glob("/sys/class/backlight/*"):
+        v = min(9, max(1, int(read(d + "/brightness", "5")) + step))
+        with open(d + "/brightness", "w") as f:
+            f.write(str(v))
+        return v
+
+
+# ---- the rest ---------------------------------------------------------------
+def test_buttons():
+    page("Buttons")
+    out("Press each one. MENU twice: back\n"
+        "LK3 is a second SHIFT: alone it does\nnothing, hold it and press LK1 or MENU\n\n")
+    last, seen = None, []
+    while True:
+        name, raw = key()
+        if name == "MENU" and last == "MENU":
+            return
+        last = name
+        label = name or "?" + raw.hex()
+        if label not in seen:
+            seen.append(label)
+            record("button " + label)
+        out("\x1b[7;1H\x1b[2K  now:  \x1b[1;32m%s\x1b[0m\n\n\x1b[J  seen (%d): %s" % (label, len(seen), " ".join(seen)))
+
+
+def test_sound():
+    page("Speaker")
+    out("Three tones, left then right.\n\n")
+    for c, v in (("AIF1 DA0 Playback Volume", "160,160"), ("DAC Playback Volume", "160,160"),
+                 ("AIF1 Slot 0 Digital DAC Playback Switch", "on,on"), ("DAC Playback Switch", "on,on"),
+                 ("Headphone Source Playback Route", "0,0"), ("Headphone Playback Switch", "on,on"),
+                 ("Headphone Playback Volume", "50")):
+        rc, o = sh("amixer -q -c0 cset name='%s' %s" % (c, v))
+        if rc:
+            out("no '%s'\n  %s\n" % (c, o[:100]))
+    with wave.open("/tmp/t.wav", "wb") as w:
+        w.setnchannels(2), w.setsampwidth(2), w.setframerate(48000)
+        for side in (0, 1):
+            for f in (440, 660, 880):
+                w.writeframes(b"".join(struct.pack("<hh", *(v, 0)[::1 if side == 0 else -1])
+                              for v in (int(9000 * math.sin(2 * math.pi * f * n / 48000)) for n in range(14400))))
+    rc, o = sh("aplay -q -D plughw:0 /tmp/t.wav")
+    record("speaker: aplay " + ("failed: " + o[-200:] if rc else "ok"))
+    out("\x1b[32mplayed\x1b[0m\n" if rc == 0 else "\x1b[31mfailed\x1b[0m\n" + o[-400:])
+    wait()
+
+
+def test_brightness():
+    page("Brightness")
+    out("UP/DOWN: change   B: back\n\n")
+    while True:
+        out("\r  level %s of 9 " % brightness(0))
+        k = key()[0]
+        if k in ("B", "MENU"):
+            return
+        brightness({"UP": 1, "RIGHT": 1, "DOWN": -1, "LEFT": -1}.get(k, 0))
+
+
+def test_gpu():
+    page("3D chip (Lima)")
+    card = next((c for c in glob.glob("/sys/class/drm/card[0-9]")
+                 if "sun4i" in os.path.basename(os.path.realpath(c + "/device/driver"))), "/card0")
+    out("A spinning cube for ten seconds.\nAny button stops it.\n")
+    # kmscube stops as soon as it can read its input, so that must be the keypad, not /dev/null
+    termios.tcflush(0, termios.TCIFLUSH)
+    fcntl.ioctl(0, 0x4B3A, 1)
+    rc, o = sh("kmscube -D /dev/dri/%s -c 600" % os.path.basename(card), 40, stdin=0)
+    fcntl.ioctl(0, 0x4B3A, 0)
+    termios.tcflush(0, termios.TCIFLUSH)
+    page("3D chip (Lima)")
+    o = "\n".join(l.strip() for l in o.splitlines() if "extensions:" not in l and "_EXT_" not in l)
+    lines = [l for l in o.splitlines() if any(w in l.lower() for w in ("renderer", "fps", "fail", "error"))]
+    state = "failed" if rc else "stopped by a button" if "user interrupted" in o else "ran"
+    record("3D: %s; %s" % (state, "; ".join(lines)))
+    out("\x1b[%dm%s\x1b[0m\n\n" % (31 if rc else 32, state))
+    out("\n".join(l[:52] for l in (lines or o.splitlines())[-12:]) + "\n")
+    wait()
+
+
+def test_wifi():
+    page("Wi-Fi scan")
+    out("scanning...\n")
+    dev = next((os.path.basename(os.path.dirname(p)) for p in glob.glob("/sys/class/net/*/wireless")), "wlan0")
+    sh("ip link set %s up" % dev)
+    rc, o = sh("iw dev %s scan" % dev)
+    record("wifi scan: " + (o[:200] if rc else "%d access points" % o.count("SSID:")))     # no names: the log gets shared
+    names = sorted({l.split("SSID:", 1)[1].strip() for l in o.splitlines() if "SSID:" in l} - {""})
+    out("\n%d networks\n" % len(names) + "\n".join("  " + n[:48] for n in names[:18]) if rc == 0 else o[:300])
+    out("\n")
+    wait()
+
+
+def self_check():
+    page("Self-check")
+    rc, o = sh("gs-check")
+    out("\n".join(("\x1b[31m%s\x1b[0m" if l.startswith("BAD") else "%s") % l[:52] for l in o.splitlines()) + "\n")
+    wait()
+
+
+def save_log():
+    page("Save log")
+    out("about 20 seconds...\n")
+    sh("gs-log", 180)
+    out("\nsaved as gs-log.txt on the card's\nsmall partition\n")
+    wait()
+
+
+def power_off():
+    page("Power off")
+    out("A: power off   B: back")
+    if key()[0] == "A":
+        sh("systemctl poweroff")
+        time.sleep(60)
+
+
+MENU = [("Self-check", self_check), ("Screen patterns", test_screen), ("Buttons", test_buttons),
+        ("Speaker", test_sound), ("Brightness", test_brightness), ("3D chip", test_gpu), ("Wi-Fi scan", test_wifi),
+        ("Save log to card", save_log), ("Power off", power_off)]
+
+
+def status():
+    yes = lambda ok, n: ("\x1b[32m+" if ok else "\x1b[31m-") + n + "\x1b[0m"
+    _, ip = sh("ip -4 -br addr show scope global | awk '{print $1, $3}'")
+    bat = read("/sys/class/power_supply/axp20x-battery/capacity", "?") + "%"
+    if read("/sys/class/power_supply/axp20x-battery/present") == "0":
+        bat = "not detected"
+    return ("Linux %s   battery %s\n" % (os.uname().release, bat) + " ".join((yes(glob.glob("/sys/class/backlight/*"), "backlight"),
+                  yes("UsbKeyboard" in read("/proc/bus/input/devices") or "4242" in read("/proc/bus/input/devices"), "keypad"),
+                  yes("sun8i" in read("/proc/asound/cards"), "sound"),
+                  yes(glob.glob("/sys/bus/platform/drivers/lima/*.gpu"), "3D"),
+                  yes(glob.glob("/sys/class/net/*/wireless"), "wifi"),
+                  yes(glob.glob("/sys/class/bluetooth/hci*"), "bt"))) + "\n"
+            + "%s\n\n" % (ip.replace("\n", "  ") or "no network"))
+
+
+def main():
+    old = termios.tcgetattr(0)
+    tty.setcbreak(0)
+    out("\x1b[?25l")
+    i, state = 0, status()
+    out("\x1b[2J")
+    try:
+        while True:
+            text = "\x1b[1;33mGameShell hardware test\x1b[0m\n\n" + state + "UP/DOWN and A\n\n" + "".join(
+                ("\x1b[7m > %-32s\x1b[0m\n" if n == i else "   %-32s\n") % name for n, (name, _) in enumerate(MENU))
+            # written over the old text in one go: clearing the screen first would flicker
+            out("\x1b[H" + text.replace("\n", "\x1b[K\n") + "\x1b[J")
+            k, raw = key(10)
+            if not raw:             # the status line refreshes by itself
+                state = status()
+            if k in ("UP", "DOWN"):
+                i = (i + (1 if k == "DOWN" else -1)) % len(MENU)
+            elif k in ("A", "START"):
+                try:
+                    MENU[i][1]()
+                except Exception as e:      # a missing device must not end the menu
+                    page("That test broke")
+                    out("%s: %s\n" % (type(e).__name__, e))
+                    wait()
+                state = status()
+    finally:
+        termios.tcsetattr(0, termios.TCSADRAIN, old)
+
+
+if __name__ == "__main__":
+    main()

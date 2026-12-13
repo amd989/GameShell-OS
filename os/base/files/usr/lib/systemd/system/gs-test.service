@@ -1,0 +1,18 @@
+[Unit]
+Description=Hardware test menu on the screen (until there is a launcher)
+Conflicts=getty@tty1.service
+After=systemd-user-sessions.service gs-card.service
+
+[Service]
+ExecStart=/usr/sbin/gs-test
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+Environment=TERM=linux
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
