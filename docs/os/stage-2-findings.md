@@ -83,3 +83,23 @@ starts were back on the network after 33 to 49 s.
 
 The saves of mGBA, gpSP and Gambatte are read by each other, with the battery memory these games use. Games with other
 kinds of save memory (flash, EEPROM) were not tried across emulators.
+
+Tried with these eight only. mupen64+, Pcsx+ and UAE+ were ended 10, 10 and 30 times without hanging, but whether a save
+made inside a game survives was not tried for them, nor for MAME, Coleco, LYNX and Fuse.
+
+### Sound
+
+Ten minutes each of game A and game D, with picture and sound as a player has them: no dropout in either. Stage 1 had
+counted two in five minutes. Nothing had to be changed for it.
+
+### A card in trouble
+
+| What | What the player sees |
+| --- | --- |
+| The games part can only be read (Linux does that after an error) | The game does not start; the list says that nothing could be saved, and to start again |
+| The games part is full | The game starts; afterwards the list says that it may not have been able to save. The old save stays whole |
+| The check at the start found errors | A line on every page of the list |
+
+### Size
+
+The image is 417 MB packed. The system part holds 1.2 GB of 4 GB. Built from nothing in 14 minutes on the owner's PC.
