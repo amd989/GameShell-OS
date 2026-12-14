@@ -115,3 +115,8 @@ def test_screen_or_tv(tmp_path, gs, plugged, hdmi_file, expect):
     out = boot(card, tmp_path, "setenv plugged %s; " % plugged if plugged else "")
     assert re.search(r"^gs: .* gs\.video=%s\b" % expect, out, re.M)
     assert "gs: tree=kernel/new/%s.dtb" % expect in out
+
+
+def test_a_damaged_system_part_is_repaired_without_asking(tmp_path):
+    """There is nobody to answer: systemd would stop in a locked rescue shell, with a dark screen."""
+    assert " fsck.repair=yes " in boot(make(tmp_path, {"new"}), tmp_path)

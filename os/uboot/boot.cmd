@@ -34,7 +34,8 @@ if test -e ${part} kernel/${use}/hdmi.dtb; then
 	fi
 fi
 
-setenv bootargs console=ttyS0,115200n8 console=tty1 root=PARTUUID=4753364b-02 rootfstype=ext4 rootwait panic=10 cma=64M fbcon=font:6x8 sun4i_tcon.dclk_min_div=${dclk} drm_kms_helper.drm_fbdev_overalloc=200 gs.kernel=${use} gs.video=${show} ${extra}
+# fsck.repair: nobody can answer questions here, and without it a damaged system part ends in a locked rescue shell
+setenv bootargs console=ttyS0,115200n8 console=tty1 root=PARTUUID=4753364b-02 rootfstype=ext4 rootwait fsck.repair=yes panic=10 cma=64M fbcon=font:6x8 sun4i_tcon.dclk_min_div=${dclk} drm_kms_helper.drm_fbdev_overalloc=200 gs.kernel=${use} gs.video=${show} ${extra}
 echo "gs: kernel=${use}"
 echo "gs: ${bootargs}"
 echo "gs: tree=kernel/${use}/${show}.dtb"
