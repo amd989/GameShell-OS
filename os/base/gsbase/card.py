@@ -2,7 +2,8 @@
 
 The image has only two parts. The first boot makes the third one, over the rest of the card. The marker "card-setup"
 on the first part says that this has begun and not ended. Only with that marker, and only when the part holds no
-file system at all, is it ever formatted.
+file system at all, is it ever formatted. A second marker, "card-format", is there only while it is being formatted:
+after a power cut in between, the part looks like a file system but is not whole, and holds nothing yet.
 """
 import os
 import subprocess
@@ -89,7 +90,7 @@ class Machine:
 
 def _prepare(m):
     """Returns what is wrong, or None."""
-    marker = m.boot / "card-setup"
+    marker, formatting = m.boot / "card-setup", m.boot / "card-format"
     step = next_step(m.part_count(), m.disk_bytes(), m.file_system(), marker.exists())
     if step == "too_small":
         return "the card is smaller than 8 GB: no room for games"
@@ -98,12 +99,22 @@ def _prepare(m):
         os.sync()
         m.create()
         step = next_step(m.part_count(), m.disk_bytes(), m.file_system(), True)
+    if step == "mount" and formatting.exists():
+        try:
+            m.check()                       # whole after all: the power went just after formatting
+        except subprocess.CalledProcessError:
+            step = "format"
     if step == "format":
+        formatting.write_text("The games part is being formatted. Do not remove this file.\r\n")
+        os.sync()
         m.format()
         os.sync()
     if m.file_system() is None:
         return "the games part is damaged; it was not touched. Look at the card in a PC"
-    marker.unlink(missing_ok=True)
+    if formatting.exists() or marker.exists():
+        formatting.unlink(missing_ok=True)
+        marker.unlink(missing_ok=True)
+        os.sync()                           # before anyone can store a game there
     wrong = None
     try:
         m.check()

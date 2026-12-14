@@ -158,3 +158,68 @@ def test_folders_are_those_of_0_5(tmp_path):
     assert {p.name for p in (tmp_path / "games").iterdir()} == {
         "MAME", "NESTOPIA", "SFC9X", "PocketSNES", "MGBA", "PicoDrive", "GGEAR", "COLECO", "LYNX", "mupen64", "Fuse", "UAE", "PCSX"}
     card.prepare_folders(tmp_path)      # again: nothing to do, no error
+
+
+# ---- a power cut in the middle of formatting: blkid already sees a file system, but it is not whole
+class Cut(Exception):
+    pass
+
+
+def test_half_formatted_part_is_formatted_again(tmp_path):
+    m = Machine(tmp_path)
+    def cut():
+        m.done.append("half"), setattr(m, "fs", "exfat"), setattr(m, "fail", ("check",))
+        raise Cut
+    whole, m.format = m.format, cut
+    card.prepare(m)
+    def again():
+        m.fail = ()
+        whole()
+    m.format = again
+    m.done.clear()
+    card.prepare(m)
+    assert m.done == ["format", "check", "mount"] and reason(m) is None
+    assert not list(m.boot.iterdir())
+
+
+def test_finished_part_is_not_formatted_again_because_of_a_leftover_marker(tmp_path):
+    """The power went after formatting, or the marker's removal did not reach the card: there may be games by now."""
+    m = Machine(tmp_path, parts=3, fs="exfat")
+    (m.boot / "card-format").touch(), (m.boot / "card-setup").touch()
+    card.prepare(m)
+    assert "format" not in m.done and m.done[-1] == "mount"
+    assert not list(m.boot.iterdir())
+
+
+def test_markers_are_gone_from_the_card_before_anyone_can_store_games(tmp_path, monkeypatch):
+    m, seen = Machine(tmp_path), []
+    monkeypatch.setattr(card.os, "sync", lambda: seen.append(sorted(p.name for p in m.boot.iterdir())))
+    m.mount = lambda: seen.append("mount")
+    card.prepare(m)
+    assert seen[seen.index("mount") - 1] == []
+
+
+def test_real_format_cut_short(tmp_path, monkeypatch):
+    """The real mkfs.exfat and fsck.exfat, with only the first MiB of the format on the card."""
+    whole, part = tmp_path / "whole", tmp_path / "part"
+    for f in (whole, part):
+        with open(f, "wb") as o:
+            o.truncate(2 * GB)
+    run("mkfs.exfat", whole)
+    with open(whole, "rb") as a, open(part, "r+b") as b:
+        b.write(a.read(MIB))
+
+    class Real(card.Machine):
+        def __init__(self):
+            self.boot, self.run_dir, self.data, self.part3 = tmp_path / "boot", tmp_path / "run", tmp_path / "data", str(part)
+            for d in (self.boot, self.run_dir, self.data):
+                d.mkdir()
+        def part_count(self): return 3
+        def disk_bytes(self): return GB8
+        def mount(self): pass
+    m = Real()
+    assert m.file_system() == "exfat"                           # it looks finished
+    (m.boot / "card-setup").touch(), (m.boot / "card-format").touch()
+    card.prepare(m)
+    assert reason(m) is None
+    m.check()
