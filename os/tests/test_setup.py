@@ -22,6 +22,7 @@ def read_back(text):
     (b"\xef\xbb\xbfssid=Home\r\npsk=secret123\r\n", "Home", "secret123"),       # Notepad
     ("ssid=Home\r\npsk=secret123\r\n".encode("utf-16"), "Home", "secret123"),   # Notepad, "Unicode"
     (b"ssid=Caf\xc3\xa9 2\npsk= lead and trail \n", "Café 2", " lead and trail "),
+    ("ssid=Café\r\npsk=contraseña\r\n".encode("cp1252"), "Café", "contraseña"),          # Notepad, "ANSI"
     (b"ssid=a;b\\c#d\npsk=x;y\\z#=1\n", "a;b\\c#d", "x;y\\z#=1"),
     (b"ssid=12345\npsk=00000000\n", "12345", "00000000"),
     (b"SSID = Home\nPSK = secret123\ncountry = us\n", "Home", "secret123"),     # spaces as people type them

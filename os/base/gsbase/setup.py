@@ -10,7 +10,10 @@ from pathlib import Path
 def _text(raw):
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return raw.decode("utf-16", "replace")
-    return raw.decode("utf-8-sig", "replace")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:              # "ANSI" in Notepad
+        return raw.decode("cp1252", "replace")
 
 
 def parse_wifi(raw):
