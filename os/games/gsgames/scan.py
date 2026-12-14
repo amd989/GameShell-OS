@@ -1,6 +1,8 @@
 """The folders and games of one entry. With os.scandir, because a card may hold thousands and the processor is slow."""
 import os
 import sys
+from dataclasses import dataclass
+from pathlib import Path
 
 NOT_GAMES = ("mame2003-plus",)          # MAME's own notes, which 0.5 kept next to its games
 
@@ -30,3 +32,43 @@ def listing(e, games, sub=""):
 def count(e, games, sub=""):
     folders, found = listing(e, games, sub)
     return len(found) + sum(count(e, games, f if not sub else sub + "/" + f) for f in folders)
+
+
+@dataclass
+class Extra:
+    """What the player put beside a game of the same name."""
+    alias: str = ""                     # <game>.alias: another name to show
+    picture: Path | None = None         # <game>.png or .jpg
+
+
+def extras(folder):
+    """{name of the game without its ending, lower case: Extra}"""
+    found = {}
+    try:
+        with os.scandir(folder) as all_of_them:
+            names = [p.name for p in all_of_them if p.name.lower().endswith((".alias", ".png", ".jpg"))]
+    except OSError:
+        return found
+    for n in names:
+        stem, _, kind = n.rpartition(".")
+        x = found.setdefault(stem.lower(), Extra())
+        if kind.lower() != "alias":
+            x.picture = Path(folder) / n
+            continue
+        try:
+            x.alias = (Path(folder) / n).read_bytes()[:400].decode("utf-8", "ignore").strip()
+        except OSError:
+            pass
+    return found
+
+
+def trash(e, game, games):
+    """Moves a game into .Trash in the folder of its entry, where a PC can bring it back. Returns its new place."""
+    folder = games / e.folder / ".Trash"
+    folder.mkdir(exist_ok=True)
+    new, n = folder / game.name, 1
+    while new.exists():
+        n += 1
+        new = folder / ("%s (%d)%s" % (game.stem, n, game.suffix))
+    game.rename(new)
+    return new

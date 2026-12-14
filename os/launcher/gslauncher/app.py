@@ -4,7 +4,8 @@ import time
 
 from gsgames import settings
 from gsgames.play import held
-from gslauncher import bars, dialogs
+from gsgames.favourites import Favourites
+from gslauncher import bars, card, dialogs
 from gslauncher.alive import Alive
 from gslauncher.page import AREA, Page
 
@@ -38,6 +39,8 @@ class App:
         self.dirty, self.ending, self.typed = True, False, []
         self.layout = settings.layout(user)
         self.alive, self.users_menu, self.state = Alive({}), user / "apps/Menu", None
+        self.favourites = Favourites(user / ".config/gameshell/favourites.json")
+        self.card_note, self.card_said = card.NOTE, False
 
     def tr(self, text):
         return self.lang.tr(text)
@@ -83,6 +86,10 @@ class App:
                 del self.pages[self.pages.index(page):]
             self.dirty = True
             self.say("%s did not work." % self.tr(page.title))
+
+    def card(self):
+        """Why the games part of the card cannot be used at the moment, or nothing."""
+        return card.trouble(self.data, self.card_note)
 
     # ---- talking to the player
     def say(self, text, seconds=None):
