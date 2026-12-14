@@ -19,6 +19,7 @@ class Font:
     """One font in one size. Letters sit on a line of their own height, as the old launcher placed them."""
     def __init__(self, path, size, face=0):
         self.font = pygame.freetype.Font(str(path), size, face)
+        self.font.origin = True                     # render_to() gets the line the letters stand on
         self.up, self.height = self.font.get_sized_ascender(), self.font.get_sized_ascender() - self.font.get_sized_descender()
 
     def has(self, text):
@@ -28,7 +29,7 @@ class Font:
         return round(sum(m[4] for m in self.font.get_metrics(text) if m)) if text else 0
 
     def render(self, text, color, strong=False):
-        s = pygame.Surface((max(1, self.width(text) + 2), self.height + 1), pygame.SRCALPHA)
+        s = pygame.Surface((max(1, self.width(text) + 2 + self.height // 8 * strong), self.height + 1), pygame.SRCALPHA)
         self.font.render_to(s, (0, self.up), text, color, style=pygame.freetype.STYLE_STRONG if strong else pygame.freetype.STYLE_NORMAL)
         return s
 

@@ -1,5 +1,7 @@
 """The picture, 320x240, and what the pages draw on it with."""
+import re
 import unicodedata
+from contextlib import contextmanager
 from functools import lru_cache
 
 import pygame
@@ -33,6 +35,15 @@ class Canvas:
         if self.screen:
             self.screen.blit(self.surface, (0, 0))
             pygame.display.flip()
+
+    @contextmanager
+    def part(self, rect):
+        """Inside, 0, 0 is this part's corner, and nothing is drawn outside of it."""
+        whole, self.surface = self.surface, self.surface.subsurface(rect)
+        try:
+            yield
+        finally:
+            self.surface = whole
 
     # ---- text
     def _font(self, text, kind, size):
@@ -71,6 +82,24 @@ class Canvas:
         x = round(pos[0] - {"left": 0, "center": w / 2, "right": w}[align])
         self.surface.blit(s, (x, round(pos[1])))
         return pygame.Rect(x, round(pos[1]), min(w, width) if width is not None else w, h)
+
+    def wrapped(self, text, kind, size, width):
+        """Lines that fit; a word that is too long is cut, also text without any spaces."""
+        lines = []
+        for paragraph in text.split("\n"):
+            line = ""
+            for word in re.findall(r"[^\s\u2e80-\uffef]+\s*|[\u2e80-\uffef]\s*|\s+", self.drawable(paragraph, kind, size)):
+                while self.measure((line + word).rstrip(), kind, size)[0] > width:
+                    if line.strip():
+                        lines.append(line.rstrip())
+                        line = ""
+                        continue
+                    n = next(i for i in range(len(word), 0, -1) if i == 1 or self.measure(word[:i], kind, size)[0] <= width)
+                    lines.append(word[:n])
+                    word = word[n:]
+                line += word
+            lines.append(line.rstrip())
+        return lines
 
     # ---- shapes and pictures
     def box(self, rect, color, radius=0, border=0):

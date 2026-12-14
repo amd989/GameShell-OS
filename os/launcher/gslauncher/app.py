@@ -1,0 +1,204 @@
+"""The loop: keys in, picture out. Knows the pages on top of each other, and survives any of them breaking."""
+import logging
+import time
+
+import pygame
+
+from gsgames import settings
+from gslauncher import bars, dialogs
+from gslauncher.page import AREA, Page
+
+log = logging.getLogger("launcher")
+# What the keypad types, besides the four letters that depend on the buttons layout
+FIXED = {"return": "start", "escape": "menu", "space": "select", "h": "lk1", "y": "lk2", "o": "lk4", "l": "lk5"}
+CODE = ["up", "up", "down", "down", "left", "left", "right", "right", "a", "b"]
+
+
+class Credits(Page):
+    title, hints = "GameShell", {"b": "Back"}
+    lines = ("GameShell OS", "", "Look, icons and manners: ClockworkPi's launcher", "by the people of clockworkpi.com", "",
+             "Free software, GPL-3.0", "Made by its users, for its users")
+
+    def key(self, name):
+        self.app.back()
+
+    def draw(self, c):
+        c.surface.fill(c.theme.color("White"))
+        c.icon("sys.py/gameshell/icons/GS.png", (160, 55), center=True)
+        for i, l in enumerate(self.lines):
+            c.text((160, 106 + 12 * i), l, "varela", 15 if i == 0 else 11, "Text", align="center")
+
+
+class App:
+    def __init__(self, canvas, theme, lang, helper, user, data, clock=time.monotonic):
+        self.canvas, self.theme, self.lang, self.helper, self.user, self.data, self.clock = canvas, theme, lang, helper, user, data, clock
+        self.now, self.pages, self.status = clock(), [], bars.Status()
+        self.message, self.message_ends = "", None      # None: until a button is pressed
+        self.loud = None                                # (level, until when its bars are shown)
+        self.dirty, self.ending, self.typed = True, False, []
+        self.layout = settings.layout(user)
+
+    def tr(self, text):
+        return self.lang.tr(text)
+
+    # ---- pages
+    @property
+    def page(self):
+        return self.pages[-1]
+
+    @property
+    def home(self):
+        return self.pages[0]
+
+    def below(self, page):
+        return self.pages[self.pages.index(page) - 1]
+
+    def push(self, page):
+        page.app = self
+        self.pages.append(page)
+        self.dirty = True
+        self._call(page, "enter")
+
+    def back(self, levels=1):
+        for _ in range(levels):
+            if len(self.pages) > 1:
+                page = self.pages.pop()
+                self._call(page, "leave")
+        self.dirty = True
+        self._call(self.page, "enter")
+
+    def _call(self, page, what, *args):
+        """A page that breaks is closed, with a sentence. Only Home has to work: without it the plain list takes over."""
+        try:
+            return getattr(page, what)(*args)
+        except Exception:
+            if page is self.home:
+                raise
+            log.exception("%s: %s", type(page).__name__, what)
+            if page in self.pages:
+                del self.pages[self.pages.index(page):]
+            self.dirty = True
+            self.say("%s did not work." % self.tr(page.title))
+
+    # ---- talking to the player
+    def say(self, text, seconds=None):
+        self.message, self.message_ends, self.dirty = text, None if seconds is None else self.now + seconds, True
+
+    def ask(self, text, yes, do, no="Cancel", title="ConfirmQ"):
+        self.push(dialogs.Question(text, yes, do, no, title))
+
+    def keyboard(self, title, do, text=""):
+        self.push(dialogs.Keyboard(title, do, text))
+
+    def show_volume(self, level):
+        self.loud, self.dirty = (level, self.now + 1.5), True
+
+    # ---- one round
+    def button(self, raw):
+        """The button for what the keypad typed, in the chosen layout."""
+        for button, key in settings.LAYOUTS[self.layout].items():
+            if raw == key:
+                return button
+        return FIXED.get(raw, raw)
+
+    def _press(self, raw):
+        name = self.button(raw)
+        self.typed = (self.typed + [name])[-len(CODE):]
+        self.dirty = True
+        if self.message:
+            waiting = self.message_ends is None
+            self.message = ""
+            if waiting:
+                return
+        if self.typed == CODE:
+            self.push(Credits())
+        else:
+            self._call(self.page, "key", name)
+
+    def run_once(self, events, now):
+        """events: what the keypad typed. Returns True when a new picture was drawn."""
+        self.now = now
+        for e in self.helper.events():
+            self.report(e)
+        for raw in events:
+            self._press(raw)
+        if self.message and self.message_ends is not None and now >= self.message_ends:
+            self.message, self.dirty = "", True
+        if self.loud and now >= self.loud[1]:
+            self.loud, self.dirty = None, True
+        clock = time.strftime("%H:%M")
+        if clock != self.status.clock and not self.still:
+            self.status.clock, self.dirty = clock, True
+        if self._call(self.page, "tick", now):
+            self.dirty = True
+        if not self.dirty:
+            return False
+        self.dirty = False
+        self.draw()
+        return True
+
+    still = False                                       # tests stop the clock
+
+    def report(self, event):
+        kind = event.get("event")
+        if kind == "status":
+            for name in ("battery", "charging", "volume", "wifi", "bluetooth", "airplane"):
+                if name in event and getattr(self.status, name) != event[name]:
+                    setattr(self.status, name, event[name])
+                    self.dirty = True
+        elif kind == "volume" and event.get("shown", True):
+            self.show_volume(event["value"])
+        self._call(self.page, "event", event)
+
+    def draw(self):
+        c, page = self.canvas, self.page
+        with c.part(AREA):
+            self._call(page, "draw", c)
+            if page is not self.page:                   # it broke while drawing
+                page = self.page
+                self._call(page, "draw", c)
+            if self.loud:
+                for i in range(self.loud[0]):
+                    c.box((80 + i * 20, 80, 10, 40), "Front", 3)
+            if self.message:
+                dialogs.message(c, self.tr(self.message))
+        with c.part((0, 0, 320, 25)):
+            bars.title(c, self.tr(page.title), self.status)
+        with c.part((0, 220, 320, 20)):
+            bars.footer(c, page.hints)
+        c.show()
+
+    # ---- the real thing
+    def play(self, do):
+        """Gives the screen away, does it (a game, a program), and takes the screen back. do() returns an Outcome."""
+        self.say("Launching")
+        self.draw()
+        self.canvas.close()
+        try:
+            outcome = do()
+        finally:
+            self._open()
+        self.message = ""
+        self.now = self.clock()
+        if outcome and outcome.message:
+            self.say(outcome.message)
+        self._call(self.page, "enter")
+        self.dirty = True
+        return outcome
+
+    def _open(self):
+        self.canvas.open()
+        if pygame.display.get_init():
+            pygame.key.set_repeat(247, 148)
+            pygame.event.clear()                        # what was typed before belonged to the game
+
+    def run(self):
+        self._open()
+        while not self.ending:
+            keys = []
+            e = pygame.event.wait(0 if self.page.moving or self.dirty else 50)
+            while e.type != pygame.NOEVENT:
+                if e.type == pygame.KEYDOWN:
+                    keys.append(pygame.key.name(e.key))
+                e = pygame.event.poll()
+            self.run_once(keys, self.clock())

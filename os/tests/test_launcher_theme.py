@@ -142,3 +142,16 @@ def test_japanese_chinese_and_korean_have_their_own_letters():
         c.text((0, 0), "骨直", "varela", 40, "Black")
         looks.add(bytes(c.surface.get_buffer()))
     assert len(looks) >= 3
+
+
+@pytest.mark.parametrize("kind, size", [("varela", 15), ("veramono", 24), ("cjk", 15)])
+def test_letters_are_drawn_whole(canvas, kind, size):
+    """From the top of the X to the bottom of the g, inside the height that measure() promises."""
+    heights = []
+    for text in ("X", "Xg"):
+        canvas.surface.fill((255, 255, 255))
+        canvas.text((0, 50), text, kind, size, "Black")
+        ink = canvas.ink((0, 0, 320, 240), (255, 255, 255))
+        assert 50 <= ink.top and ink.bottom <= 51 + canvas.measure(text, kind, size)[1]
+        heights.append(ink.height)
+    assert heights[0] >= 0.65 * size and heights[1] >= 0.85 * size
