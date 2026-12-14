@@ -1,12 +1,13 @@
 [Unit]
-Description=Give Bluetooth its own address
+Description=Bluetooth address, and a patch file from the card
+RequiresMountsFor=/boot
 Before=bluetooth.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/gs-bluetooth
-TimeoutStartSec=60
+TimeoutStartSec=90
 
 [Install]
 WantedBy=bluetooth.service

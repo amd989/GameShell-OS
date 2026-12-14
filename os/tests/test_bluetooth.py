@@ -105,3 +105,80 @@ def test_wifi_address_is_the_chips_own_not_the_random_one_used_while_scanning(tm
 
 def test_no_wifi_chip(tmp_path):
     assert bt.wifi_address(tmp_path) is None
+
+
+# ---- a patch file for the chip, brought by the user: we have no right to ship one
+
+def patch(text=b"BCM43438A1 26MHz AP6212A1_CL1", end=b"\x4e\xfc\x04\xff\xff\xff\xff"):
+    return b"\x4c\xfc" + bytes([len(text)]) + text + end
+
+
+@pytest.fixture
+def card(tmp_path):
+    (tmp_path / "boot").mkdir()
+    return tmp_path / "boot"
+
+
+@pytest.mark.parametrize("name, wanted", [
+    ("bcm43438a1.hcd", "BCM43430A1.hcd"),       # as it is called on a 0.5 card, and the name the kernel asks for
+    ("BCM43438A1.HCD", "BCM43430A1.hcd"),
+    ("bcm43438a0.hcd", "BCM4343A0.hcd"),        # older GameShells
+])
+def test_patch_file_from_the_card_is_put_where_the_kernel_looks(card, tmp_path, name, wanted):
+    (card / name).write_bytes(patch())
+    assert bt.use_patches(card, tmp_path / "fw")
+    assert [f.name for f in (tmp_path / "fw").iterdir()] == [wanted]
+    assert (tmp_path / "fw" / wanted).read_bytes() == patch()
+
+
+def test_same_patch_file_again_changes_nothing(card, tmp_path):
+    (card / "bcm43438a1.hcd").write_bytes(patch())
+    bt.use_patches(card, tmp_path / "fw")
+    assert not bt.use_patches(card, tmp_path / "fw")
+
+
+def test_half_written_copy_is_replaced(card, tmp_path):
+    (card / "bcm43438a1.hcd").write_bytes(patch())
+    bt.use_patches(card, tmp_path / "fw")
+    (tmp_path / "fw/BCM43430A1.hcd").write_bytes(patch()[:9])       # power cut
+    assert bt.use_patches(card, tmp_path / "fw")
+    assert (tmp_path / "fw/BCM43430A1.hcd").read_bytes() == patch()
+
+
+def test_taking_the_file_off_the_card_undoes_it(card, tmp_path):
+    (card / "bcm43438a1.hcd").write_bytes(patch())
+    (tmp_path / "fw").mkdir()
+    (tmp_path / "fw/brcmfmac43430-sdio.txt").write_text("not ours to touch")
+    bt.use_patches(card, tmp_path / "fw")
+    (card / "bcm43438a1.hcd").unlink()
+    assert bt.use_patches(card, tmp_path / "fw")
+    assert [f.name for f in (tmp_path / "fw").iterdir()] == ["brcmfmac43430-sdio.txt"]
+
+
+@pytest.mark.parametrize("raw", [
+    b"", b"<html>not found</html>", patch()[:-1], patch() + b"\0",
+    patch(end=b""),                                                 # no command that starts it
+    patch(b"BCM43430A1 37.4MHz Raspberry Pi 3"),                    # another crystal: the chip would stop answering
+])
+def test_wrong_file_is_refused(card, tmp_path, raw):
+    (card / "bcm43438a1.hcd").write_bytes(raw)
+    assert not bt.use_patches(card, tmp_path / "fw")
+    assert not list(tmp_path.glob("fw/*"))
+
+
+def test_unreadable_file_is_no_patch(card, tmp_path):
+    (card / "bcm43438a1.hcd").mkdir()
+    assert not bt.use_patches(card, tmp_path / "fw")
+
+
+def test_chip_is_started_anew(tmp_path):
+    d = tmp_path / "bus/serial/drivers/hci_uart_bcm"
+    d.mkdir(parents=True)
+    (d / "serial0-0").mkdir()
+    bt.restart_chip(tmp_path, sleep=lambda s: None)
+    assert (d / "unbind").read_text() == (d / "bind").read_text() == "serial0-0"
+
+
+def test_chip_that_was_not_found_yet_is_left_alone(tmp_path):
+    bt.restart_chip(tmp_path, sleep=lambda s: None)
+    assert not list(tmp_path.iterdir())

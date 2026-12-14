@@ -8,6 +8,9 @@ ssh-key.txt   your SSH *public* key. Then: ssh cpi@<address shown on the screen>
 Without ssh-key.txt SSH stays off. There are no passwords to log in with.
 Anyone holding this card can read wifi.txt.
 
+Fewer cuts in Bluetooth sound: copy /lib/firmware/brcm/bcm43438a1.hcd from ClockworkOS 0.5 to this place and keep it
+here (older GameShells: bcm43438a0.hcd). It belongs to the chip's maker, so we cannot include it.
+
 Games, music and saves are on the card's third part, "GAMES". The GameShell makes it the first time it starts.
 Windows may offer to FORMAT a part of this card. Always say no: that part is the system itself.
 
