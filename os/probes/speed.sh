@@ -3,7 +3,7 @@
 # /tmp/speed.list: one game a line, "<emulator .so> <game>". Nothing is saved: own settings, saves go to /tmp.
 # Two runs of different length each, so that the time to start cancels out. Warmest: the highest temperature meanwhile.
 T=/tmp/speed; rm -rf $T; mkdir -p $T/saves
-if [ -d /run/systemd/system ] && systemctl cat gs-list >/dev/null 2>&1; then NEW=1; else NEW=; export DISPLAY=:0; fi
+if [ -d /run/systemd/system ] && systemctl cat gs-launcher >/dev/null 2>&1; then NEW=1; else NEW=; export DISPLAY=:0; fi
 {
 	[ -z "$NEW" ] || cat <<C
 video_driver = "gl"
@@ -35,8 +35,8 @@ C
 if [ "$NEW" ]; then
 	sed 's/^video_driver.*/video_driver = "null"/; s/^video_vsync.*/video_vsync = "false"/' $T/base.cfg > $T/fast.cfg
 	chown -R cpi: $T
-	trap 'systemctl stop ra-speed 2>/dev/null; systemctl start gs-list' EXIT
-	systemctl stop gs-list
+	trap 'systemctl stop ra-speed 2>/dev/null; systemctl start gs-launcher' EXIT
+	systemctl stop gs-launcher
 else
 	cp $T/base.cfg $T/fast.cfg; echo 'video_vsync = "false"' >> $T/fast.cfg
 fi
