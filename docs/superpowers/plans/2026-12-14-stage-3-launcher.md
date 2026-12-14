@@ -57,7 +57,7 @@ Where the new launcher differs from 0.5, or where the design left a choice.
 14. **Update** covers the whole system: Debian's updates now, ours from a public address in stage 5. It only starts with USB power or a battery above 20 %, and switching off waits for it.
 15. **RetroArch cores** shows our emulators and the ones the user copied to `~/apps/emulators`. Y removes, A brings one of ours back.
 16. **Network over USB** is needed by "Network gateway switch": the GameShell shows up on a PC as a network card (`192.168.10.1`). It uses the kind Windows 11 knows without a driver (NCM).
-17. **Logo:** 0.5's drawing of the GameShell from its loading screen, without a word, drawn by the kernel as soon as the screen works. Texts go to the serial port; `extra=console=tty1` in `gs.txt` brings them back.
+17. **Logo:** 0.5's loading screen, the drawing of the GameShell with "LOADING..." below it (Owner, 2026-12-14), drawn by the kernel as soon as the screen works. ClockworkPi's own splash is not brought back. Texts go to the serial port; `extra=console=tty1` in `gs.txt` brings them back.
 18. **Skins** are looked for in `/home/cpi/skins`, as on 0.5, and in `skins` on the GAMES drive, where Windows can copy them. An old skin's pictures and colours load as they are.
 19. **Not carried over:** the socket `/tmp/gameshell` for remote commands (nothing used it), notification scripts in the launcher's own folder (the page stays, with "Low Battery"), the keys `q` and `t`. Dropped earlier with the owner's knowledge: GPU switch, LauncherGo.
 20. **Fonts:** Varela Round (free, in the repository), Bitstream Vera Mono and Noto Sans CJK from Debian. Only the one Noto file of four that we use is installed (19 MB).
@@ -411,7 +411,7 @@ Pictures: `update`, `update-found`, `updating`, `cores`.
 
 ### Task 12: The logo, and a faster start
 
-**Files:** Create `os/kernel/logo.py` (makes the picture from the skin's `loading.png`: 320x240, at most 224 colours, word removed), `os/tests/test_logo.py`. Modify `os/kernel/{config,build.sh}` (`CONFIG_LOGO`, our picture), `os/uboot/boot.cmd` (no `console=tty1`, `quiet loglevel=3 vt.global_cursor_default=0 fbcon=logo-pos:center,logo-count:1`), `os/versions.env` (`KERNEL_REVISION=gs11`), units of `gs-base`.
+**Files:** Create `os/kernel/logo.py` (makes the picture from the skin's `loading.png`: 320x240, at most 224 colours), `os/tests/test_logo.py`. Modify `os/kernel/{config,build.sh}` (`CONFIG_LOGO`, our picture), `os/uboot/boot.cmd` (no `console=tty1`, `quiet loglevel=3 vt.global_cursor_default=0 fbcon=logo-pos:center,logo-count:1`), `os/versions.env` (`KERNEL_REVISION=gs11`), units of `gs-base`.
 
 - [ ] **Step 1: Write the failing tests:** the kernel carries the picture and the options; the command line has no `console=tty1`, and has it again with `extra=console=tty1`; `gs-launcher` is not ordered after `network.target`, `gs-card` or `gs-setup`.
 - [ ] **Step 2: Measure where the 19 seconds go** with `systemd-analyze plot` and `bootchart`-like timestamps from `launcher_speed.py`, and write the table into the findings before changing anything. Known candidates: the launcher waits for NetworkManager (13 to 15 s), `systemd-random-seed` 2.8 s, `systemd-journal-flush` 1.9 s, `e2scrub_reap` 2 s, `dpkg-db-backup` 1.4 s.
