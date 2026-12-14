@@ -1,4 +1,4 @@
-REVISION=2
+REVISION=3
 build() {
 	local p O="CROSS_COMPILE=$T- HOST_CPU=armv7 NEON=1 USE_GLES=1 VULKAN=0 OSD=0 PIE=1 V=1 OPTFLAGS=-O3 SHAREDIR=/usr/share/gameshell/mupen64plus COREDIR=/usr/lib/gameshell/mupen64plus PLUGINDIR=/usr/lib/gameshell/mupen64plus APIDIR=$PWD/core/src/api"
 	for p in core ui-console video-rice rsp-hle audio-sdl input-sdl; do

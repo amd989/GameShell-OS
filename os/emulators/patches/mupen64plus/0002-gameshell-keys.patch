@@ -1,5 +1,5 @@
-GameShell: the buttons of its keypad. D-pad: stick. A: j, B: k, Z: LK5, L: LK1, R: Shift+LK5,
-C buttons: X up, Y left, LK2 down, LK4 right.
+GameShell: the buttons as ClockworkOS 0.5 had them: D-pad stick, B: A, A: B, LK1: Z, LK2: L, LK5: R, Y: C up, X: C down.
+C left and C right were on keys the keypad does not have; here they are LK4 and Shift+LK4.
 --- a/input-sdl/data/InputAutoCfg.ini
 +++ b/input-sdl/data/InputAutoCfg.ini
 @@ -3,22 +3,16 @@
@@ -22,15 +22,15 @@ C buttons: X up, Y left, LK2 down, LK4 right.
 -L Trig = key(120)
 -Mempak switch = key(44)
 -Rumblepak switch = key(46)
-+Z Trig = key(108)
-+B Button = key(107)
-+A Button = key(106)
-+C Button R = key(111)
-+C Button L = key(105)
-+C Button D = key(121)
-+C Button U = key(117)
-+R Trig = key(279)
-+L Trig = key(104)
++Z Trig = key(104)
++B Button = key(106)
++A Button = key(107)
++C Button R = key(281)
++C Button L = key(111)
++C Button D = key(117)
++C Button U = key(105)
++R Trig = key(108)
++L Trig = key(121)
  X Axis = key(276,275)
  Y Axis = key(273,274)
  

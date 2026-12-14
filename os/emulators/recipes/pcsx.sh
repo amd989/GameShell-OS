@@ -1,4 +1,4 @@
-REVISION=3
+REVISION=4
 build() {
 	CROSS_COMPILE=$T- CFLAGS="$CPU" ASFLAGS="$CPU" SDL_CONFIG=/usr/bin/sdl-config \
 		./configure --platform=generic --gpu=neon --sound-drivers=alsa --enable-neon --enable-threads

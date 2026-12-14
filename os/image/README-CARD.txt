@@ -15,7 +15,11 @@ Games, music and saves are on the card's third part, "GAMES". The GameShell make
 On it: games, one folder for each system    saves, in the same folders
        bios, for files of the consoles      music
 From a ClockworkOS 0.5 card: copy its games folders as they are. Saves that lie next to the games are found and copied
-to "saves" when a game is started. Saved states of 0.5 do not work any more.
+to "saves" when a game is started. Three emulators of 0.5 kept theirs elsewhere; copy these by hand:
+  PocketSNES   /home/cpi/.snes96_snapshots/*.srm              to saves/PocketSNES
+  PlayStation  /home/cpi/apps/emulators/.pcsx/memcards        to saves/PCSX
+  Nintendo 64  files in /home/cpi/.local/share/mupen64plus/save   to saves/mupen64
+Saved states of 0.5 do not work any more.
 Some games need a file of their console, which we may not include; the list of games says which one (coleco.rom, for
 example). Put it into "bios".
 

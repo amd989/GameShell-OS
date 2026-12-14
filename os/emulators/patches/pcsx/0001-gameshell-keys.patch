@@ -1,4 +1,5 @@
-GameShell: the buttons of its keypad, at the places they have on the PlayStation; MENU opens the emulator's menu.
+GameShell: the buttons as ClockworkOS 0.5 had them: A cross, B circle, X square, Y triangle, LK4 L1, LK5 R1, LK1 L2,
+LK2 R2. MENU opens the emulator's menu.
 --- a/frontend/plat_sdl.c
 +++ b/frontend/plat_sdl.c
 @@ -71,16 +71,16 @@
@@ -15,16 +16,16 @@ GameShell: the buttons of its keypad, at the places they have on the PlayStation
 -  { SDLK_r,      IN_BINDTYPE_PLAYER12, DKEY_R1 },
 -  { SDLK_e,      IN_BINDTYPE_PLAYER12, DKEY_L2 },
 -  { SDLK_t,      IN_BINDTYPE_PLAYER12, DKEY_R2 },
-+  { SDLK_u,      IN_BINDTYPE_PLAYER12, DKEY_TRIANGLE },
-+  { SDLK_k,      IN_BINDTYPE_PLAYER12, DKEY_CROSS },
-+  { SDLK_j,      IN_BINDTYPE_PLAYER12, DKEY_CIRCLE },
-+  { SDLK_i,      IN_BINDTYPE_PLAYER12, DKEY_SQUARE },
++  { SDLK_i,      IN_BINDTYPE_PLAYER12, DKEY_TRIANGLE },
++  { SDLK_j,      IN_BINDTYPE_PLAYER12, DKEY_CROSS },
++  { SDLK_k,      IN_BINDTYPE_PLAYER12, DKEY_CIRCLE },
++  { SDLK_u,      IN_BINDTYPE_PLAYER12, DKEY_SQUARE },
 +  { SDLK_RETURN, IN_BINDTYPE_PLAYER12, DKEY_START },
 +  { SDLK_SPACE,  IN_BINDTYPE_PLAYER12, DKEY_SELECT },
-+  { SDLK_h,      IN_BINDTYPE_PLAYER12, DKEY_L1 },
++  { SDLK_o,      IN_BINDTYPE_PLAYER12, DKEY_L1 },
 +  { SDLK_l,      IN_BINDTYPE_PLAYER12, DKEY_R1 },
-+  { SDLK_y,      IN_BINDTYPE_PLAYER12, DKEY_L2 },
-+  { SDLK_o,      IN_BINDTYPE_PLAYER12, DKEY_R2 },
++  { SDLK_h,      IN_BINDTYPE_PLAYER12, DKEY_L2 },
++  { SDLK_y,      IN_BINDTYPE_PLAYER12, DKEY_R2 },
    { SDLK_ESCAPE, IN_BINDTYPE_EMU, SACTION_ENTER_MENU },
    { SDLK_F1,     IN_BINDTYPE_EMU, SACTION_SAVE_STATE },
    { SDLK_F2,     IN_BINDTYPE_EMU, SACTION_LOAD_STATE },
