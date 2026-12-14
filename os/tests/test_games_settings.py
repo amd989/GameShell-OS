@@ -56,6 +56,7 @@ def test_no_other_player_gets_our_buttons(understood):
     ("audio_device", "default"), ("audio_latency", "64"), ("audio_out_rate", "48000"), ("audio_resampler", "nearest"),
     ("video_smooth", "true"), ("aspect_ratio_index", "0"), ("autosave_interval", "10"), ("savestate_auto_save", "false"),
     ("sort_savestates_enable", "true"), ("sort_savefiles_enable", "false"), ("config_save_on_exit", "true"), ("menu_driver", "rgui"),
+    ("quit_press_twice", "false"), ("menu_unified_controls", "true"), ("video_font_size", "12.000000"),
     ("menu_show_online_updater", "false"), ("menu_show_core_updater", "false"), ("libretro_info_path", "/usr/share/libretro/info"),
     ("libretro_directory", "/usr/lib/arm-linux-gnueabihf/libretro"),
 ])
