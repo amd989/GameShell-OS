@@ -1,4 +1,5 @@
 """Skins, fonts, languages and the 320x240 picture. Everything here must survive files that other people made."""
+import pygame
 import pytest
 
 from conftest import SRC
@@ -122,6 +123,12 @@ def test_text_is_where_it_should_be(canvas):
     canvas.text((310, 100), "12:14", "varela", 12, "Text", align="right")
     box = canvas.ink((0, 0, 320, 240), (255, 255, 255))
     assert 305 <= box.right <= 310 and 100 <= box.top and box.bottom <= 118
+
+
+@pytest.mark.parametrize("text", ["mame2003-plus", "snes9x2005-plus", "a much longer name in bold letters", "Home"])
+def test_bold_text_is_whole(canvas, text):
+    s = canvas.theme.font("varela", 13).render(text, (0, 0, 0), True)
+    assert pygame.mask.from_surface(s, 20).get_bounding_rects() and max(r.right for r in pygame.mask.from_surface(s, 20).get_bounding_rects()) < s.get_width()
 
 
 def test_rounded_box(canvas):

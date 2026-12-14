@@ -1,0 +1,4 @@
+#!/usr/bin/python3
+import sys
+from gshelper import usbnet
+sys.exit(usbnet.main(sys.argv[1:]))

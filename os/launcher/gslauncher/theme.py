@@ -37,8 +37,10 @@ class Font:
         return self.look(text)[1]
 
     def render(self, text, color, strong=False):
-        s = pygame.Surface((max(1, self.width(text) + 2 + self.height // 8 * strong), self.height + 1), pygame.SRCALPHA)
-        self.font.render_to(s, (0, self.up), text, color, style=freetype.STYLE_STRONG if strong else freetype.STYLE_NORMAL)
+        style = freetype.STYLE_STRONG if strong else freetype.STYLE_NORMAL
+        wide = self.font.get_rect(text, style=style).right if strong and text else self.width(text)         # every bold letter is a bit wider
+        s = pygame.Surface((max(1, wide + 2), self.height + 1), pygame.SRCALPHA)
+        self.font.render_to(s, (0, self.up), text, color, style=style)
         return s
 
 

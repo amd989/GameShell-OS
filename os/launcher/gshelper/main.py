@@ -6,6 +6,7 @@ from pathlib import Path
 
 from gshelper.bluetooth import Bluetooth
 from gshelper.bus import Bus, Mirror
+from gshelper.gateway import Gateway
 from gshelper.power import Power
 from gshelper.screen import Screen
 from gshelper.server import Helper
@@ -28,7 +29,7 @@ async def _main():
     updates = Updates(power)
     power.updating = lambda: updates.busy
     status = Status(volume, power, wifi)
-    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, System(state)])
+    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, Gateway(wifi), System(state)])
     await helper.listen(SOCKET)
     await bus.connect()
     await wifi.mirror.start()

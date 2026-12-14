@@ -29,7 +29,7 @@ class Update(Busy):
         elif not found["count"]:
             self.app.say(DONE)
         else:
-            self.app.ask(self.app.tr("%s updates, %s MB. Install them now?") % (found["count"], "%.1f" % (found["bytes"] / 1e6)), "Update", lambda: self.do("updates-install"),
+            self.app.ask(self.app.tr("Updates: %s (%s MB). Install them now?") % (found["count"], "%.1f" % (found["bytes"] / 1e6)), "Update", lambda: self.do("updates-install"),
                          title="Update")
 
 

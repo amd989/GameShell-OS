@@ -2,10 +2,11 @@
 set -e
 if [ "$1" = configure ]; then
 	python3 -m compileall -q /usr/lib/python3/dist-packages/gslauncher /usr/lib/python3/dist-packages/gshelper || true
-	systemctl reenable gs-helper.service gs-launcher.service >/dev/null 2>&1 || true
+	systemctl reenable gs-helper.service gs-launcher.service gs-usb-network.service >/dev/null 2>&1 || true
 	if [ -d "$DPKG_ROOT/run/systemd/system" ]; then
 		systemctl daemon-reload
 		systemctl restart gs-helper.service || true
+		systemctl --no-block restart gs-usb-network.service || true
 		systemctl reset-failed gs-launcher.service 2>/dev/null || true
 		systemctl --no-block restart gs-launcher.service || true
 	fi

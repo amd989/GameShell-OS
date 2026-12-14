@@ -1,0 +1,19 @@
+[Unit]
+Description=Network over the USB cable, 192.168.10.1
+ConditionPathExistsGlob=/sys/class/udc/*
+After=sys-kernel-config.mount systemd-modules-load.service
+
+# The computer gets an address, but neither a way to the internet (3) nor a name server (6): it keeps its own.
+[Service]
+RuntimeDirectory=gs-usb-network
+ExecStartPre=/sbin/modprobe libcomposite
+ExecStartPre=/usr/sbin/gs-usb-network up
+ExecStartPre=/usr/sbin/ip address replace 192.168.10.1/24 dev usb0
+ExecStartPre=/usr/sbin/ip link set usb0 up
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/dev/null --port=0 --interface=usb0 --bind-interfaces --dhcp-authoritative --dhcp-range=192.168.10.2,192.168.10.30,255.255.255.0,12h --dhcp-option=3 --dhcp-option=6 --dhcp-leasefile=/run/gs-usb-network/leases --user=root
+ExecStopPost=/usr/sbin/gs-usb-network down
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
