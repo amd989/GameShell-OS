@@ -1,4 +1,6 @@
-"""Small things over a page: a message, a question, the keyboard."""
+"""Small things over a page: a message, a question, the keyboard, the countdown."""
+import math
+
 from gslauncher.page import BACK, HEIGHT, OK, WIDTH, Page
 
 MESSAGE = ("veramono", 20)
@@ -40,6 +42,34 @@ class Question(Page):
     def draw(self, c):
         self.app.below(self).draw(c)
         message(c, c.lang.tr(self.text), border="Text", padding=10)
+
+
+class Countdown(Page):
+    """Before the GameShell switches itself off. Any button stops it; the app does that, as the screen was dark before."""
+    title, hints, full = "Power OFF", {}, True
+    nap = 0.1
+
+    def __init__(self, do, seconds=10):
+        self.do, self.seconds, self.end = do, seconds, None
+
+    def enter(self):
+        self.end = self.end or self.app.now + self.seconds
+
+    @property
+    def left(self):
+        return max(0.0, self.end - self.app.now)
+
+    def tick(self, now):
+        if self.left == 0 and self.do:
+            do, self.do = self.do, None
+            do()
+        return True
+
+    def draw(self, c):
+        c.surface.fill((0, 0, 0))
+        for text, size, y in (("System shutdown in", 15, 15), (str(math.ceil(self.left)), 120, 120), ("Press any key to stop countdown", 12, 225)):
+            text = c.lang.tr(text)
+            c.text((160, y - c.measure(text, "varela", size)[1] / 2), text, "varela", size, (255, 255, 255), align="center")
 
 
 class Keyboard(Page):

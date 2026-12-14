@@ -19,6 +19,7 @@ from gsgames.play import EVENT, keypads
 
 log = logging.getLogger("launcher")
 MODE = "I10H3I32s"                                  # struct drm_mode_modeinfo
+DRM = Path("/sys/class/drm")
 KDSETMODE, KDSKBMODE = 0x4B3A, 0x4B45
 CODES = {1: "escape", 28: "return", 57: "space", 14: "backspace", 103: "up", 108: "down", 105: "left", 106: "right"}
 CODES |= {first + i: c for first, row in ((16, "qwertyuiop"), (30, "asdfghjkl"), (44, "zxcvbnm")) for i, c in enumerate(row)}
@@ -42,9 +43,9 @@ def put(picture, memory, width, height, pitch):
 
 
 class Screen:
-    def __init__(self, wait=15.0):
+    def __init__(self, wait=20.0):
         end = time.monotonic() + wait
-        while (card := self._card()) is None:       # at the start the display driver may still be on its way
+        while (card := self._card()) is None:       # at the start it may not be set up yet, or not be ours yet
             if time.monotonic() > end:
                 raise OSError("there is no display")
             time.sleep(0.05)
@@ -57,10 +58,11 @@ class Screen:
 
     @staticmethod
     def _card():
-        for c in sorted(Path("/sys/class/drm").glob("card[0-9]*-*")):
+        for c in sorted(DRM.glob("card[0-9]*-*")):
+            card = "/dev/dri/" + c.name.split("-")[0]
             try:
-                if (c / "status").read_text().strip() == "connected":
-                    return "/dev/dri/" + c.name.split("-")[0]
+                if (c / "status").read_text().strip() == "connected" and os.access(card, os.R_OK | os.W_OK):
+                    return card
             except OSError:
                 pass
         return None
@@ -151,8 +153,8 @@ class Keys:
             if path not in self.fds:
                 try:
                     self.fds[path] = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
-                except OSError as e:
-                    log.warning("keypad: %s", e)
+                except OSError:
+                    pass                            # not ours yet: the next look is soon
 
     def flush(self):
         while self._read(0):
@@ -183,7 +185,7 @@ class Keys:
         """Names of the buttons pressed, after waiting at most so many seconds for one, or until something is to be read
         from one of the others. A star behind the name: it is still held down."""
         self.woken = False
-        if time.monotonic() - self.looked > self.look_every:
+        if time.monotonic() - self.looked > (self.look_every if self.fds else 0.2):
             self._look()
         end, pressed = time.monotonic() + wait, []
         while True:
@@ -209,12 +211,12 @@ class Display:
         self.screen, self._keys = None, Keys()
 
     def open(self):
+        self.screen = Screen()                      # until then the kernel's logo stays
         try:                                        # black, without a cursor: it can be seen for a moment before a game
             os.write(0, b"\x1b[2J\x1b[H\x1b[?25l")
         except OSError:
             pass
         self._console(1, 4)                         # KD_GRAPHICS, K_OFF
-        self.screen = Screen()
         self._keys.open()
 
     def close(self):

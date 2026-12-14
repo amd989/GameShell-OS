@@ -16,6 +16,7 @@ class Page:
     title = ""
     hints: dict = {"nav": "Nav", "b": "Back", "a": "Enter"}
     app: Any = None
+    full = False                                    # True: the page covers the title bar and the footer
     nap = 0.5                                       # seconds between two ticks when nothing happens
 
     def enter(self):

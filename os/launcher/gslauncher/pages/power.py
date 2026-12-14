@@ -1,4 +1,4 @@
-"""PowerOFF on the home page."""
+"""PowerOFF on the home page and in the settings."""
 from gslauncher.dialogs import Question
 
 
@@ -6,14 +6,14 @@ class Off(Question):
     title = "Power OFF"
 
     def __init__(self, app):
-        super().__init__("Confirm Power OFF?", "Shutdown", lambda: app.do("power", to="off"), title="Power OFF")
+        super().__init__("Confirm Power OFF?", "Shutdown", lambda: app.switch("off"), title="Power OFF")
         self.hints = {"nav": "Nav", "x": "Reboot", "b": "Cancel", "a": "Shutdown"}
 
     def key(self, name):
         if name == "x":
             app = self.app
             app.back()
-            app.do("power", to="reboot")
+            app.switch("reboot")
         else:
             super().key(name)
 

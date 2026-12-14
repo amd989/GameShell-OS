@@ -5,8 +5,10 @@ import time
 from gsgames import settings
 from gsgames.play import held
 from gsgames.favourites import Favourites
+from gshelper.state import State
 from gslauncher import bars, card, dialogs
 from gslauncher.alive import Alive
+from gslauncher.idle import Idle
 from gslauncher.page import AREA, Page
 
 log = logging.getLogger("launcher")
@@ -38,7 +40,8 @@ class App:
         self.loud = None                                # (level, until when its bars are shown)
         self.dirty, self.ending, self.typed, self.holding = True, False, [], False
         self.layout = settings.layout(user)
-        self.alive, self.users_menu, self.state = Alive({}), user / "apps/Menu", None
+        self.alive, self.users_menu, self.state = Alive({}), user / "apps/Menu", State(user / ".config/gameshell/launcher.json")
+        self.idle, self.farewell = Idle(self.state.get("power", ""), self.now), ""
         self.favourites = Favourites(user / ".config/gameshell/favourites.json")
         self.card_note, self.card_said = card.NOTE, False
 
@@ -150,7 +153,13 @@ class App:
         for e in self.helper.events():
             self.report(e)
         for raw in events:
-            self._press(raw)
+            awake = self.idle.state == "on"
+            use = self.idle.key(now) == "use"
+            if not awake:
+                self._wake()
+            if use:
+                self._press(raw)
+        self._rest(self.idle.tick(now))
         if self.message and self.message_ends is not None and now >= self.message_ends:
             self.message, self.dirty = "", True
         if self.loud and now >= self.loud[1]:
@@ -160,17 +169,54 @@ class App:
             self.status.clock, self.dirty = clock, True
         if self._call(self.page, "tick", now):
             self.dirty = True
-        if not self.dirty:
+        if not self.dirty or self.idle.state == "off" or self.farewell:
             return False
         self.dirty = False
         self.draw()
         return True
+
+    # ---- nobody there
+    def _rest(self, what):
+        if what == "dim":
+            self.helper.ask("screen", to="dim")
+        elif what == "off":
+            self.helper.ask("screen", to="off")
+            self.helper.ask("light", to="blink")
+        elif what == "countdown":
+            self._wake()
+            self.push(dialogs.Countdown(lambda: self.switch("off")))
+
+    def _wake(self):
+        self.helper.ask("screen", to="on")
+        self.helper.ask("light", to="on")
+        self.dirty = True
+        if isinstance(self.page, dialogs.Countdown):
+            self.back()
+
+    # ---- switching off
+    def switch(self, to):
+        """Off or reboot, with a picture until the end."""
+        def answered(a):
+            if not a["ok"]:
+                self.farewell = ""
+                self.say(a["error"])
+        self.goodbye()
+        self.helper.ask("power", answered, to=to)
+
+    def goodbye(self):
+        """SEE YOU, or GAME OVER when the battery is nearly empty. Also when the power button was pressed."""
+        low = self.status.battery is not None and self.status.battery < 20
+        self.farewell = "gameover" if low else "seeyou"
+        self.helper.ask("screen", to="on")
+        self.canvas.icon("wallpaper/%s.png" % self.farewell, (0, 0))
+        self.canvas.show()
 
     still = False                                       # tests stop the clock
 
     def report(self, event):
         kind = event.get("event")
         if kind == "connected":
+            self.helper.ask("wifi-saving", to=self.idle.profile == "supersaving")
             self.helper.ask("status", lambda a: self.report({"event": "status", **(a["value"] or {})}) if a["ok"] else None)
         if kind == "status":
             for name in ("battery", "charging", "volume", "wifi", "bluetooth", "airplane"):
@@ -183,6 +229,9 @@ class App:
 
     def draw(self):
         c, page = self.canvas, self.page
+        if page.full:
+            self._call(page, "draw", c)
+            return c.show()
         with c.part(AREA):
             self._call(page, "draw", c)
             if page is not self.page:                   # it broke while drawing
@@ -213,6 +262,7 @@ class App:
             self.canvas.open()                          # what was typed before that belonged to the game
         self.message = ""
         self.now = self.clock()
+        self.idle.back(self.now)                        # whoever played was there
         if outcome and outcome.message:
             self.say(outcome.message)
         self._call(self.page, "enter")
@@ -234,3 +284,5 @@ class App:
             self.alive.beat()
             # asleep until somebody presses something, the helper says something, or it is time for a look at the clock
             self.run_once(self.canvas.display.keys(0 if self.page.moving or self.dirty else self.page.nap, self.helper.files()), self.clock())
+        if not self.farewell:                           # the power button, or an update of the launcher
+            self.goodbye()

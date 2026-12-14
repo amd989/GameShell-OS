@@ -51,6 +51,11 @@ class Power:
         self.run("systemctl", "poweroff" if to == "off" else "reboot")
         return to
 
+    @command("wifi-saving", to=Bool)
+    def wifi_saving(self, to):
+        self.run("iw", "dev", "wlan0", "set", "power_save", "on" if to else "off")
+        return to
+
     # ---- the green light
     @command("light", to=OneOf("on", "off", "blink"))
     def light(self, to):

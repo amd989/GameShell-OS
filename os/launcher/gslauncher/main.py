@@ -60,7 +60,7 @@ def main():
     theme = Theme(None, SHARE / "skins/default")
     lang = Lang(SHARE / "langs", state.get("language", ""))
     app = App(Canvas(theme, lang, Display()), theme, lang, Client(SOCKET), user, DATA)
-    app.state, app.users_menu, app.alive = state, user / "apps/Menu", Alive()
+    app.alive = Alive()
     listen(app)
     app.push(home([app.users_menu]))
     app.run()
