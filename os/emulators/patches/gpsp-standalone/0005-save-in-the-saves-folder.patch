@@ -1,0 +1,12 @@
+GameShell: a save found beside the game is read, but the new one goes to the saves folder. Without any save yet the game's
+own folder was used from then on.
+--- a/memory.c
++++ b/memory.c
+@@ -2198,6 +2198,7 @@
+       strcpy(backup_filename, name);
+       change_ext(gamepak_filename, backup_filename, ".sav");
+       load_backup(backup_filename);
++      make_rpath(backup_filename, sizeof(backup_filename), ".sav");
+     }
+ 
+     memcpy(gamepak_title, gamepak_rom + 0xA0, 12);

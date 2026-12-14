@@ -35,6 +35,12 @@ def test_old_save_is_brought_over(tmp_path):
     assert sorted(p.name for p in new.iterdir()) == ["a [b1].rtc", "a [b1].srm"]
 
 
+def test_old_save_of_the_standalone_gpsp(tmp_path):
+    game = put(tmp_path / "games/a.gba", b"game")
+    put(tmp_path / "games/a.sav", b"0.5 kept it beside the game")
+    assert bring_over(game, tmp_path / "saves") == [tmp_path / "saves/a.sav"]
+
+
 def test_newer_save_is_never_replaced(tmp_path):
     game, new = put(tmp_path / "games/a.gba", b"game"), put(tmp_path / "saves/a.srm", b"new")
     put(tmp_path / "games/a.srm", b"old")

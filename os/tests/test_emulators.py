@@ -120,6 +120,13 @@ def test_game_gear_game_with_extra_bytes_at_its_end(tmp_path):
     assert r.returncode == 0, (r.stdout + r.stderr)[-1500:]
 
 
+def test_gpsp_saves_in_the_saves_folder(save_games, tmp_path):
+    """With no save yet it went on to keep them beside the game."""
+    code, out = alone("gpsp-standalone", "gpsp", save_games / "MGBA/savetest.gba", tmp_path)
+    assert code == 0 and (tmp_path / "saves/savetest.sav").read_bytes()[:2] == b"GS"
+    assert not (save_games / "MGBA/savetest.sav").exists()
+
+
 def alone(package, program, game, tmp, seconds=6):
     """A standalone program for some seconds, then the system "switches off". Returns the exit code and what it printed."""
     run("dpkg-deb", "-x", next((OUT / "packages").glob("gs-emu-%s_*.deb" % package)), tmp / "pack")

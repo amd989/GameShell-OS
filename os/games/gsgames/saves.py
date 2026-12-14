@@ -25,7 +25,7 @@ def _copy(old, new):
 
 def bring_over(game, target):
     """Copies 0.5's saves of this game, where there is no newer one. Returns the new files."""
-    old = [(p, target / p.name) for p in (game.with_suffix(".srm"), game.with_suffix(".rtc"))]
+    old = [(p, target / p.name) for p in (game.with_suffix(s) for s in (".srm", ".rtc", ".sav"))]
     mame = game.parent / "mame2003-plus"
     if mame.is_dir():
         old += [(p, target / p.relative_to(game.parent)) for p in sorted(mame.rglob("*"))]

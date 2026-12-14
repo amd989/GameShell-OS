@@ -1,4 +1,4 @@
-REVISION=5
+REVISION=6
 build() {
 	# written for compilers that did not mind functions nobody had announced
 	make -C raspberrypi $CROSS CC="$T-gcc $CPU -O3 -fgnu89-inline -std=gnu89 -fcommon -w -fpermissive"
