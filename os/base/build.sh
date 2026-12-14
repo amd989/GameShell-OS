@@ -22,7 +22,7 @@ Architecture: all
 Maintainer: GameShell OS
 Section: admin
 Priority: optional
-Depends: python3, exfatprogs, dosfstools, e2fsprogs, fdisk, sudo, openssh-server, openssh-client, network-manager, iw, wireless-regdb, firmware-brcm80211, systemd-zram-generator, gs-games
+Depends: python3, exfatprogs, dosfstools, e2fsprogs, fdisk, sudo, openssh-server, openssh-client, network-manager, iw, wireless-regdb, firmware-brcm80211, systemd-zram-generator, alsa-utils, gs-games
 Description: GameShell OS device tools
  Card setup, kernel switching, Wi-Fi and SSH from the card, self-check.
 C
@@ -36,7 +36,7 @@ if [ "\$1" = configure ]; then
 	python3 -c "from gsbase import bootstate; bootstate.main_script()"
 	systemctl enable $UNITS >/dev/null 2>&1 || true
 	rm -f /etc/systemd/system/multi-user.target.wants/gs-test.service	# up to 0.1.7 it was the program on the screen
-	[ ! -d /run/systemd/system ] || systemctl daemon-reload
+	[ ! -d /run/systemd/system ] || { systemctl daemon-reload; systemctl start gs-sound.service || true; }
 fi
 C
 chmod 755 $P/DEBIAN/postinst

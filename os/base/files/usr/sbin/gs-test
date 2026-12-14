@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """GameShell hardware test menu, driven by the keypad (a USB keyboard)."""
 import fcntl, glob, math, mmap, os, select, struct, subprocess, sys, termios, time, tty, wave
-from gsbase import console
+from gsbase import console, sound
 
 KEYS = {b"\x1b[A": "UP", b"\x1b[B": "DOWN", b"\x1b[C": "RIGHT", b"\x1b[D": "LEFT",
         b"j": "A", b"k": "B", b"u": "X", b"i": "Y", b"\x1b": "MENU", b" ": "SELECT",
@@ -199,13 +199,8 @@ def test_buttons():
 def test_sound():
     page("Speaker")
     out("Three tones, left then right.\n\n")
-    for c, v in (("AIF1 DA0 Playback Volume", "160,160"), ("DAC Playback Volume", "160,160"),
-                 ("AIF1 Slot 0 Digital DAC Playback Switch", "on,on"), ("DAC Playback Switch", "on,on"),
-                 ("Headphone Source Playback Route", "0,0"), ("Headphone Playback Switch", "on,on"),
-                 ("Headphone Playback Volume", "50")):
-        rc, o = sh("amixer -q -c0 cset name='%s' %s" % (c, v))
-        if rc:
-            out("no '%s'\n  %s\n" % (c, o[:100]))
+    for c in sound.setup():
+        out("no '%s'\n" % c)
     with wave.open("/tmp/t.wav", "wb") as w:
         w.setnchannels(2), w.setsampwidth(2), w.setframerate(48000)
         for side in (0, 1):

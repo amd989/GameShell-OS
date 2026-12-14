@@ -1,0 +1,11 @@
+[Unit]
+Description=Switches of the sound chip
+After=alsa-restore.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/gs-sound
+
+[Install]
+WantedBy=multi-user.target
