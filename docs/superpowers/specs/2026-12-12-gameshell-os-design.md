@@ -1,6 +1,6 @@
 # A current GameShell OS: design
 
-Status: approved by the owner on 2026-12-12. Nothing here is built yet, except the hardware test in `spike/linux-6.18`.
+Status: approved by the owner on 2026-12-12. Stages 1 and 2 are built; what they found is in `docs/os/`.
 
 In this document **Owner** marks what the owner decided. **Call** marks a choice made for them, open to change.
 
@@ -223,8 +223,9 @@ a commercial typeface we may not ship. Ours uses a free lookalike; users may add
 
 ### Games
 
-- One current RetroArch and our own builds of each emulator, from pinned sources. RetroArch's ready-made builds for
-  this chip stopped in November 2020, and Debian has only about a dozen.
+- Debian's RetroArch (1.20), which Debian keeps secure, and our own builds of each emulator Debian does not have, from
+  pinned sources. RetroArch's ready-made builds for this chip stopped in November 2020. (Owner, 2026-12-13; the first
+  version of this text had our own RetroArch)
 - Each entry in the table keeps its name and file types. The emulator behind it may be a newer relative when the old
   one is dead, as long as it runs the same games at least as well. Both Super Nintendo and both GBA pairs stay.
 - Settings > RetroArch cores lists emulators, installs or removes ours, and deletes ones the user added by hand. (Call)

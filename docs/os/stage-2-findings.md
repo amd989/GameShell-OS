@@ -19,4 +19,67 @@ device:
 
 ## On the device
 
-Filled in as the tests run.
+Owner's GameShell, card written on 2026-12-13, updated over SSH with `os/deploy.sh`. Owner, after trying the systems on
+2026-12-14: "All good". Two could not be judged with a game: ColecoVision needs the owner's own `coleco.rom`, and for the
+Amiga there was only an empty disk (the free system ROM starts and waits for one).
+
+### What the device showed
+
+| What | Why | Now |
+| --- | --- | --- |
+| The first game froze, and nothing could end it | On a freshly written card all switches of the sound chip are off. It then stops, and every program that plays sound waits for it. Stage 1 never saw this: its speaker test had switched them on | Switched on at every start (gs-base 0.2.2) |
+| PocketSNES+, gpSP+, UAE+ and Pcsx+ ran at 60 pictures a second on a black screen | SDL picks the 3D chip's desktop OpenGL, which stays black without a desktop | OpenGL ES is chosen for them. Found with `grab.py`, which takes a picture of what the display gets |
+| gpSP+ at 42 pictures a second, sound broken | It changes two bytes of Nintendo's BIOS. In the free one those places hold the way to a game's interrupts | Only done with the original |
+| gpSP+ saved beside the game | It looks there when there is no save yet, and stays there. 0.5's did the same | Saves in `saves`; old ones are found and copied |
+| UAE+ did not end, about one time in ten | Stuck while the 3D driver was being closed | Ends directly once everything is written: 30 of 30 |
+| MENU had to be pressed twice | New default in RetroArch. Found by comparing all its settings with 0.5's | Once, as on 0.5 |
+| The first game after a start took 16 s | 150 MB of libraries are read from the card | Read in the background after the list appears: 4.5 s |
+
+### Speed
+
+Frames a second. "Flat out" draws no picture on the new system, so it only shows spare speed. Warmest 49 °C.
+
+| Game | Emulator | 0.5, normal | New, normal | 0.5, flat out | New, flat out |
+| --- | --- | --- | --- | --- | --- |
+| A, Super Nintendo | snes9x2005_plus | 63.0 | 61.4 | 81.4 | 209.5 |
+| B, Super Nintendo, Super FX 2 | snes9x2005_plus | 59.5 | 59.7 | 71.7 | 166.4 |
+| C, Game Boy Advance | mGBA | 43.9 | 58.2 | 46.6 | 90.0 |
+| D, Game Boy Advance | mGBA | 47.4 | 61.5 | 47.4 | 87.6 |
+| E, Game Gear | Gearsystem | 78.4 (too fast) | 59.4 | 79.0 | 263.8 |
+
+A console makes 60. Values a little above or below come from how the start of a game is taken out of the measurement.
+
+| System | Game | New, normal | New, flat out |
+| --- | --- | --- | --- |
+| Arcade | Robby Roto, Gridlee | 62.4, 60.6 | 246, 376 |
+| NES | Nova the Squirrel | 60.5 | 170 |
+| Game Boy Advance, gpSP | C, D | 59.0, 59.2 | 341, 229 |
+| Game Boy, Gambatte | 2048 | 59.6 | 752 |
+| Mega Drive | Firebrawl | 59.9 | 380 |
+| Lynx | Space Invaders | 60.0 | 357 |
+| ZX Spectrum | No Future | 50.0 (a Spectrum makes 50) | 539 |
+
+The standalone emulators, new pictures on the screen a second (`frames.py`): PocketSNES+ 58.2 (A), gpSP+ 59.5 (C and D),
+Pcsx+ 59.8 (240p Test Suite), UAE+ 59.7, mupen64+ 40 (Kumi-Daiko Beatoff).
+
+### Heat
+
+Processor and 3D chip busy together for ten minutes (`heat.py --3d`): 42 °C to 63 °C, at 1008 MHz all the time.
+
+### Saves
+
+Tiny games made for this (`save_games.py`) write into their save memory as soon as they start.
+
+| Ended by | NES | SFC9X | PocketSNES+ | MGBA | GPSP | gpSP+ | PicoDrive+ | GGEAR |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Switching off while the game runs | kept | kept | kept | kept | kept | kept | kept | kept |
+| A hard reset after 26 s, nothing written out first (stands for a power cut) | kept | kept | kept | kept | kept | kept | kept | kept |
+
+RetroArch writes a changed save at most 10 seconds later, and Linux now puts it on the card within about 8 more.
+
+**Wi-Fi after a power cut:** one start stayed offline. The router still remembered the old connection and said no for a
+minute; after three tries the system gave up until the next start. Since gs-base 0.2.3 it never gives up: five more such
+starts were back on the network after 33 to 49 s.
+
+The saves of mGBA, gpSP and Gambatte are read by each other, with the battery memory these games use. Games with other
+kinds of save memory (flash, EEPROM) were not tried across emulators.
