@@ -30,3 +30,14 @@ Debian's own packages are used for RetroArch, mGBA, Nestopia and Gambatte.
 | | https://github.com/mupen64plus/mupen64plus-audio-sdl | `6c2c3f8ae10b7f0f6dfe06f45ca7ca598a6b659a` | GPL-2.0 | freely |
 | | https://github.com/mupen64plus/mupen64plus-input-sdl | `f2ca3839415d45a547f79d21177dfe15a0ce6d8c` | GPL-2.0 | freely |
 | uae4arm | https://github.com/Chips-fr/uae4arm-rpi | `fc1cb90afd6b5c6d9bb933d111c4c99c90f37688` | GPL-2.0 (UAE) | freely, without `capsimg`, which is not free |
+
+# The launcher's pictures, fonts and translations
+
+| What | From | License |
+| --- | --- | --- |
+| `skins/default/Menu`, `sys.py`, `wallpaper` | [clockworkpi/launcher](https://github.com/clockworkpi/launcher), commit `e15f615`, `skin/default` and `sys.py/gameshell/wallpaper`. From `about_bg.png` only the drawing at the right; the company logo and test marks are left out | GPL-3.0 |
+| `langs/*.ini` | the same, `sys.py/langs`. Sentences below "new, please check" are ours | GPL-3.0 |
+| `skins/default/truetype/VarelaRound-Regular.ttf` | [Varela Round](https://github.com/alefalefalef/Varela-Round-Hebrew/), by Joe Prince and Avraham Cornfeld | SIL Open Font License 1.1, `LICENSES/OFL-1.1.txt` |
+| Bitstream Vera Mono, Noto Sans CJK | Debian's packages `ttf-bitstream-vera`, `fonts-noto-cjk` | Bitstream Vera license, SIL Open Font License 1.1 |
+
+How the launcher looks and behaves follows ClockworkPi's. Its code is new.
