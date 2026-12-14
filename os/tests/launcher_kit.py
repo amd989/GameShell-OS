@@ -71,5 +71,7 @@ def picture(name, app):
         return
     old = PICTURES / (name + ".png")
     assert old.exists(), "there is no approved picture %s yet" % name
-    other = pygame.mask.from_threshold(pygame.image.load(str(old)).convert(new), (0, 0, 0), (25, 25, 25, 255), new)
-    assert 320 * 240 - other.count() <= 384, "%s looks different in %d places" % (name, 320 * 240 - other.count())
+    wanted = pygame.Surface((320, 240), 0, new)
+    wanted.blit(pygame.image.load(str(old)), (0, 0))
+    same = pygame.mask.from_threshold(new, (0, 0, 0), (25, 25, 25, 255), wanted).count()
+    assert 320 * 240 - same <= 384, "%s looks different in %d places" % (name, 320 * 240 - same)    # 0.5 %
