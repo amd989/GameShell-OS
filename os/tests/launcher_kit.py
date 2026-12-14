@@ -24,6 +24,9 @@ class Helper:
         if then:
             then(a)
 
+    def files(self):
+        return []
+
     def events(self):
         e, self.waiting = self.waiting, []
         return e

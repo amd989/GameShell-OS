@@ -16,6 +16,7 @@ class Page:
     title = ""
     hints: dict = {"nav": "Nav", "b": "Back", "a": "Enter"}
     app: Any = None
+    nap = 0.5                                       # seconds between two ticks when nothing happens
 
     def enter(self):
         """Shown for the first time, or again after the page above it was closed."""

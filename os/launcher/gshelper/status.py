@@ -20,6 +20,7 @@ async def _link():
 class Status:
     def __init__(self, volume, power, root=Path("/"), link=_link):
         self.volume, self.power, self.root, self.link, self.last, self.tell = volume, power, root, link, None, lambda e: None
+        self.age, self.strength = 0, None
 
     def _bluetooth(self):
         for f in (self.root / "sys/class/rfkill").glob("rfkill*/type"):
@@ -27,12 +28,19 @@ class Status:
                 return (f.parent / "soft").read_text().strip() == "0"
         return None
 
+    async def _wifi(self):
+        """Asking costs a program of its own, so not at every look."""
+        if self.age >= 4 or self.strength is None:
+            self.age, self.strength = 0, strength_of(await self.link())
+        return self.strength
+
     @command("status")
     async def status(self):
-        return {**self.power.battery(), "volume": self.volume.percent, "wifi": strength_of(await self.link()),
+        return {**self.power.battery(), "volume": self.volume.percent, "wifi": await self._wifi(),
                 "bluetooth": self._bluetooth(), "airplane": self.power.airplane()}
 
     async def look(self):
+        self.age += 1
         now = await self.status()
         if now != self.last:
             self.last = now

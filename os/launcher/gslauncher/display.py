@@ -159,13 +159,13 @@ class Keys:
             pass
         self.held = None
 
-    def _read(self, wait):
+    def _read(self, wait, also=()):
         """New presses and releases, [(name, down)]."""
         found, size = [], struct.calcsize(EVENT)
-        if not self.fds:
-            time.sleep(min(wait, 0.05))
-            return found
-        for fd in select.select(list(self.fds.values()), [], [], wait)[0]:
+        for fd in select.select([*self.fds.values(), *also], [], [], wait)[0]:
+            if fd in also:
+                self.woken = True
+                continue
             try:
                 raw = os.read(fd, size * 64)
             except BlockingIOError:
@@ -179,15 +179,17 @@ class Keys:
                     found.append((CODES[code], bool(value)))
         return found
 
-    def get(self, wait):
-        """Names of the buttons pressed, after waiting at most so many seconds for one."""
+    def get(self, wait, also=()):
+        """Names of the buttons pressed, after waiting at most so many seconds for one, or until something is to be read
+        from one of the others."""
+        self.woken = False
         if time.monotonic() - self.looked > self.look_every:
             self._look()
         end, pressed = time.monotonic() + wait, []
         while True:
             now = time.monotonic()
             until = min(end, self.again) if self.held else end
-            for name, down in self._read(max(0.0, until - now)):
+            for name, down in self._read(max(0.0, until - now), also):
                 if down:
                     pressed.append(name)
                     self.held, self.again = name, time.monotonic() + self.delay
@@ -197,7 +199,7 @@ class Keys:
             if self.held and not pressed and now >= self.again:
                 pressed.append(self.held)
                 self.again = now + self.interval
-            if pressed or now >= end:
+            if pressed or self.woken or now >= end:
                 return pressed
 
 
@@ -207,6 +209,10 @@ class Display:
         self.screen, self._keys = None, Keys()
 
     def open(self):
+        try:                                        # black, without a cursor: it can be seen for a moment before a game
+            os.write(0, b"\x1b[2J\x1b[H\x1b[?25l")
+        except OSError:
+            pass
         self._console(1, 4)                         # KD_GRAPHICS, K_OFF
         self.screen = Screen()
         self._keys.open()
@@ -229,8 +235,8 @@ class Display:
     def show(self, picture):
         self.screen.show(picture)
 
-    def keys(self, wait):
-        return self._keys.get(wait)
+    def keys(self, wait, also=()):
+        return self._keys.get(wait, also)
 
     def flush(self):
         self._keys.flush()

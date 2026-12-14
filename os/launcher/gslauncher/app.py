@@ -229,4 +229,5 @@ class App:
         self.alive.ready()
         while not self.ending:
             self.alive.beat()
-            self.run_once(self.canvas.display.keys(0 if self.page.moving or self.dirty else 0.05), self.clock())
+            # asleep until somebody presses something, the helper says something, or it is time for a look at the clock
+            self.run_once(self.canvas.display.keys(0 if self.page.moving or self.dirty else self.page.nap, self.helper.files()), self.clock())

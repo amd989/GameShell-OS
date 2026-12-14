@@ -27,6 +27,7 @@ def load(path):
 
 class Games(ListPage):
     row_height, label_x = 32, 23
+    nap = 0.1                                       # the picture beside the list comes 0.2 s after the choice
 
     def __init__(self, entry, title=""):
         super().__init__(title=title or entry.name)

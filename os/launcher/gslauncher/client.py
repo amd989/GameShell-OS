@@ -56,6 +56,10 @@ class Client:
         except OSError:
             self._lost()
 
+    def files(self):
+        """What to watch for answers."""
+        return [self.sock] if self.sock else []
+
     def events(self):
         """What happened since the last time. Answers go to those who asked."""
         if not self.sock:

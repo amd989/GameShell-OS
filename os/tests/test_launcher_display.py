@@ -118,6 +118,14 @@ def test_keypad_that_goes_and_comes(tmp_path, pad):
     assert k.get(0.01) == []
 
 
+def test_somebody_else_can_wake_it(keys):
+    """The helper, when the volume was changed. So the launcher can sleep longer and needs nothing while idle."""
+    r, w = os.pipe()
+    os.write(w, b"x")
+    t = time.monotonic()
+    assert keys.get(2, also=[r]) == [] and time.monotonic() - t < 1
+
+
 def test_half_an_event(keys, pad):
     os.write(pad.fd, b"\0" * 5)
     keys.get(0.02)
@@ -130,7 +138,7 @@ def test_app_waits_only_when_nothing_moves(tmp_path):
     waits = []
 
     class Display:
-        def keys(self, wait):
+        def keys(self, wait, also=()):
             waits.append(wait)
             if len(waits) == 1:
                 return ["right"]
