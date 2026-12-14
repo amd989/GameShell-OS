@@ -273,7 +273,7 @@ def test_full_card_is_mentioned(): ...            # under 10 MB free: the game s
 - Modify: `os/build.sh` (`packages` also builds `gs-games`), `os/versions.env` (`GAMES_VERSION=0.1.0`), `os/base/build.sh` (`Depends: gs-games`), `os/base/files/etc/apt/apt.conf.d/50gameshell`, `gs-test.service` (no longer starts by itself), `os/tests/test_image.py`, `os/probes/heat.py`
 
 **Interfaces:**
-- `gs-list`: text on the built-in screen, in `gs-test`'s style. First page: the 15 entries with the number of games, `RetroArch`, `Buttons: xbox/snes`, `Hardware test`, `Switch off`. Second page: folders and games, 10 lines at a time. Up/Down move, Left/Right jump a page, A or START opens, B or MENU goes back.
+- `gs-list`: text on the built-in screen, in `gs-test`'s style. First page: the 15 entries with the number of games, `RetroArch`, `Buttons: xbox/snes`, `Hardware test`, `Switch off`. Second page: folders and games, 10 lines at a time. Up/Down move, Left/Right jump a page, A or START opens, B or MENU goes back. The `Buttons` line switches between 0.5's two layouts at any time, for RetroArch and, as on 0.5, for A and B in the list itself. (Owner)
 - `gs-list.service` runs as `cpi` on tty1 with `PAMName=login`, so games belong to a real login and may use screen, sound and keypad. It replaces `gs-test.service` as the program on screen.
 
 ```python
@@ -294,6 +294,7 @@ def test_2000_games(): ...                                     # first page in u
 def test_message_is_shown_until_a_key(): ...
 def test_keys_typed_during_the_game_are_gone(): ...            # pty: type "kkk" while the stand-in runs -> no Action afterwards
 def test_held_menu_does_not_go_back(): ...
+def test_switching_the_layout_swaps_a_and_b(): ...            # "snes": k opens, j goes back; kept after a restart
 ```
 
 - [ ] **Step 2: Run, see them fail, implement, run again.** Expected: all pass.

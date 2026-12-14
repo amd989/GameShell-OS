@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 SRC, OUT = Path("/src"), Path("/out")
-sys.path.insert(0, str(SRC / "base"))
+sys.path[:0] = [str(SRC / "base"), str(SRC / "games")]
 VERSIONS = dict(l.split("=", 1) for l in (SRC / "versions.env").read_text().splitlines() if "=" in l and l[0] != "#")
 RELEASE = VERSIONS["KERNEL_VERSION"] + "-" + VERSIONS["KERNEL_REVISION"]
 

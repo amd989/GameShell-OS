@@ -51,7 +51,8 @@ def prepare_folders(data):
     for top in ("games", "saves"):
         for s in SYSTEMS:
             (data / top / s).mkdir(parents=True, exist_ok=True)
-    (data / "music").mkdir(exist_ok=True)
+    for top in ("music", "bios"):
+        (data / top).mkdir(exist_ok=True)
 
 
 class Machine:

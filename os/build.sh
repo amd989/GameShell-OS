@@ -14,7 +14,7 @@ run() {	# run <extra docker options> -- <command...>
 	local opts=()
 	while [ "$1" != -- ]; do opts+=("$1"); shift; done; shift
 	docker run --rm --platform linux/amd64 "${opts[@]}" -e JOBS="${JOBS:-8}" -e PYTHONDONTWRITEBYTECODE=1 \
-		-v gs-work:/work -v "$HERE:/src:ro" -v "$HERE/out:/out" gs-os-tools "$@"
+		-v gs-work:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/out:/out" gs-os-tools "$@"
 }
 target() {
 	case "$1" in

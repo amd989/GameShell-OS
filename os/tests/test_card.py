@@ -157,6 +157,7 @@ def test_folders_are_those_of_0_5(tmp_path):
     card.prepare_folders(tmp_path)
     assert {p.name for p in (tmp_path / "games").iterdir()} == {
         "MAME", "NESTOPIA", "SFC9X", "PocketSNES", "MGBA", "PicoDrive", "GGEAR", "COLECO", "LYNX", "mupen64", "Fuse", "UAE", "PCSX"}
+    assert (tmp_path / "bios").is_dir()
     card.prepare_folders(tmp_path)      # again: nothing to do, no error
 
 
