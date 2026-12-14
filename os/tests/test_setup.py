@@ -36,6 +36,14 @@ def test_wifi_round_trip(raw, ssid, psk):
     assert k.get_string("wifi-security", "psk") == psk
 
 
+def test_wifi_never_gives_up():
+    """After a sudden power cut the router turned it away for a minute; three tries later it stayed offline for good."""
+    k = GLib.KeyFile()
+    text = setup.nm_profile({"ssid": "Home", "psk": "secret123"})
+    k.load_from_data(text, len(text.encode()), GLib.KeyFileFlags.NONE)
+    assert k.get_value("connection", "auth-retries") == "0" == k.get_value("connection", "autoconnect-retries")     # 0: for ever
+
+
 def test_open_network_has_no_security_section():
     k = read_back(setup.nm_profile(setup.parse_wifi(b"ssid=Cafe\n")))
     assert not k.has_group("wifi-security")

@@ -39,7 +39,8 @@ def nm_profile(wifi):
     ssid = wifi["ssid"]
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 _-]*", ssid):
         ssid = "".join("%d;" % b for b in ssid.encode())
-    lines = ["[connection]", "id=card", "type=wifi", "[wifi]", "mode=infrastructure", "ssid=" + ssid]
+    # 0 tries: never give up. A router that still remembers the last connection, or is just starting, says no for a while
+    lines = ["[connection]", "id=card", "type=wifi", "autoconnect-retries=0", "auth-retries=0", "[wifi]", "mode=infrastructure", "ssid=" + ssid]
     if "psk" in wifi:
         lines += ["[wifi-security]", "key-mgmt=wpa-psk", "psk=" + _escape(wifi["psk"])]
     return "\n".join(lines + ["[ipv4]", "method=auto", "[ipv6]", "method=auto", ""])
