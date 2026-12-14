@@ -112,8 +112,10 @@ def mark_ok(boot, cmdline, release):
     running = "prev" if "gs.kernel=prev" in cmdline.split() else "new"
     if running == "prev":
         if (boot / "try2").exists():            # installing a kernel removes it
+            proven = (boot / "kernel/new/ok").exists()
             fs.unlink(boot / "kernel/new/ok")
-            write_settings(boot, kernel="prev")
+            if not proven:                      # one that worked before may just have lost its power twice: try it again
+                write_settings(boot, kernel="prev")
     elif _release(boot / "kernel/new") == release:
         fs.write(boot / "kernel/new/ok", b"")
     for t in ("try1", "try2"):

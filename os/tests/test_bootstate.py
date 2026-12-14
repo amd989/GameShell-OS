@@ -82,7 +82,8 @@ def test_good_start_clears_the_try_files(boot, tmp_path):
 
 
 def test_failed_new_kernel_is_not_tried_again(boot, tmp_path):
-    installed(boot, tmp_path, "A", "B")
+    installed(boot, tmp_path, "A")
+    installed(boot, tmp_path, "B", good=False)
     assert fell_back(boot, "A") == "prev"
     assert read_settings(boot)["kernel"] == "prev" and not (boot / "try1").exists()
     assert not (boot / "kernel/new/ok").exists()
@@ -109,7 +110,8 @@ def test_shutdown_after_an_update_on_prev_keeps_the_choice(boot, tmp_path, repai
 
 
 def test_shutdown_without_an_update_stays_on_prev(boot, tmp_path):
-    installed(boot, tmp_path, "A", "B")
+    installed(boot, tmp_path, "A")
+    installed(boot, tmp_path, "B", good=False)
     fell_back(boot, "A")
     mark_ok(boot, "gs.kernel=prev", "A")
     assert read_settings(boot)["kernel"] == "prev"
@@ -220,3 +222,20 @@ def test_same_boot_script_is_not_written_again(boot, tmp_path, monkeypatch):
     count = cut_after(monkeypatch, 1000)
     bootstate.install_script(boot, tmp_path / "boot.scr")
     assert count[0] == 0
+
+
+def test_two_early_power_cuts_do_not_retire_a_good_kernel(boot, tmp_path):
+    installed(boot, tmp_path, "A", "B")
+    fell_back(boot, "A")                                        # switched off twice before B could be confirmed
+    assert read_settings(boot)["kernel"] == "new" and not (boot / "try1").exists() and not (boot / "try2").exists()
+    assert release(boot, "new") == "B"
+    mark_ok(boot, "gs.kernel=prev", "A")                        # shutting down changes nothing
+    assert read_settings(boot)["kernel"] == "new"
+    mark_ok(boot, "gs.kernel=new", "B")
+    assert (boot / "kernel/new/ok").exists()
+
+
+def test_a_good_kernel_that_stopped_working_gets_one_more_chance_only(boot, tmp_path):
+    installed(boot, tmp_path, "A", "B")
+    fell_back(boot, "A"), fell_back(boot, "A")
+    assert read_settings(boot)["kernel"] == "prev"

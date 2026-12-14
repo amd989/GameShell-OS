@@ -1,0 +1,2 @@
+// the kernel before the newest one is the way back; "apt autoremove" must not take its modules
+APT::NeverAutoRemove { "^gs-kernel-.*"; };

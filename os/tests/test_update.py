@@ -1,5 +1,6 @@
 """gsbase.update with the real apt and dpkg, on the throwaway test container itself."""
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -124,3 +125,11 @@ def test_changed_settings_file_is_kept_without_asking(repo):
     build("2"), repo.publish()
     assert update.install() == 0
     assert installed("gs-other") == "2 installed" and Path("/etc/gs-other.conf").read_text() == "mine\n"
+
+
+def test_apt_never_offers_to_remove_a_kernel(tmp_path):
+    """"apt autoremove" would take the modules away from the kernel that "prev" still needs."""
+    conf = SRC / "base/files/etc/apt/apt.conf.d/50gameshell"
+    out = run("env", "APT_CONFIG=%s" % conf, "apt-config", "dump", "APT::NeverAutoRemove")
+    kept = re.findall(r'"(.+)";', out)
+    assert any(re.search(k, "gs-kernel-6.18.67-gs8") for k in kept)
