@@ -1,2 +1,4 @@
 // the kernel before the newest one is the way back; "apt autoremove" must not take its modules
+// only what is needed: Debian's extra suggestions would fill the card
+APT::Install-Recommends "false";
 APT::NeverAutoRemove { "^gs-kernel-.*"; };

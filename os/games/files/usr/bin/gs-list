@@ -1,0 +1,59 @@
+#!/usr/bin/python3
+"""The plain list of games, on the GameShell's screen. Runs as user cpi, from gs-list.service."""
+import fcntl
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from gsbase import console
+from gsgames import play, screen
+
+
+def address():
+    try:
+        return subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=2).stdout.split()[0]
+    except (OSError, IndexError, subprocess.TimeoutExpired):
+        return "no Wi-Fi"
+
+
+def held():
+    """Is any key of the keypad down?"""
+    for k in play.keypads():
+        try:
+            fd = os.open(k, os.O_RDONLY)
+        except OSError:
+            continue
+        try:
+            if any(fcntl.ioctl(fd, 0x80604518, bytes(96))):     # EVIOCGKEY: one bit for each key that is down
+                return True
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return False
+
+
+def act(a):
+    if a.kind == "play":
+        return play.play(a.entry, a.path).message
+    if a.kind == "retroarch":
+        return play.play(None, None).message
+    if a.kind == "test":
+        subprocess.run(["sudo", "/usr/sbin/gs-test", "back"], check=True)
+    if a.kind == "off":
+        subprocess.run(["sudo", "systemctl", "poweroff"], check=True)
+        return "Switching off ..."
+
+
+class WithAddress(screen.Model):
+    def refresh(self):
+        self.title = "Retro Games   " + address()
+        super().refresh()
+
+
+try:
+    console.fit(0, int(Path("/sys/class/graphics/fb0/modes").read_text().split("x")[1].split("p")[0]))      # bigger on a TV
+except (OSError, ValueError, IndexError) as e:
+    print("letters stay small: %s" % e, file=sys.stderr)
+screen.loop(WithAddress(Path("/data/games"), Path.home()), 0, act, held)

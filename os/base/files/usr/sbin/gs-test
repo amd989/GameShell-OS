@@ -318,7 +318,7 @@ def main():
     out("\x1b[2J")
     try:
         while True:
-            text = "\x1b[1;33mGameShell hardware test\x1b[0m\n\n" + state + "UP/DOWN and A\n\n" + "".join(
+            text = "\x1b[1;33mGameShell hardware test\x1b[0m\n\n" + state + ("UP/DOWN and A, B: back\n\n" if sys.argv[1:] else "UP/DOWN and A\n\n") + "".join(
                 ("\x1b[7m > %-32s\x1b[0m\n" if n == i else "   %-32s\n") % name for n, (name, _) in enumerate(MENU))
             # written over the old text in one go: clearing the screen first would flicker
             out("\x1b[H" + text.replace("\n", "\x1b[K\n") + "\x1b[J")
@@ -327,6 +327,8 @@ def main():
                 state = status()
             if k in ("UP", "DOWN"):
                 i = (i + (1 if k == "DOWN" else -1)) % len(MENU)
+            elif k in ("B", "MENU") and sys.argv[1:] == ["back"]:
+                return
             elif k in ("A", "START"):
                 try:
                     MENU[i][1]()

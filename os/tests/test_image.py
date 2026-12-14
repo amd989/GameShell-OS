@@ -1,8 +1,11 @@
 """The finished card image, read from the outside."""
+import os
 import re
 from pathlib import Path
 import pytest
 from conftest import RELEASE, run
+from gsgames import standalone
+from gsgames.systems import ENTRIES
 
 IMG = Path("/work/os/img/gameshell-os.img")
 BUILT = IMG.with_name("release").read_text().strip() if IMG.with_name("release").exists() else None
@@ -76,7 +79,7 @@ def test_ssh_is_off_by_default(root):
 
 def test_our_services_are_on(root):
     on = ls(root, "/etc/systemd/system/multi-user.target.wants")
-    for u in ("gs-card", "gs-setup", "gs-boot-ok", "gs-test", "NetworkManager"):
+    for u in ("gs-card", "gs-setup", "gs-boot-ok", "gs-list", "NetworkManager"):
         assert u + ".service" in on
 
 
@@ -113,10 +116,37 @@ def test_modules_match_the_kernel(root):
     assert "modules.dep" in ls(root, "/usr/lib/modules/" + RELEASE)
 
 
-def test_no_roms_or_bios(root, tmp_path):
-    out = tmp_path / "tree"
-    out.mkdir()
-    debugfs(root, "rdump /home /opt /srv /usr/local %s" % out)
-    names = [p.name.lower() for p in out.rglob("*") if p.is_file()] + [Path(n).name.lower() for n in fat("-/", "::/").split()]
-    bad = re.compile(r"\.(nes|sfc|smc|gb|gbc|gba|z64|n64|v64|gen|smd|32x|gg|col|lnx|cue|iso|pbp|chd|adf|wad)$|^(scph\d+|gba_bios|neogeo)\b")
-    assert [n for n in names if bad.search(n)] == []
+def test_all_emulators_are_there(root):
+    cores = ls(root, "/usr/lib/arm-linux-gnueabihf/libretro")
+    for what in {w for e in ENTRIES for w in (e.run, *e.run_for.values())}:
+        kind, name = what.split(":")
+        if kind == "core":
+            assert name + "_libretro.so" in cores
+        else:
+            folder, _, program = ("/usr/lib/gameshell/" + standalone.WHERE[name]).rpartition("/")
+            assert program in ls(root, folder)
+    assert "retroarch" in ls(root, "/usr/bin")
+
+
+def test_list_starts_by_itself_and_nothing_else_wants_the_screen(root):
+    on = ls(root, "/etc/systemd/system/multi-user.target.wants")
+    assert "gs-list.service" in on and "gs-test.service" not in on
+
+
+def test_no_sound_server(root):
+    """One in between swallowed the sound in stage 1. /etc/asound.conf is the only one who decides."""
+    assert [p for p in ("pipewire", "pulseaudio", "wireplumber") if p in ls(root, "/usr/bin")] == []
+    assert "hw:0,0" in cat(root, "/etc/asound.conf")
+
+
+def test_old_bios_path_is_a_link(root):
+    assert "/data/bios" in debugfs(root, "stat /home/cpi/apps/emulators/bios")
+
+
+def test_no_roms_or_bios():
+    """Everywhere on the card: the folder the system part was made from, and the first part."""
+    names = [os.path.join(d, f) for d, _, files in os.walk("/work/os/rootfs") for f in files] + fat("-/", "::/").split()
+    assert len(names) > 10000
+    bad = re.compile(r"\.(nes|sfc|smc|gb|gbc|gba|z64|n64|v64|gen|smd|32x|gg|col|lnx|cue|iso|pbp|chd|adf|wad|rom)$|/(scph\d+|[a-z_]*bios[^/]*\.bin|neogeo|kick\d+)", re.I)
+    allowed = "/usr/share/gameshell/gpsp/open_gba_bios.bin"         # a free replacement, GPL-2.0
+    assert [n for n in names if bad.search(n) and not n.endswith(allowed)] == []

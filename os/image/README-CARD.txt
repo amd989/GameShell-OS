@@ -12,6 +12,16 @@ Fewer cuts in Bluetooth sound: copy /lib/firmware/brcm/bcm43438a1.hcd from Clock
 here (older GameShells: bcm43438a0.hcd). It belongs to the chip's maker, so we cannot include it.
 
 Games, music and saves are on the card's third part, "GAMES". The GameShell makes it the first time it starts.
+On it: games, one folder for each system    saves, in the same folders
+       bios, for files of the consoles      music
+From a ClockworkOS 0.5 card: copy its games folders as they are. Saves that lie next to the games are found and copied
+to "saves" when a game is started. Saved states of 0.5 do not work any more.
+Some games need a file of their console, which we may not include; the list of games says which one (coleco.rom, for
+example). Put it into "bios".
+
+This card may never be sold: several of the emulators on it may only be passed on free of charge. Who made them and
+where their source is: /usr/share/doc/gs-emu-*/copyright
+
 Windows may offer to FORMAT a part of this card. Always say no: that part is the system itself.
 
 gs.txt        settings for starting up: kernel = new or prev (the one before), dclk = LCD clock divider

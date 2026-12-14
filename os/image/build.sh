@@ -30,7 +30,7 @@ echo gameshell > $R/etc/hostname
 printf '127.0.0.1 localhost\n127.0.1.1 gameshell\n' > $R/etc/hosts
 printf 'PARTUUID=4753364b-02 / ext4 defaults,noatime 0 1\nPARTUUID=4753364b-01 /boot vfat defaults,umask=022,flush,nofail 0 2\n' > $R/etc/fstab
 V=$KERNEL_VERSION+$KERNEL_REVISION
-mkdir -p $R/tmp/p; cp /out/packages/gs-base_${BASE_VERSION}_all.deb /out/packages/gs-kernel-${REL}_${V}_armhf.deb /out/packages/gs-kernel_${V}_armhf.deb $R/tmp/p/
+mkdir -p $R/tmp/p; cp /out/packages/gs-base_${BASE_VERSION}_all.deb /out/packages/gs-games_${GAMES_VERSION}_all.deb /out/packages/gs-emu-*.deb /out/packages/gs-kernel-${REL}_${V}_armhf.deb /out/packages/gs-kernel_${V}_armhf.deb $R/tmp/p/
 chroot $R apt-get -qq update
 chroot $R sh -c 'apt-get -qq install -y --no-install-recommends /tmp/p/*.deb' > /work/os/image-apt.log 2>&1 || { tail -30 /work/os/image-apt.log; exit 1; }
 grep -iE '^(gs-|warning|error)' /work/os/image-apt.log || true
@@ -38,8 +38,8 @@ rm -rf $R/tmp/p
 
 chroot $R groupadd -f netdev
 chroot $R useradd -m -s /bin/bash -G sudo,audio,video,render,input,netdev cpi		# no password: keys only
-ln -s /data/games $R/home/cpi/games; ln -s /data/music $R/home/cpi/music; mkdir -p $R/data $R/home/cpi/apps/Menu
-chroot $R chown -h cpi:cpi /home/cpi/games /home/cpi/music /home/cpi/apps /home/cpi/apps/Menu
+ln -s /data/games $R/home/cpi/games; ln -s /data/music $R/home/cpi/music; mkdir -p $R/data $R/home/cpi/apps/Menu $R/home/cpi/apps/emulators; ln -s /data/bios $R/home/cpi/apps/emulators/bios
+chroot $R chown -h cpi:cpi /home/cpi/games /home/cpi/music /home/cpi/apps /home/cpi/apps/Menu /home/cpi/apps/emulators /home/cpi/apps/emulators/bios
 rm -f $R/etc/ssh/ssh_host_*
 chroot $R systemctl enable NetworkManager systemd-timesyncd >/dev/null 2>&1
 chroot $R systemctl disable ssh >/dev/null 2>&1 || true

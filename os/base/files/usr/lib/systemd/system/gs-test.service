@@ -1,5 +1,5 @@
 [Unit]
-Description=Hardware test menu on the screen (until there is a launcher)
+Description=Hardware test menu on the screen. Started by hand; the list of games has it too
 Conflicts=getty@tty1.service
 After=systemd-user-sessions.service gs-card.service
 
@@ -13,6 +13,3 @@ TTYReset=yes
 Environment=TERM=linux
 Restart=always
 RestartSec=2
-
-[Install]
-WantedBy=multi-user.target
