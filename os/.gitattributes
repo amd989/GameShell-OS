@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.hcd binary
+# some of the sources have Windows line ends, and a patch has to match them
+emulators/patches/** -text
