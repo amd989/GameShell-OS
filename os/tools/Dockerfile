@@ -5,5 +5,6 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
 	xz-utils cpio kmod patch perl curl ca-certificates swig rsync git \
 	python3 python3-dev python3-setuptools python3-pyelftools python3-pytest python3-gi gir1.2-glib-2.0 \
 	device-tree-compiler u-boot-tools fdisk dosfstools mtools exfatprogs e2fsprogs \
+	retroarch libretro-core-info libarchive-tools \
 	apt-utils gnupg mmdebstrap qemu-user-binfmt arch-test debian-archive-keyring \
 	&& rm -rf /var/lib/apt/lists/*
