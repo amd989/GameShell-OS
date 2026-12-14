@@ -15,7 +15,7 @@ def _run(*cmd):
 
 class Power:
     def __init__(self, state, root=Path("/"), run=_run):
-        self.root, self.run, self.tell = root, run, lambda e: None
+        self.state, self.root, self.run, self.tell = state, root, run, lambda e: None
         self.mode, self.urgent, self.warned, self.shown = "on", False, 100, None
 
     def _read(self, name, default=""):
@@ -32,6 +32,13 @@ class Power:
         return {"battery": int(capacity) if there and capacity.isdigit() else None,
                 "charging": there and self._read(b + "battery/status") == "Charging", "usb": usb}
 
+    @command("notices", to=Bool)
+    def notices(self, to=None):
+        """Does the launcher say when the battery is low? The light blinks in any case, and an empty battery ends it all."""
+        if to is not None:
+            self.state.set("notices", to)
+        return self.state.get("notices", True)
+
     def look(self):
         """Every few seconds: is the battery running out?"""
         b = self.battery()
@@ -40,7 +47,7 @@ class Power:
             return
         step = min((s for s in LOW if b["battery"] < s), default=100)
         self.urgent = step < 100
-        if step < self.warned:
+        if step < self.warned and self.notices():
             self.tell({"event": "battery-low", "value": step})
         self.warned = step
         if b["battery"] <= EMPTY:

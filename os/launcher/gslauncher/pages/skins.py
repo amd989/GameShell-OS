@@ -1,0 +1,60 @@
+"""Theme Manager: skins of 0.5 and others, from /home/cpi/skins and from the folder skins on the GAMES drive."""
+import shutil
+from pathlib import Path
+
+from gslauncher.page import ListPage, Row
+from gslauncher.theme import Theme, skins
+
+
+def place(user, data, chosen):
+    """Where the chosen skin is read from. One from the GAMES drive is copied to the system when it is chosen, because
+    that drive comes later than the menu at every start."""
+    if not chosen:
+        return None
+    return user / ".local/share/gameshell/skin" if Path(chosen).is_relative_to(data) else Path(chosen)
+
+
+def fetch(user, data, folder):
+    new = place(user, data, str(folder) if folder else "")
+    if new and new != folder:
+        part = new.with_name("skin.part")
+        shutil.rmtree(part, ignore_errors=True)
+        shutil.copytree(folder, part, ignore=shutil.ignore_patterns("NotoSans*", ".*"), copy_function=shutil.copyfile)
+        shutil.rmtree(new, ignore_errors=True)
+        part.rename(new)
+    return new
+
+
+class Skins(ListPage):
+    title, hints = "Skin selection", {"nav": "Nav", "x": "Scan", "b": "Back", "a": "Select"}
+
+    def enter(self):
+        now = self.app.state.get("skin", "")
+        self.set_rows([Row(name, active=(str(folder) if folder else "") == now, raw=True, data=folder, do=lambda f=folder: self._choose(f))
+                       for name, folder in skins([self.app.user / "skins", self.app.data / "skins"])])
+
+    def _choose(self, folder):
+        path = str(folder) if folder else ""
+        if path == self.app.state.get("skin", ""):
+            return
+        try:
+            works = self.app.use(theme=Theme(fetch(self.app.user, self.app.data, folder), self.app.default_skin))
+        except OSError:
+            works = False
+        if works:
+            self.app.state.set("skin", path)
+            self.enter()
+        else:
+            self.app.say("This skin cannot be used.")
+
+    def key(self, name):
+        if name == "x":
+            self.enter()
+        else:
+            super().key(name)
+
+
+def open(app):
+    page = Skins()
+    app.push(page)
+    page.choose(next((i for i, r in enumerate(page.rows) if r.active), 0))

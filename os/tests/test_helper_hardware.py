@@ -10,6 +10,7 @@ from gshelper.screen import Screen
 from gshelper.server import Refused
 from gshelper.state import State
 from gshelper.status import Status, strength_of
+from gshelper.system import System
 from gshelper.volume import MIDDLE, Volume, level
 
 
@@ -301,3 +302,27 @@ def test_airplane_mode(power, sysfs):
 def test_switching_off(power):
     power.power("off"), power.power("reboot")
     assert power.ran == [("systemctl", "poweroff"), ("systemctl", "reboot")]
+
+
+# ---- system
+def test_timezone(tmp_path):
+    z = tmp_path / "usr/share/zoneinfo"
+    (z / "Europe").mkdir(parents=True), (tmp_path / "etc").mkdir()
+    (z / "Europe/Paris").write_bytes(b"TZif2"), (z / "zone.tab").write_text("no zone")
+    s = System(State(tmp_path / "s.json"), tmp_path)
+    assert s.timezone("Europe/Paris") == "Europe/Paris" and os.readlink(tmp_path / "etc/localtime") == "/usr/share/zoneinfo/Europe/Paris"
+    assert (tmp_path / "etc/timezone").read_text() == "Europe/Paris\n"
+    for bad in ("Europe", "zone.tab", "../../etc/passwd", "/etc/passwd", "", "Europe/Paris/..", "Nowhere"):
+        with pytest.raises(Refused):
+            s.timezone(bad)
+    assert os.readlink(tmp_path / "etc/localtime").endswith("Europe/Paris")
+
+
+def test_notices_can_be_switched_off(power, sysfs):
+    assert power.notices() is True and power.notices(False) is False
+    battery(sysfs, 4)
+    power.look()
+    assert not power.said and power.urgent                      # no message; the light still blinks
+    battery(sysfs, 1)
+    power.look()
+    assert power.ran                                            # and it is still switched off before it is empty

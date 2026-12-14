@@ -9,6 +9,7 @@ from gshelper.screen import Screen
 from gshelper.server import Helper
 from gshelper.state import State
 from gshelper.status import Status
+from gshelper.system import System
 from gshelper.volume import Volume
 
 SOCKET, STATE = Path("/run/gs-helper/socket"), Path("/var/lib/gameshell/helper.json")
@@ -18,7 +19,7 @@ async def _main():
     state = State(STATE)
     screen, volume, power = Screen(state), Volume(state), Power(state)
     status = Status(volume, power)
-    helper = Helper([screen, volume, power, status])
+    helper = Helper([screen, volume, power, status, System(state)])
     await helper.listen(SOCKET)
     end = asyncio.Event()
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, end.set)

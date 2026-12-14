@@ -1,0 +1,320 @@
+"""The simple pages of Settings. What each shows and does is in docs/os/classic-launcher.md, section 2."""
+import ast
+import os
+import re
+
+import pygame
+import pytest
+
+from conftest import SRC
+from launcher_kit import A, B, DEFAULT, DOWN, LANGS, LEFT, RIGHT, UP, X, Y, make, picture
+from gsgames import settings as games_settings
+from gslauncher.lang import Lang, languages
+from gslauncher.page import Entry, IconPage
+from gslauncher.pages import about, airplane, brightness, buttons, languages as language_page, notification, settings, skins, sound, storage, timezone
+
+
+@pytest.fixture
+def app(tmp_path):
+    a = make(tmp_path, IconPage("GameShell", [Entry("Settings"), Entry("Retro Games")]))
+    a.langs, a.default_skin = LANGS, DEFAULT
+    return a
+
+
+def asked(app, do):
+    return [args for d, args in app.helper.asked if d == do]
+
+
+def labels(app):
+    return [r.label for r in app.page.rows]
+
+
+# ---- the list
+def test_settings_list_is_0_5s(app):
+    settings.open(app)
+    assert labels(app) == ["Airplane Mode", "Power Options", "Wi-Fi", "Bluetooth", "Sound Volume", "BackLight Brightness", "Storage", "Timezone",
+                           "Languages", "Notification", "Update", "Retroarch cores manager", "About", "Power OFF", "Buttons Layout", "Theme Manager",
+                           "Network gateway switch"]
+
+
+def test_a_page_that_cannot_be_loaded(app, monkeypatch):
+    def broken(name): raise SyntaxError("as planned")
+    monkeypatch.setattr(settings.importlib, "import_module", broken)
+    settings.open(app)
+    app.press(A)
+    assert "did not work" in app.message and app.page is app.home
+
+
+# ---- sound and light
+def test_sound(app):
+    app.helper.answers.update(volume=lambda to=None, step=0: {"ok": True, "value": 6 if to is None else to}, headphones=lambda to=None: {"ok": True, "value": bool(to)})
+    sound.open(app)
+    assert app.page.value == 6
+    app.press(RIGHT, RIGHT, RIGHT, RIGHT)
+    assert app.page.value == 9 and asked(app, "volume")[-1] == {"to": 9}
+    app.press(*[LEFT] * 12)
+    assert app.page.value == 0
+    app.press(A)
+    assert asked(app, "headphones")[-1] == {"to": True} and app.page.only
+    app.press(A)
+    assert asked(app, "headphones")[-1] == {"to": False}
+
+
+def test_knob_moves_with_the_volume_keys(app):
+    """0.5's did not. And no bars are drawn over it."""
+    app.helper.answers.update(volume={"ok": True, "value": 6}, headphones={"ok": True, "value": False})
+    sound.open(app)
+    app.helper.waiting = [{"event": "volume", "value": 3}]
+    app.wait(0.1)
+    assert app.page.value == 3 and app.loud is None
+
+
+def test_brightness(app):
+    app.helper.answers["brightness"] = lambda to=None: {"ok": True, "value": to or 5}
+    brightness.open(app)
+    app.press(*[RIGHT] * 6)
+    assert app.page.value == 9
+    app.press(*[LEFT] * 12)
+    assert app.page.value == 1 and asked(app, "brightness")[-1] == {"to": 1}
+
+
+def test_brightness_on_a_tv(app):
+    app.helper.answers["brightness"] = {"ok": False, "error": "The light of the screen cannot be changed."}
+    brightness.open(app)
+    assert "cannot be changed" in app.message
+    app.press(A, RIGHT, LEFT)
+
+
+# ---- airplane mode
+def test_airplane(app):
+    app.helper.answers["airplane"] = lambda to=None: {"ok": True, "value": bool(to)}
+    airplane.open(app)
+    assert app.page.on is False
+    app.press(A)
+    assert asked(app, "airplane")[-1] == {"to": True} and app.page.on is True
+    app.press(X)
+    assert asked(app, "airplane")[-1] == {"to": False} and app.page.on is False
+
+
+# ---- storage, about
+def test_storage(app, monkeypatch):
+    sizes = {"/": (4e9, 1e9, 3e9), str(app.data): (32e9, 24e9, 8e9)}
+    monkeypatch.setattr(storage.shutil, "disk_usage", lambda p: sizes[str(p)])
+    storage.open(app)
+    assert app.page.parts == [("Games", 32e9, 24e9), ("System", 4e9, 1e9)]
+    monkeypatch.setattr(storage.shutil, "disk_usage", lambda p: (_ for _ in ()).throw(OSError()) if str(p) != "/" else sizes["/"])
+    app.press(B)
+    storage.open(app)
+    assert app.page.parts == [("System", 4e9, 1e9)]
+
+
+CPUINFO = """processor	: 0
+model name	: ARMv7 Processor rev 5 (v7l)
+Features	: half thumb fastmult vfp edsp neon vfpv3 tls vfpv4 idiva idivt vfpd32 lpae evtstrm
+
+processor	: 3
+model name	: ARMv7 Processor rev 5 (v7l)
+"""
+
+
+def test_about(app, tmp_path):
+    for name, text in (("proc/cpuinfo", CPUINFO), ("proc/meminfo", "MemTotal:        1024000 kB\n"), ("etc/debian_version", "13.2\n"),
+                       ("sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", "1008000\n")):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    rows = dict(about.facts(tmp_path, kernel="6.18.67-gs12", launcher="0.1.9"))
+    assert rows["Processor:"] == "ARMv7 Processor rev 5 (v7l)" and rows["CPU cores:"] == "4" and rows["CPU Mhz:"] == "1008"
+    assert rows["Memory:"] == "1000 MB" and rows["Kernel:"] == "Linux 6.18.67-gs12" and rows["Launcher:"] == "0.1.9" and rows["OS Image:"] == "Debian 13.2"
+    assert "Features:" in rows
+    assert dict(about.facts(tmp_path / "nothing", "x", "y")).keys() == {"Kernel:", "Launcher:"}
+
+
+# ---- time zone
+@pytest.fixture
+def zones(tmp_path, monkeypatch):
+    z = tmp_path / "zoneinfo"
+    for f in ("Europe/Berlin", "Europe/Paris", "America/Argentina/Ushuaia", "America/New_York", "UTC", "posix/Europe/Berlin", "right/UTC", "tzdata.zi", "zone.tab", "leapseconds"):
+        (z / f).parent.mkdir(parents=True, exist_ok=True)
+        (z / f).write_bytes(b"TZif")
+    (tmp_path / "localtime").symlink_to(z / "Europe/Berlin")
+    monkeypatch.setattr(timezone, "ZONES", z)
+    monkeypatch.setattr(timezone, "NOW", tmp_path / "localtime")
+    return z
+
+
+def test_timezone(app, zones):
+    timezone.open(app)
+    assert labels(app) == ["America", "Europe", "UTC"] and app.page.row.label == "Europe"
+    app.press(A)
+    assert labels(app) == ["[..]", "Berlin", "Paris"] and app.page.row.label == "Berlin" and app.page.row.active
+    app.press(DOWN, A)
+    assert asked(app, "timezone") == [{"to": "Europe/Paris"}]
+    (zones.parent / "localtime").unlink(), (zones.parent / "localtime").symlink_to(zones / "Europe/Paris")
+    app.press(UP, UP, A)
+    assert app.page.title == "Timezone Selection" and labels(app)[0] == "America"
+    app.press(B)
+    assert app.page is app.home
+
+
+def test_timezone_in_a_deeper_folder(app, zones):
+    timezone.open(app)
+    app.press(UP, A, DOWN)
+    assert labels(app) == ["[..]", "Argentina", "New_York"]
+    app.press(A, DOWN, A)
+    assert asked(app, "timezone") == [{"to": "America/Argentina/Ushuaia"}]
+
+
+# ---- languages and skins: at once, without a restart
+def test_language(app):
+    language_page.open(app)
+    assert labels(app)[:2] == ["English", "日本語"] and app.page.rows[0].active
+    app.press(*[DOWN] * 7, A)
+    assert app.tr("Settings") == "Einstellungen" and app.canvas.lang is app.lang and app.state.get("language", "") == "07_Deutsch.ini"
+    assert app.page.rows[7].active and not app.page.rows[0].active
+    app.press(A)                                            # the active one: nothing
+
+
+def test_skin(app):
+    blue = app.user / "skins/Blue"
+    blue.mkdir(parents=True)
+    (blue / "config.ini").write_text("[Colors]\nFront = #0000ff\n")
+    (app.data / "skins/Red").mkdir(parents=True)
+    skins.open(app)
+    assert labels(app) == ["Default", "Blue", "Red"] and app.page.rows[0].active
+    app.press(DOWN, A)
+    assert app.theme.color("Front") == (0, 0, 255) and app.canvas.theme is app.theme and app.state.get("skin", "") == str(blue) and app.page.rows[1].active
+    app.press(UP, A)
+    assert app.theme.color("Front") == (131, 199, 219) and app.state.get("skin", "?") == ""
+    (app.data / "skins/New").mkdir()
+    app.press(X)
+    assert labels(app) == ["Default", "Blue", "New", "Red"]
+
+
+def test_a_skin_from_the_games_drive_is_kept_on_the_system(app):
+    """At the start that drive is not there yet, and the menu does not wait for it."""
+    red = app.data / "skins/Red"
+    (red / "truetype").mkdir(parents=True), (red / "sys.py").mkdir()
+    (red / "config.ini").write_text("[Colors]\nFront = #ff0000\n"), (red / "truetype/NotoSansCJK-Regular.ttf").write_bytes(b"x" * 100), (red / "truetype/Mine.ttf").touch()
+    skins.open(app)
+    app.press(DOWN, A)
+    assert app.theme.color("Front") == (255, 0, 0) and app.state.get("skin", "") == str(red) and app.page.rows[1].active
+    kept = skins.place(app.user, app.data, str(red))
+    assert kept.is_relative_to(app.user) and (kept / "config.ini").exists() and (kept / "truetype/Mine.ttf").exists()
+    assert not (kept / "truetype/NotoSansCJK-Regular.ttf").exists()                 # 19 MB, and we have it
+    assert skins.place(app.user, app.data, "/home/cpi/skins/Blue") == skins.Path("/home/cpi/skins/Blue") and skins.place(app.user, app.data, "") is None
+    assert not list(app.user.rglob("*.part"))
+
+
+def test_a_skin_that_breaks_the_launcher_is_taken_back(app, monkeypatch):
+    (app.user / "skins/Bad").mkdir(parents=True)
+    skins.open(app)
+    old, real = app.theme, app.canvas.use
+    def use(theme, lang):
+        real(theme, lang)
+        if theme is not old:
+            theme.icon = lambda name: 1 / 0
+    monkeypatch.setattr(app.canvas, "use", use)
+    app.press(DOWN, A)
+    assert app.theme is old and app.canvas.theme is old and app.state.get("skin", "") == "" and "cannot be used" in app.message
+
+
+def test_a_skin_with_pictures_of_another_size(app):
+    bad = app.user / "skins/Odd/sys.py/gameshell/icons"
+    bad.mkdir(parents=True)
+    pygame.image.save(pygame.Surface((3, 2)), str(bad / "blueselector.png"))
+    skins.open(app)
+    app.press(DOWN, A)
+    app.draw()
+
+
+# ---- buttons, notifications
+def test_buttons(app):
+    buttons.open(app)
+    app.press(A)
+    assert games_settings.layout(app.user) == "snes" and app.layout == "snes"
+    app.press(B)                                            # this key is called A now
+    assert games_settings.layout(app.user) == "xbox" and app.layout == "xbox"
+
+
+def test_notification(app):
+    app.helper.answers["notices"] = lambda to=None: {"ok": True, "value": True if to is None else to}
+    notification.open(app)
+    assert labels(app) == ["Low Battery"] and app.page.rows[0].active
+    app.press(A)
+    assert asked(app, "notices")[-1] == {"to": False} and not app.page.rows[0].active and app.page.rows[0].readonly
+
+
+def test_low_battery_is_shown(app):
+    app.helper.waiting = [{"event": "battery-low", "value": 10}]
+    app.wait(0.1)
+    assert app.message == "The battery is low: 10 % left"
+
+
+# ---- words
+def words_in_the_code():
+    """Every sentence that the launcher or the helper may show."""
+    found = set()
+    names = ("title", "empty", "error")
+    for f in [*(SRC / "launcher/gslauncher").rglob("*.py"), *(SRC / "launcher/gshelper").glob("*.py")]:
+        tree = ast.parse(f.read_text())
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call):
+                name = getattr(n.func, "attr", getattr(n.func, "id", ""))
+                args = {"tr": n.args[:1], "say": n.args[:1], "Refused": n.args[:1], "ask": n.args[:2] if getattr(n.func, "attr", "") == "ask" and len(n.args) > 2 else [],
+                        "Row": n.args[:1], "keyboard": n.args[:1], "Question": n.args[:2]}.get(name, [])
+                if not any(k.arg == "raw" for k in n.keywords):
+                    found |= {a.value for a in args if isinstance(a, ast.Constant) and isinstance(a.value, str)}
+                found |= {k.value.value for k in n.keywords if k.arg in ("title", "no", "error", "empty") and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str)}
+            elif isinstance(n, ast.Assign):
+                targets = [getattr(t, "attr", getattr(t, "id", "")) for x in n.targets for t in (x.elts if isinstance(x, ast.Tuple) else [x])]
+                values = n.value.elts if isinstance(n.value, ast.Tuple) else [n.value]
+                for t, v in zip(targets, values):
+                    if t in names and isinstance(v, ast.Constant) and isinstance(v.value, str):
+                        found.add(v.value)
+                    if t == "hints" and isinstance(v, ast.Dict):
+                        found |= {x.value for x in v.values if isinstance(x, ast.Constant)}
+    return {w for w in found if re.search("[a-zA-Z]{2}", w)}
+
+
+def test_every_sentence_is_in_the_english_file():
+    """So that somebody who translates finds them all in one place."""
+    known = set(Lang(LANGS, "00_English.ini").texts)
+    assert sorted(words_in_the_code() - known) == []
+
+
+@pytest.mark.parametrize("file, shown", languages(LANGS))
+def test_translations_keep_their_gaps(file, shown):
+    english, other = Lang(LANGS, "00_English.ini").texts, Lang(LANGS, file).texts
+    for key, text in other.items():
+        if re.search(r"%[sd]", english.get(key, "")):
+            assert re.findall(r"%[sd]", text) == re.findall(r"%[sd]", english[key]), key
+
+
+# ---- pictures
+def test_pictures(app, monkeypatch, zones):
+    app.helper.answers.update(volume={"ok": True, "value": 6}, headphones={"ok": True, "value": True}, brightness={"ok": True, "value": 3},
+                              airplane=lambda to=None: {"ok": True, "value": bool(to)}, notices={"ok": True, "value": True})
+    sizes = {"/": (4e9, 1.2e9, 2.8e9), str(app.data): (32e9, 24e9, 8e9)}
+    monkeypatch.setattr(storage.shutil, "disk_usage", lambda p: sizes[str(p)])
+    monkeypatch.setattr(about, "facts", lambda *a: [("Processor:", "ARMv7 Processor rev 5 (v7l)"), ("CPU cores:", "4"), ("CPU Mhz:", "1008"),
+                                                    ("Features:", "half thumb fastmult vfp edsp neon vfpv3 tls vfpv4"), ("Memory:", "1000 MB"), ("Kernel:", "Linux 6.18.67-gs12"),
+                                                    ("Launcher:", "0.2.0"), ("OS Image:", "Debian 13.2")])
+    for name, page in (("settings", settings), ("sound", sound), ("brightness", brightness), ("storage", storage), ("timezone", timezone), ("languages", language_page),
+                       ("notification", notification), ("buttons", buttons), ("skins", skins), ("about", about), ("airplane", airplane)):
+        page.open(app)
+        app.wait(2)
+        picture(name, app)
+        if page is airplane:
+            app.press(A)
+            app.wait(2)
+            picture("airplane-on", app)
+        app.press(B)
+
+
+def test_pictures_in_german(app):
+    """The longest words of all."""
+    language_page.open(app)
+    app.press(*[DOWN] * 7, A, B)
+    app.wait(2)
+    settings.open(app)
+    picture("settings-german", app)

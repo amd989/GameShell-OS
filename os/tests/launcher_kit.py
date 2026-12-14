@@ -52,6 +52,7 @@ def make(tmp_path, page, language="00_English.ini", skin=None):
     (tmp_path / "home").mkdir(exist_ok=True), (tmp_path / "data/games").mkdir(parents=True, exist_ok=True)
     app = TestApp(Canvas(theme, lang), theme, lang, Helper(), tmp_path / "home", tmp_path / "data", clock=lambda: 100.0)
     app.status.clock, app.status.battery, app.status.volume, app.status.wifi, app.status.bluetooth = "12:14", 70, 60, 80, True
+    app.card = lambda: ""                               # it is there
     app.push(page)
     return app
 

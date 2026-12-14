@@ -1,5 +1,5 @@
 """The list of settings."""
-import importlib.util
+import importlib
 
 from gslauncher.page import ListPage, Row
 
@@ -16,8 +16,6 @@ class Settings(ListPage):
         super().__init__(rows=[Row(label, do=lambda m=module: self._open(m)) for label, module in PAGES])
 
     def _open(self, module):
-        if importlib.util.find_spec("gslauncher.pages." + module) is None:
-            return self.app.say("This page is not built yet.")
         importlib.import_module("gslauncher.pages." + module).open(self.app)
 
 

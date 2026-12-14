@@ -15,6 +15,7 @@ from gslauncher.client import Client
 from gslauncher.display import Display
 from gslauncher.lang import Lang
 from gslauncher.page import Entry, IconPage
+from gslauncher.pages import skins
 from gslauncher.theme import Theme
 
 SHARE, SOCKET = Path("/usr/share/gameshell"), Path("/run/gs-helper/socket")
@@ -57,10 +58,10 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     user = Path.home()
     state = State(user / ".config/gameshell/launcher.json")
-    theme = Theme(None, SHARE / "skins/default")
+    theme = Theme(skins.place(user, DATA, state.get("skin", "")), SHARE / "skins/default")
     lang = Lang(SHARE / "langs", state.get("language", ""))
     app = App(Canvas(theme, lang, Display()), theme, lang, Client(SOCKET), user, DATA)
-    app.alive = Alive()
+    app.alive, app.langs, app.default_skin = Alive(), SHARE / "langs", SHARE / "skins/default"
     listen(app)
     app.push(home([app.users_menu]))
     app.run()

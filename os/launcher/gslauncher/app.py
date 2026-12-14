@@ -44,6 +44,26 @@ class App:
         self.idle, self.farewell = Idle(self.state.get("power", ""), self.now), ""
         self.favourites = Favourites(user / ".config/gameshell/favourites.json")
         self.card_note, self.card_said = card.NOTE, False
+        self.langs = self.default_skin = None           # folders, for the pages that offer others
+
+    def use(self, theme=None, lang=None):
+        """Another skin or language, at once. False: this skin breaks the launcher, so nothing was changed."""
+        old = self.theme, self.lang
+        self.theme, self.lang = theme or self.theme, lang or self.lang
+        self.canvas.use(self.theme, self.lang)
+        try:
+            with self.canvas.part(AREA):
+                self.home.draw(self.canvas)
+                self.page.draw(self.canvas)
+            self._bars()
+        except Exception:
+            log.exception("skin")
+            self.theme, self.lang = old
+            self.canvas.use(*old)
+            return False
+        finally:
+            self.dirty = True
+        return True
 
     def tr(self, text):
         return self.lang.tr(text)
@@ -223,7 +243,9 @@ class App:
                 if name in event and getattr(self.status, name) != event[name]:
                     setattr(self.status, name, event[name])
                     self.dirty = True
-        elif kind == "volume" and event.get("shown", True):
+        elif kind == "battery-low":
+            self.say(self.tr("The battery is low: %s left") % ("%d %%" % event["value"]))
+        elif kind == "volume" and not getattr(self.page, "own_volume", False):
             self.show_volume(event["value"])
         self._call(self.page, "event", event)
 
@@ -242,11 +264,14 @@ class App:
                     c.box((80 + i * 20, 80, 10, 40), "Front", 3)
             if self.message:
                 dialogs.message(c, self.tr(self.message))
-        with c.part((0, 0, 320, 25)):
-            bars.title(c, self.tr(page.title), self.status)
-        with c.part((0, 220, 320, 20)):
-            bars.footer(c, page.hints)
+        self._bars()
         c.show()
+
+    def _bars(self):
+        with self.canvas.part((0, 0, 320, 25)):
+            bars.title(self.canvas, self.tr(self.page.title), self.status)
+        with self.canvas.part((0, 220, 320, 20)):
+            bars.footer(self.canvas, self.page.hints)
 
     # ---- the real thing
     def play(self, do):
