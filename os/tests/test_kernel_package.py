@@ -1,3 +1,5 @@
+import pytest
+
 from conftest import RELEASE, run
 
 WANTED = ["SUN4I_GPADC", "EXFAT_FS", "ZRAM", "INPUT_UINPUT", "USB_CONFIGFS", "USB_CONFIGFS_ECM",
@@ -14,6 +16,13 @@ def test_two_kernels_can_coexist(kernel_deb):
     files = [l.split(None, 5)[5] for l in run("dpkg-deb", "-c", kernel_deb).splitlines()]
     files = [f for f in files if not f.split(" -> ")[0].endswith("/")]
     assert files and [f for f in files if RELEASE not in f] == []
+
+
+@pytest.mark.parametrize("tree", ["lcd", "hdmi"])
+def test_speaker_can_be_switched_off(kernel_tree, tree):
+    """For headphones with a microphone, which the board cannot notice."""
+    dtb = kernel_tree / "usr/lib/gs-kernel" / RELEASE / (tree + ".dtb")
+    assert 'simple-audio-card,pin-switches = "Speaker"' in run("dtc", "-q", "-I", "dtb", "-O", "dts", dtb)
 
 
 def test_dtb_has_thermal_zone(kernel_tree):

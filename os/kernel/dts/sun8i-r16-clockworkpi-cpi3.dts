@@ -267,7 +267,6 @@
 	regulator-name = "vcc-rtc";
 };
 
-/* no jack detection yet: the speaker plays with headphones in, too */
 &sound {
 	simple-audio-card,aux-devs = <&codec_analog>, <&speaker_amp>;
 	simple-audio-card,widgets =
@@ -281,6 +280,8 @@
 		"Speaker Amp INR", "HP",
 		"Speaker", "Speaker Amp OUTL",
 		"Speaker", "Speaker Amp OUTR";
+	/* A plug without a microphone is noticed and silences the speaker. For the others there is a switch by hand. */
+	simple-audio-card,pin-switches = "Speaker";
 	status = "okay";
 };
 
