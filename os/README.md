@@ -14,12 +14,17 @@ Needs only Docker, on Linux or on Windows with Git Bash.
 | `kernel/` | Linux: settings, patches, drivers for the screen and backlight, device tree |
 | `uboot/` | bootloader, and the script that picks a kernel |
 | `base/` | what runs on the device, as the package `gs-base` |
+| `games/` | the list of games and the starter, as the package `gs-games` |
+| `emulators/` | builds the emulators Debian does not have, each as a package `gs-emu-<name>`; who made them: `docs/os/licenses.md` |
 | `image/` | puts it all on a card |
 | `probes/` | experiments and measurements run on the device by hand |
 | `tests/` | run in a container, without a GameShell |
 
-What was measured on a real device is in `docs/os/stage-1-findings.md`. To test an image by hand, follow
-`docs/os/stage-1-checklist.md`.
+What was measured on a real device is in `docs/os/stage-1-findings.md` and `docs/os/stage-2-findings.md`. To test an
+image by hand, follow `docs/os/stage-1-checklist.md` and `docs/os/stage-2-checklist.md`.
+
+One emulator: `os/build.sh emulators <name>`. Its source is pinned in `emulators/sources.tsv`, how it is built is in
+`emulators/recipes/`, what we changed is in `emulators/patches/`.
 
 Versions and checksums of everything that is downloaded are in `versions.env`.
 
