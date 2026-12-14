@@ -147,7 +147,7 @@ class ListPage(Page):
         if title:
             self.title = title
         self.rows, self.at, self.top = list(rows), 0, 0
-        self.speed, self.last = 1, ("", -1.0)
+        self.held = 0                               # how often the button in use has repeated itself
 
     # ---- choosing
     def set_rows(self, rows, same=None):
@@ -167,10 +167,9 @@ class ListPage(Page):
 
     def key(self, name):
         if name in ("up", "down"):
-            now = self.app.now if self.app else 0.0
-            self.speed = min(5, self.speed + 1) if self.last[0] == name and now - self.last[1] <= 0.3 and now > self.last[1] else 1
-            self.last = (name, now)
-            self.choose(self.at + (self.speed if name == "down" else -self.speed))
+            self.held = self.held + 1 if self.app.holding else 0
+            rows = min(5, 1 + max(0, self.held - 1) // 4)           # one press is one row; holding gets faster
+            self.choose(self.at + (rows if name == "down" else -rows))
         elif name in ("left", "right") and self.step > 1:
             self.choose(self.at + (self.step if name == "right" else -self.step))
         elif name in OK:

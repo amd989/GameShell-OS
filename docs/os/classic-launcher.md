@@ -379,7 +379,8 @@ Together they cover all printable ASCII. [left]/[right] are `_L.png`/`_R.png` an
 - Rows 32 high, notosanscjk15, text at x=23, icon from `sys.png` at x=12 (0 folder, 1 file). Scroll bar at the right.
   Name: the file name with its ending, or the content of `<name>.alias`. Subfolders are read by the code but never listed.
 - Footer: Nav, Y Del, X Scan, B Back, A Run, Select AddFav. Right opens "Favourite Games", Left or B goes back from there.
-- Up and Down speed up: a step more for every press within 0.3 s, up to 5 rows.
+- Up and Down speed up: a step more for every press within 0.3 s, up to 5 rows. (Not taken over: the owner wants one row
+  for one press, so only holding the button gets faster.)
 - Select: group `cpifav`, box "Add to favourite list", 0.6 s. The game then leaves the normal list. In the favourites
   list, Y takes it out again.
 - Y: "Confirm Delete ?", A moves the file into `.Trash` in the system's folder.

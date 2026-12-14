@@ -36,7 +36,7 @@ class App:
         self.now, self.pages, self.status = clock(), [], bars.Status()
         self.message, self.message_ends = "", None      # None: until a button is pressed
         self.loud = None                                # (level, until when its bars are shown)
-        self.dirty, self.ending, self.typed = True, False, []
+        self.dirty, self.ending, self.typed, self.holding = True, False, [], False
         self.layout = settings.layout(user)
         self.alive, self.users_menu, self.state = Alive({}), user / "apps/Menu", None
         self.favourites = Favourites(user / ".config/gameshell/favourites.json")
@@ -128,7 +128,10 @@ class App:
         return FIXED.get(raw, raw)
 
     def _press(self, raw):
-        name = self.button(raw)
+        self.holding = raw.endswith("*")
+        name = self.button(raw.rstrip("*"))
+        if self.holding and name not in ("up", "down", "left", "right") and not isinstance(self.page, dialogs.Keyboard):
+            return                                      # holding A or B would run through page after page
         self.typed = (self.typed + [name])[-len(CODE):]
         self.dirty = True
         if self.message:

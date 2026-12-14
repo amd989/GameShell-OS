@@ -97,14 +97,32 @@ def test_list_scrolls_one_row_when_the_choice_would_leave(listed):
     assert (p.at, p.top) == (0, 0)              # no wrap
 
 
-def test_holding_down_gets_faster_up_to_five_rows(listed):
-    for i in range(4):
-        listed.run_once([DOWN], 200 + i * 0.15)
-    assert listed.page.at == 1 + 2 + 3 + 4
-    listed.run_once([DOWN], 201)
-    assert listed.page.at == 11
-    listed.run_once([UP], 201.1)                # the other way starts slowly again
-    assert listed.page.at == 10
+def test_one_press_is_one_row_however_fast(listed):
+    """0.5 jumped when somebody tapped quickly. The owner did not like it."""
+    for i in range(8):
+        listed.run_once([DOWN], 200 + i * 0.05)
+        assert listed.page.at == i + 1
+
+
+def test_holding_gets_faster_little_by_little(listed):
+    listed.page.set_rows(rows(200))
+    listed.run_once([DOWN], 200)
+    steps, at = [], listed.page.at
+    for i in range(20):
+        listed.run_once([DOWN + "*"], 200.3 + i * 0.15)
+        steps.append(listed.page.at - at)
+        at = listed.page.at
+    assert steps == [1] * 4 + [2] * 4 + [3] * 4 + [4] * 4 + [5] * 4
+    listed.run_once([DOWN], 204)                # let go and pressed again
+    assert listed.page.at == at + 1
+
+
+def test_holding_works_for_the_other_layout_and_other_pages(home):
+    home.run_once([RIGHT + "*"], 200)
+    assert home.page.at == 2
+    home.layout = "snes"
+    home.run_once([B + "*"], 201)
+    assert home.page.done == []                 # holding A or B does nothing more: it would open and leave pages
 
 
 def test_no_press_is_lost(listed):

@@ -181,7 +181,7 @@ class Keys:
 
     def get(self, wait, also=()):
         """Names of the buttons pressed, after waiting at most so many seconds for one, or until something is to be read
-        from one of the others."""
+        from one of the others. A star behind the name: it is still held down."""
         self.woken = False
         if time.monotonic() - self.looked > self.look_every:
             self._look()
@@ -197,7 +197,7 @@ class Keys:
                     self.held = None
             now = time.monotonic()
             if self.held and not pressed and now >= self.again:
-                pressed.append(self.held)
+                pressed.append(self.held + "*")
                 self.again = now + self.interval
             if pressed or self.woken or now >= end:
                 return pressed

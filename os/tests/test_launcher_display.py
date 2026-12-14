@@ -83,7 +83,7 @@ def test_holding_repeats_and_letting_go_stops(keys, pad):
     got, end = [], time.monotonic() + 0.2
     while time.monotonic() < end:
         got += keys.get(0.01)
-    assert 4 <= len(got) <= 7 and set(got) == {"down"}
+    assert 4 <= len(got) <= 7 and got[0] == "down" and set(got[1:]) == {"down*"}
     pad.send((108, 0))
     keys.get(0.01)
     assert keys.get(0.1) == []
