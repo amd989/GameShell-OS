@@ -18,6 +18,9 @@ Needs only Docker, on Linux or on Windows with Git Bash.
 | `probes/` | experiments and measurements run on the device by hand |
 | `tests/` | run in a container, without a GameShell |
 
+What was measured on a real device is in `docs/os/stage-1-findings.md`. To test an image by hand, follow
+`docs/os/stage-1-checklist.md`.
+
 Versions and checksums of everything that is downloaded are in `versions.env`.
 
 ## Credits

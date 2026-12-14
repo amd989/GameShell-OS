@@ -151,8 +151,8 @@ ClockworkPi's Go launcher was ruled out: it has no license, so it cannot be shar
   emulator runs on the device**; headphone detection; HDMI; USB network; exFAT.
 - The screen clock divider stays at 6 (D.E.O.T.'s flicker fix; no flicker on the owner's unit).
 - Both Wi-Fi/Bluetooth modules are supported: AP6212 (A0) and AP6212A (A1, the owner's).
-  On A1 the Bluetooth chip answers without a patch file, but nothing has been paired with it yet: unproven, so it is
-  tried in stage 1. A 26 MHz patch file is only added if its license allows.
+  On A1 Bluetooth pairs and plays without a patch file, with cuts while Wi-Fi is on. The 26 MHz patch file from 0.5's
+  card makes them clearly fewer (stage 1 findings); it is only added if its license allows.
 - Bluetooth covers controllers, keyboards and sound. Sound from menus, music and games can go to Bluetooth headphones;
   games may lag there. (Call)
 - Power button: a short press shuts down, and the next press boots. (Owner) That is the default; sleep can be chosen
@@ -246,7 +246,7 @@ how to add it.
 | D.E.O.T. boot sound and Extra apps | Origin unknown: include only with a license |
 | Hurrican, Bean | License not settled: include only if it allows; otherwise the user copies them from their own card |
 | Cave Story | Freeware data: include only if its terms allow |
-| GSPLauncher | Games are MIT, but need a web browser. Find one that fits in 1 GB of memory; if none does, tell the owner |
+| GSPLauncher | Games are MIT, but need a web browser. Found in stage 1: `cog` inside `cage`, about 200 MB, played by the owner |
 | Warehouse's game jam games | From 2019, many for Python 2. The store works; games known not to run are marked |
 
 ### Remote access (Call, differs from 0.5)
@@ -312,12 +312,12 @@ buttons are a setting.
 
 | Risk | What we do |
 | --- | --- |
-| HDMI shares its pins with the screen, so only one works at a time, and it is untested on this kernel | Try it in stage 1. 0.5 also used a separate setup for it. Switching may need a restart |
+| HDMI shares its pins with the screen, so only one works at a time, and it is untested on this kernel | Tried in stage 1: works up to 1280x720, switching needs a restart, sound comes in stage 4 |
 | The owner's battery appears dead | Battery features wait for a new one; everything else runs on USB power |
 | 1 GB of memory | No desktop; the launcher frees what it can while a game runs |
 | Updates depend on one person promoting them | The guide says so; testing builds keep coming, so others could take over |
 | One tester, one device | Measure over SSH; invite others on the forum once stage 5 is out |
-| Sleep may not wake up, or may use too much power, on this kernel | Try it in stage 1. D.E.O.T. needed a special kernel for it |
+| Sleep may not wake up, or may use too much power, on this kernel | Tried in stage 1: it wakes every time. Power use is not measured yet |
 | Raised speeds can crash or damage a device | Off by default, a warning, temperature control, automatic way back |
 
 ## Left to the builder
