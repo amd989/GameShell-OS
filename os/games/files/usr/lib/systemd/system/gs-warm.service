@@ -1,6 +1,6 @@
 [Unit]
 Description=Read the emulators into memory, so that the first game starts quickly
-After=gs-list.service
+After=gs-launcher.service
 
 [Service]
 Type=exec

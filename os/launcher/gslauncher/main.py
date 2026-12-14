@@ -1,0 +1,66 @@
+"""Puts the launcher together and starts it."""
+import importlib
+import logging
+import re
+import signal
+from pathlib import Path
+
+from gsgames import play
+from gshelper.state import State
+from gslauncher import menu
+from gslauncher.alive import Alive
+from gslauncher.app import App
+from gslauncher.canvas import Canvas
+from gslauncher.client import Client
+from gslauncher.display import Display
+from gslauncher.lang import Lang
+from gslauncher.page import Entry, IconPage
+from gslauncher.theme import Theme
+
+SHARE, SOCKET = Path("/usr/share/gameshell"), Path("/run/gs-helper/socket")
+DATA = Path("/data")
+
+
+def page(name):
+    """A module of gslauncher.pages. Loaded when it is opened: a broken one costs nothing until then."""
+    if not re.fullmatch(r"[a-z_]+", name):
+        raise ValueError(name)
+    return importlib.import_module("gslauncher.pages." + name)
+
+
+class Menu(IconPage):
+    """Home, and the folders in it."""
+    def __init__(self, title, folders):
+        self.folders = folders
+        super().__init__(title, [Entry(e.name, e.icon, lambda e=e: self._open(e)) for e in menu.read(folders)])
+
+    def _open(self, e):
+        if e.kind == "page":
+            page(e.path.read_text().strip()).open(self.app)
+        elif e.kind == "folder":
+            self.app.push(Menu(e.name, [Path("/nowhere"), e.path]))
+        elif e.kind == "emulator":
+            page("games").open(self.app, menu.emulator(e.path))
+        else:
+            self.app.play(lambda: play.run_program(e.path, e.name))
+
+
+def home(users):
+    return Menu("GameShell", [SHARE / "menu", *users])
+
+
+def listen(app):
+    signal.signal(signal.SIGTERM, lambda *_: setattr(app, "ending", True))
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    user = Path.home()
+    state = State(user / ".config/gameshell/launcher.json")
+    theme = Theme(None, SHARE / "skins/default")
+    lang = Lang(SHARE / "langs", state.get("language", ""))
+    app = App(Canvas(theme, lang, Display()), theme, lang, Client(SOCKET), user, DATA)
+    app.state, app.users_menu, app.alive = state, user / "apps/Menu", Alive()
+    listen(app)
+    app.push(home([app.users_menu]))
+    app.run()

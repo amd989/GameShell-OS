@@ -3,9 +3,11 @@
 Switching off: systemd tells this program and the emulator at the same time. RetroArch saves and ends when it is told
 once, and gives up without saving when it is told twice. So nothing is ever passed on from here, only waited for.
 """
+import fcntl
 import os
 import re
 import select
+import shlex
 import shutil
 import signal
 import struct
@@ -81,9 +83,10 @@ def _coleco(bios):
 
 
 def _environment():
-    return dict({"XDG_RUNTIME_DIR": "/run/user/%d" % os.getuid()}, **os.environ,
-                # SDL's own choice is the 3D chip's "opengl", which stays black on the bare screen while it counts 60 frames
-                SDL_VIDEODRIVER="kmsdrm", SDL_RENDER_DRIVER="opengles2", SDL_AUDIODRIVER="alsa", AUDIODEV="default")
+    env = {"XDG_RUNTIME_DIR": "/run/user/%d" % os.getuid(), **os.environ,
+           # SDL's own choice is the 3D chip's "opengl", which stays black on the bare screen while it counts 60 frames
+           "SDL_VIDEODRIVER": "kmsdrm", "SDL_RENDER_DRIVER": "opengles2", "SDL_AUDIODRIVER": "alsa", "AUDIODEV": "default"}
+    return {k: v for k, v in env.items() if k not in ("NOTIFY_SOCKET", "WATCHDOG_USEC", "WATCHDOG_PID")}     # between the launcher and systemd
 
 
 def command(e, game, home, data):
@@ -95,11 +98,15 @@ def command(e, game, home, data):
         raise CannotStart(NO_SAVES)
     if not os.access(target, os.W_OK):  # after an error on the card Linux only reads from it
         raise CannotStart(NO_SAVES)
-    kind, name = emulator(e, game).split(":") if e else ("core", None)
+    kind, name = emulator(e, game).split(":", 1) if e else ("core", None)
     if kind == "alone":
         s = standalone.start(name, game, home, data, target)
         return Command(s.argv, s.cwd, dict(_environment(), **s.env), s.temp)
+    if kind == "own":                   # a program the player added, with its own idea of where saves go
+        return Command(shlex.split(name) + [str(game)], home, _environment())
     core = CORES / (name + "_libretro.so") if name else None
+    if core and not core.exists():
+        core = home / "apps/emulators" / core.name          # the player's own
     if core and not core.exists():
         raise CannotStart("The emulator for this game is not installed (%s)." % name)
     if e:
@@ -121,6 +128,23 @@ def keypads():
         if [(d / f).read_text().strip() for f in ("vendor", "product")] == ["4242", "e131"]:
             found.append(Path("/dev/input") / d.parent.parent.name)
     return found
+
+
+def held():
+    """Is any button of the keypad down?"""
+    for k in keypads():
+        try:
+            fd = os.open(k, os.O_RDONLY)
+        except OSError:
+            continue
+        try:
+            if any(fcntl.ioctl(fd, 0x80604518, bytes(96))):     # EVIOCGKEY: one bit for each key that is down
+                return True
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return False
 
 
 class Menu(threading.Thread):
@@ -213,6 +237,21 @@ def play(e, game, home=None, data=Path("/data")):
     if not menu.asked and not (menu.pressed and code >= 0) and (code or seconds < QUICK):
         return Outcome(False, ("%s did not run. %s" % (title, _reason())).strip())
     return Outcome(True, "The card is almost full: the game may not have been able to save." if full else "")
+
+
+def run_program(path, name):
+    """A program of the menu, watched like a game: holding MENU ends it."""
+    if not path.is_file():
+        return Outcome(False, "%s is not there any more." % name)
+    try:
+        code, seconds, menu = _run(Command(["/bin/bash", str(path)], path.parent, _environment()))
+    except OSError as x:
+        return Outcome(False, "%s could not be started: %s" % (name, x.strerror))
+    if menu.killed:
+        return Outcome(True, "%s did not react and was stopped." % name)
+    if code and not menu.asked and not menu.pressed:
+        return Outcome(False, ("%s did not run. %s" % (name, _reason())).strip())
+    return Outcome(True, "")
 
 
 def main(argv):

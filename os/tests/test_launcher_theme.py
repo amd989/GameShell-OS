@@ -1,9 +1,6 @@
 """Skins, fonts, languages and the 320x240 picture. Everything here must survive files that other people made."""
-import os
-
 import pytest
 
-os.environ["SDL_VIDEODRIVER"] = "dummy"
 from conftest import SRC
 from gslauncher.canvas import Canvas
 from gslauncher.lang import Lang, languages

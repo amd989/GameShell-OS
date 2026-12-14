@@ -2,10 +2,11 @@
 have, or has broken, comes from the default one."""
 import configparser
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import pygame
-import pygame.freetype
+from pygame import _freetype as freetype             # pygame.freetype itself also loads pygame.font
 
 COLORS = {"High": (51, 166, 255), "Text": (83, 83, 83), "ReadOnlyText": (130, 130, 130), "Front": (131, 199, 219),
           "URL": (51, 166, 255), "Line": (169, 169, 169), "TitleBg": (228, 228, 228), "Active": (175, 90, 0),
@@ -18,19 +19,26 @@ CJK = Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
 class Font:
     """One font in one size. Letters sit on a line of their own height, as the old launcher placed them."""
     def __init__(self, path, size, face=0):
-        self.font = pygame.freetype.Font(str(path), size, face)
+        self.font = freetype.Font(str(path), size, face)
         self.font.origin = True                     # render_to() gets the line the letters stand on
         self.up, self.height = self.font.get_sized_ascender(), self.font.get_sized_ascender() - self.font.get_sized_descender()
 
+        self.look = lru_cache(1000)(self._look)     # asking takes 1 ms on the GameShell, and a page asks a hundred times
+
+    def _look(self, text):
+        """(has it every letter, how wide is it)"""
+        metrics = self.font.get_metrics(text) if text else []
+        return all(m is not None for m in metrics), round(sum(m[4] for m in metrics if m))
+
     def has(self, text):
-        return all(m is not None for m in self.font.get_metrics(text))
+        return self.look(text)[0]
 
     def width(self, text):
-        return round(sum(m[4] for m in self.font.get_metrics(text) if m)) if text else 0
+        return self.look(text)[1]
 
     def render(self, text, color, strong=False):
         s = pygame.Surface((max(1, self.width(text) + 2 + self.height // 8 * strong), self.height + 1), pygame.SRCALPHA)
-        self.font.render_to(s, (0, self.up), text, color, style=pygame.freetype.STYLE_STRONG if strong else pygame.freetype.STYLE_NORMAL)
+        self.font.render_to(s, (0, self.up), text, color, style=freetype.STYLE_STRONG if strong else freetype.STYLE_NORMAL)
         return s
 
 
@@ -46,7 +54,7 @@ def _ini(folder):
 
 class Theme:
     def __init__(self, folder, default):
-        pygame.freetype.init()
+        freetype.init()
         self.trouble = "" if folder is None or folder.is_dir() else "The skin is not there any more."
         self.folders = ([folder] if folder and folder.is_dir() else []) + [default]
         self.ini = _ini(self.folders[0])
@@ -65,14 +73,13 @@ class Theme:
             self.icons[name] = None
             for f in self.folders:
                 try:
-                    self.icons[name] = pygame.image.load(str(f / name))
+                    s = pygame.image.load(str(f / name))
+                    self.icons[name] = pygame.Surface(s.get_size(), pygame.SRCALPHA, 32)        # one kind for all, which is drawn fast
+                    self.icons[name].blit(s, (0, 0))
                     break
                 except (OSError, pygame.error):
                     continue
-        s = self.icons[name]
-        if s and pygame.display.get_surface() and not s.get_flags() & pygame.SRCALPHA:
-            s = self.icons[name] = s.convert_alpha()
-        return s
+        return self.icons[name]
 
     def font(self, kind, size, face=0):
         key = (kind, size, face)

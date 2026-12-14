@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Presses the GameShell's buttons by program. As root: press.py DOWN DOWN A wait:5 MENU MENU:3.5
-name: a short press. name:seconds: hold it. wait:seconds: do nothing."""
+name: a short press. name:seconds: hold it. wait:seconds: do nothing.
+press.py -d stays, and takes lines of the same words from the pipe /run/press; what is done is in /run/press.done."""
 import fcntl, struct, sys, time
 
 CODES = dict(UP=103, DOWN=108, LEFT=105, RIGHT=106, A=36, B=37, X=22, Y=23, START=28, SELECT=57, MENU=1,
@@ -14,17 +15,33 @@ fcntl.ioctl(u, 0x5501)                                              # UI_DEV_CRE
 time.sleep(1.5)                                                     # until everybody has noticed the new keyboard
 
 
-def send(code, value):
-    for kind, c, v in ((1, code, value), (0, 0, 0)):
-        u.write(struct.pack("LLHHi", 0, 0, kind, c, v))
+def key(code, value):
+    u.write(struct.pack("LLHHi", 0, 0, 1, code, value) + struct.pack("LLHHi", 0, 0, 0, 0, 0))
 
 
-for word in sys.argv[1:]:
-    name, _, seconds = word.partition(":")
-    if name == "wait":
-        time.sleep(float(seconds))
-        continue
-    send(CODES[name], 1)
-    time.sleep(float(seconds or 0.08))
-    send(CODES[name], 0)
-    time.sleep(0.15)
+def act(words):
+    for a in words:
+        name, _, seconds = a.partition(":")
+        if name != "wait":
+            key(CODES[name.upper()], 1)
+            time.sleep(float(seconds or 0.08))
+            key(CODES[name.upper()], 0)
+            time.sleep(0.12)
+        else:
+            time.sleep(float(seconds))
+
+
+if sys.argv[1:2] == ["-d"]:
+    # stays plugged in, as the real keypad does: a game only listens to keypads that were there when it started
+    import os
+    if not os.path.exists("/run/press"):
+        os.mkfifo("/run/press")
+    os.chmod("/run/press", 0o666)
+    with os.fdopen(os.open("/run/press", os.O_RDWR), "rb", buffering=0) as f:
+        while line := f.readline():
+            act(line.decode().split())
+            with open("/run/press.done", "wb") as done:
+                done.write(line)
+else:
+    act(sys.argv[1:])
+    time.sleep(0.3)

@@ -31,7 +31,8 @@ echo gameshell > $R/etc/hostname
 printf '127.0.0.1 localhost\n127.0.1.1 gameshell\n' > $R/etc/hosts
 printf 'PARTUUID=4753364b-02 / ext4 defaults,noatime 0 1\nPARTUUID=4753364b-01 /boot vfat defaults,umask=022,flush,nofail 0 2\n' > $R/etc/fstab
 V=$KERNEL_VERSION+$KERNEL_REVISION
-mkdir -p $R/tmp/p; cp /out/packages/gs-base_${BASE_VERSION}_all.deb /out/packages/gs-games_${GAMES_VERSION}_all.deb /out/packages/gs-emu-*.deb /out/packages/gs-kernel-${REL}_${V}_armhf.deb /out/packages/gs-kernel_${V}_armhf.deb $R/tmp/p/
+mkdir -p $R/tmp/p; cp /out/packages/gs-base_${BASE_VERSION}_all.deb /out/packages/gs-games_${GAMES_VERSION}_all.deb /out/packages/gs-launcher_${LAUNCHER_VERSION}_all.deb /out/packages/gs-emu-*.deb /out/packages/gs-kernel-${REL}_${V}_armhf.deb /out/packages/gs-kernel_${V}_armhf.deb $R/tmp/p/
+cp /src/base/files/etc/dpkg/dpkg.cfg.d/gameshell $R/etc/dpkg/dpkg.cfg.d/		# which files of a package are not wanted; gs-base owns it from here on
 chroot $R apt-get -qq update
 chroot $R sh -c 'apt-get -qq install -y --no-install-recommends /tmp/p/*.deb' > /work/os/image-apt.log 2>&1 || { tail -30 /work/os/image-apt.log; exit 1; }
 grep -iE '^(gs-|warning|error)' /work/os/image-apt.log || true

@@ -1,0 +1,3 @@
+#!/usr/bin/python3
+from gslauncher.main import main
+main()

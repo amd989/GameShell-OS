@@ -1,7 +1,5 @@
 #!/usr/bin/python3
 """The plain list of games, on the GameShell's screen. Runs as user cpi, from gs-list.service."""
-import fcntl
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -15,23 +13,6 @@ def address():
         return subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=2).stdout.split()[0]
     except (OSError, IndexError, subprocess.TimeoutExpired):
         return "no Wi-Fi"
-
-
-def held():
-    """Is any key of the keypad down?"""
-    for k in play.keypads():
-        try:
-            fd = os.open(k, os.O_RDONLY)
-        except OSError:
-            continue
-        try:
-            if any(fcntl.ioctl(fd, 0x80604518, bytes(96))):     # EVIOCGKEY: one bit for each key that is down
-                return True
-        except OSError:
-            pass
-        finally:
-            os.close(fd)
-    return False
 
 
 def act(a):
@@ -50,4 +31,4 @@ try:
     console.fit(0, int(Path("/sys/class/graphics/fb0/modes").read_text().split("x")[1].split("p")[0]))      # bigger on a TV
 except (OSError, ValueError, IndexError) as e:
     print("letters stay small: %s" % e, file=sys.stderr)
-screen.loop(screen.Model(Path("/data/games"), Path.home(), lambda: "Retro Games   " + address()), 0, act, held)
+screen.loop(screen.Model(Path("/data/games"), Path.home(), lambda: "Retro Games   " + address()), 0, act, play.held)

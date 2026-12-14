@@ -1,6 +1,6 @@
 [Unit]
-Description=List of games on the screen (until there is a launcher)
-Conflicts=gs-test.service getty@tty1.service
+Description=Plain list of games. Takes over when the launcher cannot run
+Conflicts=gs-launcher.service gs-test.service getty@tty1.service
 After=systemd-user-sessions.service gs-card.service sound.target
 
 # No login session (PAMName=) here: it would move the games into a group of their own, and at switching off they
@@ -19,6 +19,3 @@ RuntimeDirectoryMode=0700
 Environment=TERM=linux LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/gameshell
 Restart=always
 RestartSec=2
-
-[Install]
-WantedBy=multi-user.target

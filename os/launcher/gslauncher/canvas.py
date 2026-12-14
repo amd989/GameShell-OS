@@ -7,12 +7,13 @@ from functools import lru_cache
 import pygame
 
 SIZE = WIDTH, HEIGHT = 320, 240
+DOTS = (0xFF0000, 0xFF00, 0xFF, 0)                  # as the display wants them
 
 
 class Canvas:
-    def __init__(self, theme, lang):
-        self.lang, self.screen = lang, None
-        self.surface = pygame.Surface(SIZE)
+    def __init__(self, theme, lang, display=None):
+        self.display = display                      # none in the tests
+        self.surface = pygame.Surface(SIZE, 0, 32, DOTS)
         self.use(theme, lang)
 
     def use(self, theme, lang):
@@ -23,18 +24,16 @@ class Canvas:
 
     # ---- the display. A game needs it for itself, so it can be given away and taken back
     def open(self):
-        pygame.display.init()
-        self.screen = pygame.display.set_mode(SIZE, pygame.FULLSCREEN | pygame.SCALED, vsync=1)
-        pygame.mouse.set_visible(False)
+        if self.display:
+            self.display.open()
 
     def close(self):
-        self.screen = None
-        pygame.display.quit()
+        if self.display:
+            self.display.close()
 
     def show(self):
-        if self.screen:
-            self.screen.blit(self.surface, (0, 0))
-            pygame.display.flip()
+        if self.display:
+            self.display.show(self.surface)
 
     @contextmanager
     def part(self, rect):

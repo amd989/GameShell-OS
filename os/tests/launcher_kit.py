@@ -1,14 +1,7 @@
 """What the launcher's tests share: an app without a screen, a helper that answers by hand, and pictures to compare."""
-import os
-import re
-from pathlib import Path
-
-os.environ["SDL_VIDEODRIVER"] = "dummy"
-import pygame
-import pytest
-
 from conftest import OUT, SRC
-from gslauncher.app import App
+from gslauncher.app import App                      # before pygame: it leaves out what we do not need
+import pygame
 from gslauncher.canvas import Canvas
 from gslauncher.lang import Lang
 from gslauncher.theme import Theme

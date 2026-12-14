@@ -1,0 +1,236 @@
+"""Straight to the display driver and the keypad. SDL would load the whole 3D driver (116 MB from the card, at every start)
+only to show a flat picture.
+
+Two buffers in the display's own memory: one is shown, the other is written and then swapped in between two refreshes."""
+import ctypes
+import fcntl
+import logging
+import mmap
+import os
+import select
+import struct
+import time
+from collections import deque
+from pathlib import Path
+
+import pygame
+
+from gsgames.play import EVENT, keypads
+
+log = logging.getLogger("launcher")
+MODE = "I10H3I32s"                                  # struct drm_mode_modeinfo
+KDSETMODE, KDSKBMODE = 0x4B3A, 0x4B45
+CODES = {1: "escape", 28: "return", 57: "space", 14: "backspace", 103: "up", 108: "down", 105: "left", 106: "right"}
+CODES |= {first + i: c for first, row in ((16, "qwertyuiop"), (30, "asdfghjkl"), (44, "zxcvbnm")) for i, c in enumerate(row)}
+
+
+def put(picture, memory, width, height, pitch):
+    """The 320x240 picture into a buffer: in the middle, as many times as big as fits."""
+    n = max(1, min(width // picture.get_width(), height // picture.get_height()))
+    if n > 1:
+        picture = pygame.transform.scale(picture, (picture.get_width() * n, picture.get_height() * n))
+    w, h = picture.get_size()
+    line = w * 4
+    start = (height - h) // 2 * pitch + (width - w) // 2 * 4
+    source = picture.get_view("0")
+    if picture.get_pitch() == pitch == line:
+        memory[start:start + h * pitch] = source.raw
+        return
+    raw, step = source.raw, picture.get_pitch()
+    for y in range(h):
+        memory[start + y * pitch:start + y * pitch + line] = raw[y * step:y * step + line]
+
+
+class Screen:
+    def __init__(self, wait=15.0):
+        end = time.monotonic() + wait
+        while (card := self._card()) is None:       # at the start the display driver may still be on its way
+            if time.monotonic() > end:
+                raise OSError("there is no display")
+            time.sleep(0.05)
+        self.fd = os.open(card, os.O_RDWR | os.O_CLOEXEC)
+        try:
+            self._set_up()
+        except BaseException:
+            os.close(self.fd)
+            raise
+
+    @staticmethod
+    def _card():
+        for c in sorted(Path("/sys/class/drm").glob("card[0-9]*-*")):
+            try:
+                if (c / "status").read_text().strip() == "connected":
+                    return "/dev/dri/" + c.name.split("-")[0]
+            except OSError:
+                pass
+        return None
+
+    def _io(self, nr, data):
+        b = bytearray(data)
+        fcntl.ioctl(self.fd, 0xC0000000 | len(b) << 16 | 0x64 << 8 | nr, b)
+        return b
+
+    def _set_up(self):
+        res = struct.unpack("4Q8I", self._io(0xA0, bytes(64)))
+        crtcs, connectors, encoders = ((ctypes.c_uint32 * n)() for n in res[5:8])
+        self._io(0xA0, struct.pack("4Q8I", 0, *(ctypes.addressof(a) for a in (crtcs, connectors, encoders)), 0, *res[5:8], 0, 0, 0, 0))
+        for self.connector in connectors:
+            ask = lambda e, m, n_m, n_e: struct.pack("4Q12I", e, m, 0, 0, n_m, 0, n_e, 0, self.connector, 0, 0, 0, 0, 0, 0, 0)
+            c = struct.unpack("4Q12I", self._io(0xA7, ask(0, 0, 0, 0)))
+            if c[11] != 1 or not c[4]:              # not connected, or without a size
+                continue
+            modes, encs = ctypes.create_string_buffer(68 * c[4]), (ctypes.c_uint32 * c[6])()
+            self._io(0xA7, ask(ctypes.addressof(encs), ctypes.addressof(modes), c[4], c[6]))
+            _, _, self.crtc, possible, _ = struct.unpack("5I", self._io(0xA6, struct.pack("5I", c[7] or encs[0], 0, 0, 0, 0)))
+            self.crtc = self.crtc or next(x for i, x in enumerate(crtcs) if possible >> i & 1)
+            self.mode = modes.raw[:68]              # the first one is the one the screen likes best
+            break
+        else:
+            raise OSError("no screen is connected")
+        info = struct.unpack("=" + MODE, self.mode)
+        self.width, self.height = info[1], info[6]
+        self.buffers = [self._buffer(), self._buffer()]
+        self.back, self.shown, self.flipping = 0, False, False
+
+    def _buffer(self):
+        *_, handle, pitch, size = struct.unpack("6IQ", self._io(0xB2, struct.pack("6IQ", self.height, self.width, 32, 0, 0, 0, 0)))
+        fb = struct.unpack("7I", self._io(0xAE, struct.pack("7I", 0, self.width, self.height, pitch, 32, 24, handle)))[0]
+        offset = struct.unpack("IIQ", self._io(0xB3, struct.pack("IIQ", handle, 0, 0)))[2]
+        memory = mmap.mmap(self.fd, size, offset=offset)
+        memory[:] = bytes(size)
+        return fb, pitch, memory
+
+    def show(self, picture):
+        self._flipped()
+        fb, pitch, memory = self.buffers[self.back]
+        put(picture, memory, self.width, self.height, pitch)
+        if self.shown:
+            self._io(0xB0, struct.pack("4IQ", self.crtc, fb, 1, 0, 0))      # at the next refresh, and tell us
+            self.flipping = True
+        else:
+            one = (ctypes.c_uint32 * 1)(self.connector)
+            self._io(0xA2, struct.pack("Q7I", ctypes.addressof(one), 1, self.crtc, fb, 0, 0, 0, 1) + self.mode)
+            self.shown = True
+        self.back = 1 - self.back
+
+    def _flipped(self):
+        """Waits until the last picture is on the screen: never more pictures than the screen can show."""
+        if self.flipping:
+            if select.select([self.fd], [], [], 0.2)[0]:
+                os.read(self.fd, 1024)
+            self.flipping = False
+
+    def close(self):
+        """The console comes back by itself, or the next program takes the screen."""
+        self._flipped()
+        for _, _, memory in self.buffers:
+            memory.close()
+        os.close(self.fd)
+
+
+class Keys:
+    """What is pressed on the keypad, with the old launcher's pace when a button is held."""
+    delay, interval, look_every = 0.247, 0.148, 3.0
+
+    def __init__(self, find=keypads):
+        self.find, self.fds, self.held, self.again, self.looked = find, {}, None, 0.0, 0.0
+
+    def open(self):
+        self._look()
+        self.flush()
+
+    def close(self):
+        for fd in self.fds.values():
+            os.close(fd)
+        self.fds, self.held = {}, None
+
+    def _look(self):
+        """A keypad can be plugged in later."""
+        self.looked = time.monotonic()
+        for path in self.find():
+            if path not in self.fds:
+                try:
+                    self.fds[path] = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+                except OSError as e:
+                    log.warning("keypad: %s", e)
+
+    def flush(self):
+        while self._read(0):
+            pass
+        self.held = None
+
+    def _read(self, wait):
+        """New presses and releases, [(name, down)]."""
+        found, size = [], struct.calcsize(EVENT)
+        if not self.fds:
+            time.sleep(min(wait, 0.05))
+            return found
+        for fd in select.select(list(self.fds.values()), [], [], wait)[0]:
+            try:
+                raw = os.read(fd, size * 64)
+            except BlockingIOError:
+                continue
+            except OSError:                         # unplugged
+                self.fds = {p: f for p, f in self.fds.items() if f != fd}
+                os.close(fd)
+                continue
+            for _, _, kind, code, value in struct.iter_unpack(EVENT, raw[:len(raw) // size * size]):
+                if kind == 1 and value < 2 and code in CODES:
+                    found.append((CODES[code], bool(value)))
+        return found
+
+    def get(self, wait):
+        """Names of the buttons pressed, after waiting at most so many seconds for one."""
+        if time.monotonic() - self.looked > self.look_every:
+            self._look()
+        end, pressed = time.monotonic() + wait, []
+        while True:
+            now = time.monotonic()
+            until = min(end, self.again) if self.held else end
+            for name, down in self._read(max(0.0, until - now)):
+                if down:
+                    pressed.append(name)
+                    self.held, self.again = name, time.monotonic() + self.delay
+                elif name == self.held:
+                    self.held = None
+            now = time.monotonic()
+            if self.held and not pressed and now >= self.again:
+                pressed.append(self.held)
+                self.again = now + self.interval
+            if pressed or now >= end:
+                return pressed
+
+
+class Display:
+    """Both together, and the text console behind them kept quiet: it would show what is typed."""
+    def __init__(self):
+        self.screen, self._keys = None, Keys()
+
+    def open(self):
+        self._console(1, 4)                         # KD_GRAPHICS, K_OFF
+        self.screen = Screen()
+        self._keys.open()
+
+    def close(self):
+        self._keys.close()
+        if self.screen:
+            self.screen.close()
+        self.screen = None
+        self._console(0, 3)                         # KD_TEXT, K_UNICODE
+
+    @staticmethod
+    def _console(mode, keyboard):
+        for what, value in ((KDSKBMODE, keyboard), (KDSETMODE, mode)):
+            try:
+                fcntl.ioctl(0, what, value)
+            except OSError:
+                pass                                # not started on a console
+
+    def show(self, picture):
+        self.screen.show(picture)
+
+    def keys(self, wait):
+        return self._keys.get(wait)
+
+    def flush(self):
+        self._keys.flush()

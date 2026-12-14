@@ -2,10 +2,10 @@
 import logging
 import time
 
-import pygame
-
 from gsgames import settings
+from gsgames.play import held
 from gslauncher import bars, dialogs
+from gslauncher.alive import Alive
 from gslauncher.page import AREA, Page
 
 log = logging.getLogger("launcher")
@@ -37,6 +37,7 @@ class App:
         self.loud = None                                # (level, until when its bars are shown)
         self.dirty, self.ending, self.typed = True, False, []
         self.layout = settings.layout(user)
+        self.alive, self.users_menu, self.state = Alive({}), user / "apps/Menu", None
 
     def tr(self, text):
         return self.lang.tr(text)
@@ -195,9 +196,11 @@ class App:
         self.draw()
         self.canvas.close()
         try:
-            outcome = do()
+            with self.alive.during_a_game():
+                outcome = do()
+                self.released()
         finally:
-            self._open()
+            self.canvas.open()                          # what was typed before that belonged to the game
         self.message = ""
         self.now = self.clock()
         if outcome and outcome.message:
@@ -206,19 +209,17 @@ class App:
         self.dirty = True
         return outcome
 
-    def _open(self):
-        self.canvas.open()
-        if pygame.display.get_init():
-            pygame.key.set_repeat(247, 148)
-            pygame.event.clear()                        # what was typed before belonged to the game
+    @staticmethod
+    def released():
+        """Waits until nobody holds a button any more, MENU from ending the game for example."""
+        end = time.monotonic() + 10
+        while held() and time.monotonic() < end:
+            time.sleep(0.05)
 
     def run(self):
-        self._open()
+        self.canvas.open()
+        self.run_once([], self.clock())
+        self.alive.ready()
         while not self.ending:
-            keys = []
-            e = pygame.event.wait(0 if self.page.moving or self.dirty else 50)
-            while e.type != pygame.NOEVENT:
-                if e.type == pygame.KEYDOWN:
-                    keys.append(pygame.key.name(e.key))
-                e = pygame.event.poll()
-            self.run_once(keys, self.clock())
+            self.alive.beat()
+            self.run_once(self.canvas.display.keys(0 if self.page.moving or self.dirty else 0.05), self.clock())

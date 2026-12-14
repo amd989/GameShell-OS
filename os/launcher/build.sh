@@ -1,0 +1,27 @@
+#!/bin/sh
+# Runs in the tools container (../build.sh). Makes /out/packages/gs-launcher_*.deb from launcher/.
+set -e
+. /src/versions.env
+P=/tmp/gs-launcher L=usr/lib/python3/dist-packages
+rm -rf $P; mkdir -p $P/DEBIAN $P/$L $P/usr/share/doc/gs-launcher /out/packages
+cp -r /src/launcher/files/. $P/
+for m in gslauncher gshelper; do (cd /src/launcher; find $m -name '*.py' | cpio -pdm --quiet $P/$L); done
+find $P -type d -exec chmod 755 {} +; find $P -type f -exec chmod 644 {} +
+chmod 755 $P/usr/bin/* $P/usr/sbin/*
+{ echo "GameShell OS launcher, GPL-3.0. Pictures and translations from ClockworkPi's launcher, GPL-3.0:"; echo "https://github.com/clockworkpi/launcher, commit e15f615."; echo; cat /licenses/OFL-1.1.txt; } > $P/usr/share/doc/gs-launcher/copyright
+cat > $P/DEBIAN/control <<C
+Package: gs-launcher
+Version: $LAUNCHER_VERSION
+Architecture: all
+Maintainer: GameShell OS
+Section: games
+Priority: optional
+Depends: python3, python3-pygame, python3-dbus-fast, gs-games, alsa-utils, iw, fonts-noto-cjk, ttf-bitstream-vera
+Description: GameShell OS launcher
+ The menu on the screen, with the look and the manners of ClockworkOS 0.5's, and its helper for brightness, volume,
+ networks and updates.
+C
+cp /src/launcher/postinst $P/DEBIAN/postinst
+chmod 755 $P/DEBIAN/postinst
+rm -f /out/packages/gs-launcher_*.deb
+dpkg-deb --root-owner-group -b $P /out/packages/gs-launcher_${LAUNCHER_VERSION}_all.deb

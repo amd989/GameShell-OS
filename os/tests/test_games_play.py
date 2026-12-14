@@ -268,3 +268,10 @@ def test_coleco_is_put_together(dev, tmp_path, monkeypatch):
     (dev.data / "bios/COLECO.ROM").write_bytes(b"better rom")          # the player replaces it
     assert dev.play("Coleco", "COLECO/a.col").ok
     assert (there / "Machines/COL - ColecoVision/coleco.rom").read_bytes() == b"better rom"
+
+
+def test_what_the_launcher_has_around_it_does_not_matter(monkeypatch):
+    for name, value in (("SDL_VIDEODRIVER", "dummy"), ("NOTIFY_SOCKET", "/run/x"), ("XDG_RUNTIME_DIR", "/run/gameshell")):
+        monkeypatch.setenv(name, value)
+    env = P._environment()
+    assert env["SDL_VIDEODRIVER"] == "kmsdrm" and "NOTIFY_SOCKET" not in env and env["XDG_RUNTIME_DIR"] == "/run/gameshell"

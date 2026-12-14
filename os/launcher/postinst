@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+	systemctl enable gs-helper.service gs-launcher.service >/dev/null 2>&1 || true
+	if [ -d "$DPKG_ROOT/run/systemd/system" ]; then
+		systemctl daemon-reload
+		systemctl restart gs-helper.service || true
+		systemctl reset-failed gs-launcher.service 2>/dev/null || true
+		systemctl --no-block restart gs-launcher.service || true
+	fi
+fi

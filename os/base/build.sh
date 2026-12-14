@@ -22,7 +22,7 @@ Architecture: all
 Maintainer: GameShell OS
 Section: admin
 Priority: optional
-Depends: python3, exfatprogs, dosfstools, e2fsprogs, fdisk, sudo, openssh-server, openssh-client, network-manager, iw, wireless-regdb, firmware-brcm80211, systemd-zram-generator, alsa-utils, gs-games
+Depends: python3, exfatprogs, dosfstools, e2fsprogs, fdisk, sudo, openssh-server, openssh-client, network-manager, iw, wireless-regdb, firmware-brcm80211, systemd-zram-generator, alsa-utils, gs-games, gs-launcher
 Description: GameShell OS device tools
  Card setup, kernel switching, Wi-Fi and SSH from the card, self-check.
 C
