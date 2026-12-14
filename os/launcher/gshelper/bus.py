@@ -12,7 +12,7 @@ class Failed(Exception):
     """What a service answered instead of doing it. Never holds what it was asked: that may be a password."""
     def __init__(self, name, text=""):
         super().__init__("%s: %s" % (name, text))
-        self.name = name
+        self.name, self.text = name, text
 
 
 class Bus:
@@ -41,6 +41,50 @@ class Bus:
         if r.message_type == MessageType.ERROR:
             raise Failed(r.error_name, str(r.body[0]) if r.body else "")
         return unpack_variants(r.body[0]) if len(r.body) == 1 else unpack_variants(r.body) or None
+
+
+class News:
+    """Says once that something is different, and not again until somebody has looked: there may be many changes a second."""
+    def __init__(self, say):
+        self.say, self.looked, self.later, self.pause = say, False, None, 1.0
+
+    def __call__(self, *_):
+        if self.looked and self.later is None:
+            self.later = asyncio.get_running_loop().call_later(self.pause, self._now)
+
+    def _now(self):
+        self.looked, self.later = False, None
+        self.say()
+
+
+class Job:
+    """Something that takes a while, such as connecting. Only one at a time: a new one ends the one before."""
+    def __init__(self):
+        self.task = None
+
+    def stop(self):
+        if self.task:
+            self.task.cancel()
+
+    async def cancel(self):
+        """Returns when everything has been put back."""
+        if self.task:
+            self.task.cancel()
+            await asyncio.wait([self.task])
+
+    async def run(self, work):
+        """What work returns, or "cancelled"."""
+        await self.cancel()
+        self.task = task = asyncio.get_running_loop().create_task(work)
+        try:
+            return await task
+        except asyncio.CancelledError:
+            if not task.cancelled():
+                raise
+            return "cancelled"
+        finally:
+            if self.task is task:
+                self.task = None
 
 
 class Mirror:

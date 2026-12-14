@@ -1,9 +1,6 @@
 """A NetworkManager for tests, on a bus of its own: networks, passwords, and everything that can go wrong. python-dbusmock's
 connects at once whatever it is asked, so it cannot play a wrong password."""
 import asyncio
-import contextlib
-import os
-import subprocess
 
 from dbus_fast import BusType, DBusError, Variant
 from dbus_fast.aio import MessageBus
@@ -13,17 +10,6 @@ from dbus_fast.service import ServiceInterface, dbus_property, method, signal
 N, ROOT = "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager"
 READ = PropertyAccess.READ
 PSK, SAE, EAP = 0x100, 0x400, 0x200
-
-
-@contextlib.contextmanager
-def system_bus(monkeypatch):
-    p = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--nosyslog", "--print-address"], stdout=subprocess.PIPE, text=True)
-    try:
-        monkeypatch.setenv("DBUS_SYSTEM_BUS_ADDRESS", p.stdout.readline().strip())
-        yield
-    finally:
-        p.terminate()
-        p.wait()
 
 
 class Ap(ServiceInterface):
@@ -194,17 +180,18 @@ class Manager(ServiceInterface):
 
 class Nm:
     """passwords: the right one of each network. what can be told to go wrong: busy, silent (no address), stuck, deaf (gone)."""
-    def __init__(self):
+    def __init__(self, chip=True):
+        self.chip = chip
         self.passwords, self.asked, self.later, self.count = {}, [], [], 0
         self.busy = self.silent = self.stuck = False
         self.aps, self.connections, self.active, self.job = {}, {}, None, None
 
-    async def start(self, chip=True):
+    async def start(self):
         self.bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
         self.manager, self.device, self.wireless = Manager(self), Device(self), Wireless(self)
         self.bus.export(ROOT, self.manager)
         self.bus.export(ROOT + "/IP4Config/1", Address())
-        if chip:
+        if self.chip:
             self.bus.export(ROOT + "/Devices/2", self.device)
             self.bus.export(ROOT + "/Devices/2", self.wireless)
         await self.bus.request_name(N)

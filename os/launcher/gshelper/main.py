@@ -4,6 +4,7 @@ import logging
 import signal
 from pathlib import Path
 
+from gshelper.bluetooth import Bluetooth
 from gshelper.bus import Bus, Mirror
 from gshelper.power import Power
 from gshelper.screen import Screen
@@ -22,11 +23,13 @@ async def _main():
     screen, volume, power = Screen(state), Volume(state), Power(state)
     bus = Bus()
     wifi = Wifi(Mirror(bus, "org.freedesktop.NetworkManager", "/org/freedesktop"))
+    bluetooth = Bluetooth(Mirror(bus, "org.bluez", "/"))
     status = Status(volume, power, wifi)
-    helper = Helper([screen, volume, power, wifi, status, System(state)])
+    helper = Helper([screen, volume, power, wifi, bluetooth, status, System(state)])
     await helper.listen(SOCKET)
     await bus.connect()
-    await wifi.nm.start()
+    await wifi.mirror.start()
+    await bluetooth.mirror.start()
     end = asyncio.Event()
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, end.set)
     jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), bus.ended(), end.wait())]
