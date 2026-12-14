@@ -1,0 +1,36 @@
+Two bytes of Nintendo's BIOS are changed for every game. In the free BIOS the same places hold other code: the way to a
+game's interrupt handler was lost, and games ran at a fraction of their speed or not at all.
+--- a/memory.c
++++ b/memory.c
+@@ -2017,8 +2017,13 @@
+ 
+   idle_loop_target_pc = 0xFFFFFFFF;
+   iwram_stack_optimize = 1;
+-  bios_rom[0x39] = 0x00;
+-  bios_rom[0x2C] = 0x00;
++  int original_bios = bios_rom[0] == 0x18;
++
++  if(original_bios)
++  {
++    bios_rom[0x39] = 0x00;
++    bios_rom[0x2C] = 0x00;
++  }
+   translation_gate_targets = 0;
+   flash_device_id = FLASH_DEVICE_MACRONIX_64KB;
+ 
+@@ -2087,13 +2092,13 @@
+               flash_device_id = FLASH_DEVICE_MACRONIX_128KB;
+             }
+ 
+-            if(!strcmp(current_variable, "bios_rom_hack_39") &&
++            if(original_bios && !strcmp(current_variable, "bios_rom_hack_39") &&
+               !strcmp(current_value, "yes"))
+             {
+               bios_rom[0x39] = 0xC0;
+             }
+ 
+-            if(!strcmp(current_variable, "bios_rom_hack_2C") &&
++            if(original_bios && !strcmp(current_variable, "bios_rom_hack_2C") &&
+               !strcmp(current_value, "yes"))
+             {
+                bios_rom[0x2C] = 0x02;

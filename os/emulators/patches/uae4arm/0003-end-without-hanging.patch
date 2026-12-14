@@ -1,0 +1,24 @@
+At its end the program hung now and then (about one time in ten) while the 3D driver was being closed. Everything is
+written and closed by then, so it simply ends; the system closes the screen.
+--- a/src/devices.cpp
++++ b/src/devices.cpp
+@@ -151,7 +151,7 @@
+ 	cdtv_free();
+  	gui_exit ();
+ #ifdef USE_SDL
+-  SDL_Quit ();
++  // SDL_Quit (): see the end of real_main
+ #endif
+   hardfile_reset();
+ #ifdef AUTOCONFIG
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -804,6 +804,8 @@
+ 	  quit_program = 0;
+   }
+   zfile_exit ();
++  fflush (NULL);
++  _exit (0);
+ }
+ 
+ #ifndef NO_MAIN_IN_MAIN_C
