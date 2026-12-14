@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+R=$DPKG_ROOT		# empty on a device
+H=$R/home/cpi
+if [ "$1" = configure ]; then
+	# 0.5's place for console BIOS files leads to the one on the games part. (The image makes user cpi after this.)
+	# -L too: while the games part is missing the link leads nowhere, and is still there
+	if [ -d "$H" ] && [ ! -e "$H/apps/emulators/bios" ] && [ ! -L "$H/apps/emulators/bios" ]; then
+		mkdir -p "$H/apps/emulators"; ln -s /data/bios "$H/apps/emulators/bios"
+		chown -h --reference="$H" "$H/apps" "$H/apps/emulators" "$H/apps/emulators/bios"
+	fi
+	systemctl enable gs-list.service gs-warm.service >/dev/null 2>&1 || true
+	if [ -d "$R/run/systemd/system" ]; then
+		systemctl daemon-reload
+		systemctl restart gs-list.service || true
+	fi
+fi

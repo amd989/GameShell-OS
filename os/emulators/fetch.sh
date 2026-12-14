@@ -5,7 +5,8 @@ set -eo pipefail
 D=/work/emu/$1/source
 # the address book decides: a changed line means a new checkout
 WANT=$(grep -P "^$1\t" /src/emulators/sources.tsv) || { echo "no such emulator in sources.tsv: $1" >&2; exit 1; }
-[ "$(cat "$D.pin" 2>/dev/null)" = "$WANT" ] && exit 0
+HERE=$(head -1 <<<"$WANT" | cut -f4)
+[ "$(cat "$D.pin" 2>/dev/null)" = "$WANT" ] && [ -f "/out/sources/$1-${HERE:0:12}.tar.xz" ] && exit 0
 rm -rf "$D" "$D.pin"; mkdir -p "$D" /out/sources
 while IFS=$'\t' read -r name part url commit _ _ _ out; do
 	P=$D/$part; mkdir -p "$P"
@@ -18,7 +19,7 @@ while IFS=$'\t' read -r name part url commit _ _ _ out; do
 	[ "$out" = - ] || (cd "$P"; shopt -s globstar nullglob; IFS='|'; for f in $out; do rm -rf -- $f; done)
 done <<<"$WANT"
 find "$D" -name .git -prune -exec rm -rf {} +
-rm -f /out/sources/$1-*.tar.xz
+rm -f /out/sources/"$1"-????????????.tar.xz	# exactly twelve: gpsp is not gpsp-standalone
 tar -C "/work/emu/$1" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(cat "$D.date")" \
 	--transform "s#^source#$1-${first:0:12}#" -cJf "/out/sources/$1-${first:0:12}.tar.xz" source
 echo "$WANT" > "$D.pin"

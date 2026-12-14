@@ -220,6 +220,15 @@ def test_saves_folder_that_cannot_be_made(dev):
     assert not r.ok and "save" in r.message
 
 
+def test_read_only_card_is_said_before_the_game(dev, monkeypatch):
+    """After an error on the card Linux only reads from it. The folders are there, and nothing would be saved."""
+    (dev.data / "saves/MGBA").mkdir(parents=True)
+    real = os.access
+    monkeypatch.setattr(P.os, "access", lambda p, mode: False if str(p).startswith(str(dev.data)) else real(p, mode))
+    r = dev.play("MGBA", "MGBA/a.gba")
+    assert not r.ok and "save" in r.message and not dev.out.exists()
+
+
 # ---- BIOS files
 def test_missing_bios_names_file_and_folder(dev):
     r = dev.play("Coleco", "COLECO/a.col")

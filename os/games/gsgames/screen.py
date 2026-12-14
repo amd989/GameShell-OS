@@ -25,6 +25,9 @@ NAMES = {b"\x1b[A": "up", b"\x1b[B": "down", b"\x1b[C": "right", b"\x1b[D": "lef
          b"\x7f": "backspace", b"+": "add", b"-": "subtract"}
 
 
+IDLE = 10                               # seconds without a key, then the first line is looked at again
+
+
 def keys(raw):
     """The keypad's keys, by the names RetroArch uses too."""
     return [NAMES.get(k, k.decode("latin-1")) for k in re.findall(rb"\x1b\[[0-9]*[A-Z~]|.", raw, re.S)]
@@ -52,8 +55,10 @@ class Action:
 
 
 class Model:
-    def __init__(self, games, home, title="Retro Games"):
-        self.games, self.home, self.title, self.message = games, home, title, ""
+    """title(): the first line, asked for again while nobody presses anything. card: the file that says what is wrong with
+    the games part, if something is."""
+    def __init__(self, games, home, title=lambda: "Retro Games", card=Path("/run/gs-card.txt")):
+        self.games, self.home, self.ask_title, self.card, self.message = games, home, title, card, ""
         self.entry, self.sub = None, ""
         self.places = {}                # (entry, folder) -> chosen line
         self.page = 10
@@ -61,6 +66,11 @@ class Model:
 
     def refresh(self):
         """Looks at the card again. Rows are (what is shown, what is beside it, what A does)."""
+        self.tick()
+        try:
+            self.trouble = self.card.read_text().strip()
+        except OSError:
+            self.trouble = ""
         if self.entry is None:
             self.rows = [(e.name, str(count(e, self.games) or "-"), e) for e in ENTRIES]
             self.rows += [("RetroArch", "", Action("retroarch")), ("Buttons", settings.layout(self.home), "buttons"),
@@ -69,6 +79,9 @@ class Model:
             folders, games = listing(self.entry, self.games, self.sub)
             top = self.games / self.entry.folder / self.sub
             self.rows = [(f + "/", "", f) for f in folders] + [(g, "", Action("play", self.entry, top / g)) for g in games]
+
+    def tick(self):
+        self.title = self.ask_title()
 
     @property
     def here(self):
@@ -115,9 +128,9 @@ class Model:
 
     def lines(self, height, width):
         """The whole screen. The chosen line starts with ">"."""
-        self.page = height - 2
         title = self.title if self.entry is None else "/".join(filter(None, (self.entry.name, self.sub)))
-        head = [fit(title, width), ""]
+        head = [fit(title, width)] + textwrap.wrap("Card: " + self.trouble if self.trouble else "", width) + [""]
+        self.page = max(1, height - len(head))
         if self.message or not self.rows:
             say = self.message or ("No games here yet. Copy them to the folder games/%s on the GAMES drive. Their names have to end in: %s"
                                    % (self.entry.folder, " ".join(self.entry.types)))
@@ -157,7 +170,8 @@ def loop(m, tty, act, held=lambda: False):
     mine = termios.tcgetattr(tty)
     while True:
         draw(m, tty)
-        if not select.select([tty], [], [], 10)[0]:
+        if not select.select([tty], [], [], IDLE)[0]:
+            m.tick()                    # the address, once Wi-Fi is up
             continue
         raw = os.read(tty, 64)
         if not raw:                     # the terminal went away: let systemd start us again

@@ -23,22 +23,7 @@ Depends: python3, sudo, hostname, alsa-utils, libarchive-tools, retroarch, libre
 Description: GameShell OS games
  The fifteen systems of ClockworkOS 0.5 in a plain list: finds games, keeps saves, starts emulators.
 C
-cat > $P/DEBIAN/postinst <<'C'
-#!/bin/sh
-set -e
-if [ "$1" = configure ]; then
-	# 0.5's place for console BIOS files leads to the one on the games part. (The image makes user cpi after this.)
-	if [ -d /home/cpi ] && [ ! -e /home/cpi/apps/emulators/bios ]; then
-		mkdir -p /home/cpi/apps/emulators; ln -s /data/bios /home/cpi/apps/emulators/bios
-		chown -h cpi:cpi /home/cpi/apps /home/cpi/apps/emulators /home/cpi/apps/emulators/bios
-	fi
-	systemctl enable gs-list.service gs-warm.service >/dev/null 2>&1 || true
-	if [ -d /run/systemd/system ]; then
-		systemctl daemon-reload
-		systemctl restart gs-list.service || true
-	fi
-fi
-C
+cp /src/games/postinst $P/DEBIAN/postinst
 chmod 755 $P/DEBIAN/postinst
 rm -f /out/packages/gs-games_*.deb
 dpkg-deb --root-owner-group -b $P /out/packages/gs-games_${GAMES_VERSION}_all.deb

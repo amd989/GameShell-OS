@@ -70,12 +70,17 @@ def test_license_travels_along(package, name):
 
 
 def test_no_bios_inside(package, name):
-    with tarfile.open(next((OUT / "sources").glob(name + "-*.tar.xz"))) as t:
+    with tarfile.open(next((OUT / "sources").glob(name + "-????????????.tar.xz"))) as t:
         source = [m.name for m in t if m.isfile()]
     files = [str(p) for p in package.rglob("*") if p.is_file()] + source
     bad = re.compile(r"(\.rom|bios[^/]*\.bin|scph\d+[^/]*|kick\d+[^/]*|coleco[^/]*\.(rom|bin|col))$", re.I)
     assert [f for f in files if bad.search(f) and not FREE.search(f)] == []
     assert len(source) > 10
+
+
+def test_source_is_there_to_publish(name):
+    for r in [r for r in ROWS if r["name"] == name][:1]:
+        assert (OUT / "sources" / ("%s-%s.tar.xz" % (name, r["commit"][:12]))).exists()
 
 
 def test_our_changes_are_published(package, name):

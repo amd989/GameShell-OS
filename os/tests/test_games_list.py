@@ -147,6 +147,17 @@ def test_keys_of_the_console():
     assert keys(b"\x1b[5~\x1b[1~k") == ["pageup", "home", "k"]
 
 
+def test_trouble_with_the_card_is_said(tmp_path):
+    note = tmp_path / "gs-card.txt"
+    m = Model(tmp_path / "games", tmp_path, card=note)
+    assert "card" not in " ".join(m.lines(30, 53)).lower()
+    note.write_text("the games part has errors; check the card in a PC\n")
+    m.refresh()
+    assert "errors" in " ".join(m.lines(30, 53)) and all(len(l) <= 53 for l in m.lines(30, 53))
+    go(m, "LYNX"); m.key("j")
+    assert "errors" in " ".join(m.lines(30, 53))
+
+
 # ---- with a real terminal
 def run(m, act, held=lambda: False):
     """The list on a pseudo terminal. Returns (type, ended, what it drew)."""
@@ -201,6 +212,18 @@ def test_held_menu_does_not_go_back(m):
         type_(b"\x1b")                          # the kernel repeats a held key
     time.sleep(0.6)
     assert "a.gba" in chosen(m)
+
+
+def test_the_address_appears_when_wifi_comes_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(screen, "IDLE", 0.1)
+    now = ["no Wi-Fi"]
+    m = Model(tmp_path / "games", tmp_path, title=lambda: "Retro Games   " + now[0])
+    looked = []
+    monkeypatch.setattr(m, "refresh", lambda: looked.append(1))
+    type_, done, drawn = run(m, lambda a: None)
+    now[0] = "192.168.7.8"
+    time.sleep(0.5)
+    assert b"192.168.7.8" in b"".join(drawn) and not looked         # without reading the whole card again
 
 
 def test_a_broken_page_does_not_end_the_list(m):

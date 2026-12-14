@@ -21,6 +21,7 @@ alsa-utils,kmscube,libdrm-tests,libgl1-mesa-dri,bluez,systemd-timesyncd,i2c-tool
 mmdebstrap --arch=armhf --variant=minbase --mode=root --include="$PKGS" \
 	--dpkgopt='path-exclude=/usr/share/man/*' --dpkgopt='path-exclude=/usr/share/locale/*' \
 	--dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-include=/usr/share/doc/*/copyright' \
+	--dpkgopt='path-include=/usr/share/doc/gs-*/*' \
 	trixie $R \
 	"deb http://deb.debian.org/debian trixie main contrib non-free-firmware" \
 	"deb http://deb.debian.org/debian trixie-updates main contrib non-free-firmware" \

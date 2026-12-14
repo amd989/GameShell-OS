@@ -1,5 +1,6 @@
 """The folders and games of one entry. With os.scandir, because a card may hold thousands and the processor is slow."""
 import os
+import sys
 
 NOT_GAMES = ("mame2003-plus",)          # MAME's own notes, which 0.5 kept next to its games
 
@@ -20,8 +21,9 @@ def listing(e, games, sub=""):
                         continue
                 if p.name not in NOT_GAMES and p.is_dir():
                     folders.append(p.name)
-    except (FileNotFoundError, NotADirectoryError):
-        pass
+    except OSError as x:                # not there, or damaged: the other systems are still shown
+        if not isinstance(x, FileNotFoundError):
+            print("%s: %s" % (e.folder, x), file=sys.stderr)
     return sorted(folders, key=str.casefold), sorted(found, key=str.casefold)
 
 

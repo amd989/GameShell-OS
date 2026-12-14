@@ -1,4 +1,5 @@
 """The fifteen systems, and finding their games on the card."""
+import os
 from pathlib import Path
 import pytest
 from gsbase import card
@@ -73,6 +74,18 @@ def test_no_way_out_of_the_folder(tmp_path, sub):
 
 def test_missing_folder_is_empty_not_an_error(tmp_path):
     assert listing(entry("LYNX"), tmp_path) == ([], [])
+
+
+def test_damaged_folder_does_not_hide_the_others(tmp_path, monkeypatch):
+    files(tmp_path / "MGBA", "a.gba")
+    real = os.scandir
+
+    def broken(p):
+        if "LYNX" in str(p):
+            raise OSError(5, "Input/output error")
+        return real(p)
+    monkeypatch.setattr(os, "scandir", broken)
+    assert listing(entry("LYNX"), tmp_path) == ([], []) and listing(entry("MGBA"), tmp_path) == ([], ["a.gba"])
 
 
 def test_saves_mame_keeps_next_to_its_games_are_not_a_folder_of_games(tmp_path):

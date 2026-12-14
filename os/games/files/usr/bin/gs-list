@@ -46,14 +46,8 @@ def act(a):
         return "Switching off ..."
 
 
-class WithAddress(screen.Model):
-    def refresh(self):
-        self.title = "Retro Games   " + address()
-        super().refresh()
-
-
 try:
     console.fit(0, int(Path("/sys/class/graphics/fb0/modes").read_text().split("x")[1].split("p")[0]))      # bigger on a TV
 except (OSError, ValueError, IndexError) as e:
     print("letters stay small: %s" % e, file=sys.stderr)
-screen.loop(WithAddress(Path("/data/games"), Path.home()), 0, act, held)
+screen.loop(screen.Model(Path("/data/games"), Path.home(), lambda: "Retro Games   " + address()), 0, act, held)

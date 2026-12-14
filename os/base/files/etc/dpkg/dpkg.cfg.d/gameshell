@@ -1,0 +1,2 @@
+# what we changed in an emulator stays on the card beside its license; other documentation does not
+path-include=/usr/share/doc/gs-*/*

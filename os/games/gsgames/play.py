@@ -28,6 +28,8 @@ QUICK = 3.0                             # a game that ends by itself before this
 HOLD = 3.0                              # seconds MENU is held to end a game, and the time it then has to react
 LITTLE = 10_000_000                     # bytes free below which saves are in danger
 
+NO_SAVES = "Nothing could be saved: the GAMES part of the card cannot be written. Start the GameShell again, it checks the card then."
+
 EVENT = "LLHHi"                         # struct input_event: time, type, code, value
 KEY_ESC = 1
 
@@ -90,7 +92,9 @@ def command(e, game, home, data):
     try:
         target.mkdir(parents=True, exist_ok=True)
     except OSError:
-        raise CannotStart("There is no place to save: the GAMES part of the card cannot be written.")
+        raise CannotStart(NO_SAVES)
+    if not os.access(target, os.W_OK):  # after an error on the card Linux only reads from it
+        raise CannotStart(NO_SAVES)
     kind, name = emulator(e, game).split(":") if e else ("core", None)
     if kind == "alone":
         s = standalone.start(name, game, home, data, target)

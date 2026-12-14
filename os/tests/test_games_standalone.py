@@ -148,7 +148,8 @@ def test_damaged_archive_is_explained(dev, programs, content):
 def test_uae_settings_file_and_disk_start_differently(dev, programs):
     disk, conf = start(dev, "UAE+", "UAE/a b.adf"), start(dev, "UAE+", "UAE/a b.uae")
     assert disk.argv[-2:] == ["-0", str(dev.data / "games/UAE/a b.adf")]
-    assert conf.argv[-1] == "-config=%s" % (dev.data / "games/UAE/a b.uae")
+    assert "-config=%s" % (dev.data / "games/UAE/a b.uae") in conf.argv
+    assert conf.argv.index("key_for_menu=27") > 2               # after the file: the keypad has no F12, which is the default
     assert (disk.cwd / "data/x.png").read_text() == "ours" and (disk.cwd / "conf").is_dir()
     assert (disk.cwd / "savestates").resolve() == (dev.data / "saves/UAE").resolve()
     assert "key_for_menu=27" in disk.argv and "use_gui=no" in disk.argv         # straight into the game; MENU opens its page

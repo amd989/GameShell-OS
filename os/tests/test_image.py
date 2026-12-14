@@ -139,6 +139,13 @@ def test_no_sound_server(root):
     assert "hw:0,0" in cat(root, "/etc/asound.conf")
 
 
+def test_licenses_and_our_changes_are_on_the_card(root):
+    for name, patched in (("gearsystem", True), ("fuse", False)):
+        there = ls(root, "/usr/share/doc/gs-emu-" + name)
+        assert "copyright" in there and ("patches" in there) == patched
+    assert [f for f in ls(root, "/usr/share/doc/gs-emu-gearsystem/patches") if f.endswith(".patch")]
+
+
 def test_old_bios_path_is_a_link(root):
     assert "/data/bios" in debugfs(root, "stat /home/cpi/apps/emulators/bios")
 

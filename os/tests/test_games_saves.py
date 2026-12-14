@@ -21,6 +21,16 @@ def test_saves_follow_subfolders(name, game, where):
     assert save_dir(entry(name), G / game, G, S) == S / where
 
 
+def test_0_5s_own_path_leads_to_the_same_place(tmp_path):
+    """/home/cpi/games is a link to /data/games."""
+    g = put(tmp_path / "data/games/MGBA/RPG/a.gba", b"")
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home/games").symlink_to(tmp_path / "data/games")
+    by_home = tmp_path / "home/games/MGBA/RPG/a.gba"
+    for game in (g, by_home):
+        assert save_dir(entry("MGBA"), game, tmp_path / "data/games", S) == S / "MGBA/RPG"
+
+
 def test_a_game_from_elsewhere_still_has_a_place():
     assert save_dir(entry("SFC9X"), Path("/tmp/a.zip"), G, S) == S / "SFC9X"
 
@@ -38,7 +48,25 @@ def test_old_save_is_brought_over(tmp_path):
 def test_old_save_of_the_standalone_gpsp(tmp_path):
     game = put(tmp_path / "games/a.gba", b"game")
     put(tmp_path / "games/a.sav", b"0.5 kept it beside the game")
-    assert bring_over(game, tmp_path / "saves") == [tmp_path / "saves/a.sav"]
+    bring_over(game, tmp_path / "saves")
+    assert (tmp_path / "saves/a.sav").read_bytes() == b"0.5 kept it beside the game"
+
+
+def test_old_save_of_gpsp_in_retroarch(tmp_path):
+    """0.5's gpSP wrote <game>.sav in RetroArch too. Today's looks for <game>.srm."""
+    game, new = put(tmp_path / "games/a.GBA", b"game"), tmp_path / "saves"
+    put(tmp_path / "games/a.sav", b"old")
+    assert bring_over(game, new) == [new / "a.sav", new / "a.srm"] and (new / "a.srm").read_bytes() == b"old"
+    (new / "a.srm").write_bytes(b"newer")
+    assert bring_over(game, new) == [] and (new / "a.srm").read_bytes() == b"newer"
+
+
+def test_mgbas_own_save_comes_before_gpsps(tmp_path):
+    game, new = put(tmp_path / "games/a.gba", b"game"), tmp_path / "saves"
+    put(tmp_path / "games/a.sav", b"of gpSP")
+    put(tmp_path / "games/a.srm", b"of mGBA")
+    bring_over(game, new)
+    assert (new / "a.srm").read_bytes() == b"of mGBA" and (new / "a.sav").read_bytes() == b"of gpSP"
 
 
 def test_newer_save_is_never_replaced(tmp_path):

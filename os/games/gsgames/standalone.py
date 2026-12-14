@@ -93,6 +93,6 @@ def start(name, game, home, data, save_dir):
     _link(work / "savestates", data / "saves/UAE")
     (work / "conf").mkdir(exist_ok=True)
     if game.suffix.lower() == ".uae":
-        return Start([str(program), "-config=%s" % game], work)
+        return Start([str(program), "-config=%s" % game, "-s", "key_for_menu=27"], work)
     rom = _in(bios, "kick13", "kick12", "kick20", "kick", "amiga-os")
     return Start([str(program), "-s", "use_gui=no", "-s", "key_for_menu=27", "-s", "kickstart_rom_file=%s" % (rom or ":AROS"), "-0", str(game)], work)
