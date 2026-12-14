@@ -80,7 +80,8 @@ def _coleco(bios):
 
 def _environment():
     return dict({"XDG_RUNTIME_DIR": "/run/user/%d" % os.getuid()}, **os.environ,
-                SDL_VIDEODRIVER="kmsdrm", SDL_AUDIODRIVER="alsa", AUDIODEV="default")
+                # SDL's own choice is the 3D chip's "opengl", which stays black on the bare screen while it counts 60 frames
+                SDL_VIDEODRIVER="kmsdrm", SDL_RENDER_DRIVER="opengles2", SDL_AUDIODRIVER="alsa", AUDIODEV="default")
 
 
 def command(e, game, home, data):

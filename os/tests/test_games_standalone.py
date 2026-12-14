@@ -151,7 +151,7 @@ def test_uae_settings_file_and_disk_start_differently(dev, programs):
     assert conf.argv[-1] == "-config=%s" % (dev.data / "games/UAE/a b.uae")
     assert (disk.cwd / "data/x.png").read_text() == "ours" and (disk.cwd / "conf").is_dir()
     assert (disk.cwd / "savestates").resolve() == (dev.data / "saves/UAE").resolve()
-    assert "key_for_menu=27" in disk.argv
+    assert "key_for_menu=27" in disk.argv and "use_gui=no" in disk.argv         # straight into the game; MENU opens its page
 
 
 def test_kickstart(dev, programs):
