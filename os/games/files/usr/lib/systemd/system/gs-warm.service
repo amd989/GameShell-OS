@@ -1,0 +1,13 @@
+[Unit]
+Description=Read the emulators into memory, so that the first game starts quickly
+After=gs-list.service
+
+[Service]
+Type=exec
+RemainAfterExit=yes
+ExecStart=/usr/bin/gs-warm
+Nice=19
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

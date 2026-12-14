@@ -32,7 +32,7 @@ if [ "$1" = configure ]; then
 		mkdir -p /home/cpi/apps/emulators; ln -s /data/bios /home/cpi/apps/emulators/bios
 		chown -h cpi:cpi /home/cpi/apps /home/cpi/apps/emulators /home/cpi/apps/emulators/bios
 	fi
-	systemctl enable gs-list.service >/dev/null 2>&1 || true
+	systemctl enable gs-list.service gs-warm.service >/dev/null 2>&1 || true
 	if [ -d /run/systemd/system ]; then
 		systemctl daemon-reload
 		systemctl restart gs-list.service || true

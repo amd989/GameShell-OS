@@ -79,7 +79,7 @@ def test_ssh_is_off_by_default(root):
 
 def test_our_services_are_on(root):
     on = ls(root, "/etc/systemd/system/multi-user.target.wants")
-    for u in ("gs-card", "gs-setup", "gs-boot-ok", "gs-sound", "gs-list", "NetworkManager"):
+    for u in ("gs-card", "gs-setup", "gs-boot-ok", "gs-sound", "gs-list", "gs-warm", "NetworkManager"):
         assert u + ".service" in on
 
 

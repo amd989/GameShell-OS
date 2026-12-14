@@ -1,0 +1,10 @@
+#!/bin/sh
+# Reads what every emulator needs into memory once the list is on the screen, so that the first game starts as fast as the
+# later ones (4 seconds instead of 16). Linux gives this memory back by itself when a game wants it.
+L=/usr/lib/arm-linux-gnueabihf
+{
+	ldd /usr/bin/retroarch $L/libSDL-1.2.so.0 $L/libSDL2-2.0.so.0 $L/libEGL_mesa.so.0 $L/libgallium-*.so | awk '$3 ~ /^\// {print $3}'
+	ls /usr/bin/retroarch $L/libSDL* $L/libEGL* $L/libGLES* $L/libgallium-*.so $L/dri/*lima* $L/dri/sun4i* $L/gbm/*.so /usr/lib/gameshell/*/* $L/libretro/*.so
+	find /usr/share/alsa /usr/share/drirc.d /usr/share/X11/xkb /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf -type f
+} 2>/dev/null | xargs -r -d '\n' realpath -q | sort -u | xargs -r -d '\n' cat > /dev/null 2>&1
+exit 0

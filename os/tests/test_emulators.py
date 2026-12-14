@@ -2,6 +2,7 @@
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 import pytest
@@ -98,12 +99,15 @@ IMAGE = Path("/work/os/rootfs")
 
 
 def play(core, game, tmp, frames=60):
-    so = next((OUT / "packages").glob("gs-emu-%s_*.deb" % core))
-    run("dpkg-deb", "-x", so, tmp / "pack")
+    """core: one of our packages, or the name of Debian's, which are in the image."""
+    ours = list((OUT / "packages").glob("gs-emu-%s_*.deb" % core))
+    if ours:
+        run("dpkg-deb", "-x", ours[0], tmp / core)
+    so = next((tmp / core).glob("usr/lib/*/libretro/*.so")) if ours else IMAGE / ("usr/lib/arm-linux-gnueabihf/libretro/%s_libretro.so" % core)
     cfg = tmp / "quiet.cfg"
-    cfg.write_text("".join('%s_driver = "null"\n' % d for d in ("video", "audio", "input", "input_joypad")) + 'config_save_on_exit = "false"\n')
+    cfg.write_text("".join('%s_driver = "null"\n' % d for d in ("video", "audio", "input", "input_joypad")) + 'config_save_on_exit = "false"\nsort_savefiles_enable = "false"\nsavefile_directory = "%s"\n' % tmp)
     return subprocess.run(["timeout", "60", "qemu-arm", "-cpu", "cortex-a7", "-L", IMAGE, IMAGE / "usr/bin/retroarch", "--verbose", "--config", cfg,
-                           "--max-frames=%d" % frames, "-L", next((tmp / "pack").glob("usr/lib/*/libretro/*.so")), game],
+                           "--max-frames=%d" % frames, "-L", so, game],
                           env={"HOME": str(tmp), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True, errors="replace")
 
 
@@ -149,3 +153,27 @@ def test_gpsp_runs_its_translated_code(tmp_path):
     game.write_bytes(b"\xfe\xff\xff\xea" + bytes(0x10000 - 4))       # ARM: a jump to itself
     code, out = alone("gpsp-standalone", "gpsp", game, tmp_path)
     assert code == 0 and "incorrect BIOS" not in out, out[-1500:]
+
+
+@pytest.fixture(scope="module")
+def save_games(tmp_path_factory):
+    d = tmp_path_factory.mktemp("games")
+    subprocess.run([sys.executable, SRC / "probes/save_games.py", d], check=True)
+    return d
+
+
+@pytest.mark.skipif(not (IMAGE / "usr/bin/retroarch").exists(), reason="no image with RetroArch: run os/build.sh image")
+@pytest.mark.parametrize("game, cores", [
+    ("NESTOPIA/savetest.nes", ["nestopia"] * 3), ("SFC9X/savetest.sfc", ["snes9x2005-plus"] * 3), ("PicoDrive/savetest.gen", ["picodrive"] * 3),
+    ("GGEAR/savetest.gg", ["gearsystem"] * 3),
+    # one folder for all of them, as on 0.5: each has to go on from what another one saved
+    ("MGBA/savetest.gba", ["mgba", "gpsp", "mgba", "gpsp"]), ("MGBA/savetest.gb", ["mgba", "gambatte", "mgba", "gambatte"])])
+def test_saves_are_kept_and_shared(save_games, tmp_path, game, cores):
+    counts = []
+    for c in cores:
+        r = play(c, save_games / game, tmp_path, 90)
+        assert r.returncode == 0, (r.stdout + r.stderr)[-1000:]
+        save = (tmp_path / "savetest.srm").read_bytes().replace(b"\0", b"") if "gen" in game else (tmp_path / "savetest.srm").read_bytes()
+        assert save[:2] == b"GS"
+        counts.append(save[2])
+    assert [b - a for a, b in zip(counts, counts[1:])] == [1] * (len(cores) - 1)
