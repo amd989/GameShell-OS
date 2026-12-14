@@ -4,6 +4,7 @@ import logging
 import signal
 from pathlib import Path
 
+from gshelper.bus import Bus, Mirror
 from gshelper.power import Power
 from gshelper.screen import Screen
 from gshelper.server import Helper
@@ -11,6 +12,7 @@ from gshelper.state import State
 from gshelper.status import Status
 from gshelper.system import System
 from gshelper.volume import Volume
+from gshelper.wifi import Wifi
 
 SOCKET, STATE = Path("/run/gs-helper/socket"), Path("/var/lib/gameshell/helper.json")
 
@@ -18,12 +20,16 @@ SOCKET, STATE = Path("/run/gs-helper/socket"), Path("/var/lib/gameshell/helper.j
 async def _main():
     state = State(STATE)
     screen, volume, power = Screen(state), Volume(state), Power(state)
-    status = Status(volume, power)
-    helper = Helper([screen, volume, power, status, System(state)])
+    bus = Bus()
+    wifi = Wifi(Mirror(bus, "org.freedesktop.NetworkManager", "/org/freedesktop"))
+    status = Status(volume, power, wifi)
+    helper = Helper([screen, volume, power, wifi, status, System(state)])
     await helper.listen(SOCKET)
+    await bus.connect()
+    await wifi.nm.start()
     end = asyncio.Event()
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, end.set)
-    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), end.wait())]
+    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), bus.ended(), end.wait())]
     done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
     for j in done:
         j.result()                                  # one that broke ends the helper; systemd starts it again

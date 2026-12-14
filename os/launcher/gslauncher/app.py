@@ -127,9 +127,9 @@ class App:
     def show_volume(self, level):
         self.loud, self.dirty = (level, self.now + 1.5), True
 
-    def do(self, name, then=None, **args):
-        """Asks the helper. then(value) is called when it worked; what went wrong is said. Both only while the page that
-        asked is still there."""
+    def do(self, name, then=None, refused=None, **args):
+        """Asks the helper. then(value) is called when it worked; what went wrong is said, or given to refused(error). All
+        only while the page that asked is still there."""
         page = self.page
 
         def answered(a):
@@ -139,7 +139,7 @@ class App:
                     if then:
                         self._guarded(page, then, a["value"])
                 else:
-                    self.say(a["error"])
+                    self._guarded(page, refused or self.say, a["error"])
         self.helper.ask(name, answered, **args)
 
     # ---- one round

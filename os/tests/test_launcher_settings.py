@@ -261,13 +261,16 @@ def words_in_the_code():
             if isinstance(n, ast.Call):
                 name = getattr(n.func, "attr", getattr(n.func, "id", ""))
                 args = {"tr": n.args[:1], "say": n.args[:1], "Refused": n.args[:1], "ask": n.args[:2] if getattr(n.func, "attr", "") == "ask" and len(n.args) > 2 else [],
-                        "Row": n.args[:1], "keyboard": n.args[:1], "Question": n.args[:2]}.get(name, [])
+                        "Row": [c for a in n.args[:2] for c in (a.values if isinstance(a, ast.BoolOp) else [a])], "keyboard": n.args[:1], "Question": n.args[:2]}.get(name, [])
                 if not any(k.arg == "raw" for k in n.keywords):
                     found |= {a.value for a in args if isinstance(a, ast.Constant) and isinstance(a.value, str)}
-                found |= {k.value.value for k in n.keywords if k.arg in ("title", "no", "error", "empty") and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str)}
+                found |= {k.value.value for k in n.keywords if k.arg in ("title", "no", "error", "empty", "busy") and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str)}
             elif isinstance(n, ast.Assign):
                 targets = [getattr(t, "attr", getattr(t, "id", "")) for x in n.targets for t in (x.elts if isinstance(x, ast.Tuple) else [x])]
                 values = n.value.elts if isinstance(n.value, ast.Tuple) else [n.value]
+                if targets[0].isupper() and "gslauncher" in str(f):         # WHY = {"gone": "This network is not there any more."}
+                    found |= {x.value for v in values for x in (v.values if isinstance(v, ast.Dict) else [v])
+                              if isinstance(x, ast.Constant) and isinstance(x.value, str) and re.fullmatch(r"[A-Z][a-z].* .*[a-z].*", x.value)}
                 for t, v in zip(targets, values):
                     if t in names and isinstance(v, ast.Constant) and isinstance(v.value, str):
                         found.add(v.value)

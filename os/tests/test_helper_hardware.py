@@ -2,6 +2,7 @@
 import asyncio
 import os
 import struct
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,7 +10,7 @@ from gshelper.power import Power
 from gshelper.screen import Screen
 from gshelper.server import Refused
 from gshelper.state import State
-from gshelper.status import Status, strength_of
+from gshelper.status import Status
 from gshelper.system import System
 from gshelper.volume import MIDDLE, Volume, level
 
@@ -264,30 +265,14 @@ def test_without_a_launcher_the_light_is_on(power):
     assert power.lit(1.0)
 
 
-LINK = """Connected to 00:11:22:33:44:55 (on wlan0)
-	SSID: home
-	signal: %s dBm
-"""
-
-
-@pytest.mark.parametrize("text, strength", [("Not connected.\n", None), ("", None), (LINK % "-40", 100), (LINK % "-65", 70), (LINK % "-100", 1)])
-def test_wifi_strength(text, strength):
-    assert strength_of(text) == strength
-
-
 def test_status_is_told_when_it_changes(power, volume, sysfs):
-    async def link():
-        return LINK % "-65"
-    s = Status(volume, power, sysfs.root, link)
+    s = Status(volume, power, SimpleNamespace(strength=lambda: 70), sysfs.root)
     said = []
     s.tell = said.append
-
-    async def main():
-        assert await s.status() == {"battery": 70, "charging": False, "usb": False, "volume": 78, "wifi": 70, "bluetooth": True, "airplane": False}
-        await s.look(), await s.look()
-        sysfs("sys/class/rfkill/rfkill1/soft", 1)
-        await s.look()
-    asyncio.run(main())
+    assert s.status() == {"battery": 70, "charging": False, "usb": False, "volume": 78, "wifi": 70, "bluetooth": True, "airplane": False}
+    s.look(), s.look()
+    sysfs("sys/class/rfkill/rfkill1/soft", 1)
+    s.look()
     assert [e["bluetooth"] for e in said] == [True, False] and said[0]["event"] == "status"
 
 

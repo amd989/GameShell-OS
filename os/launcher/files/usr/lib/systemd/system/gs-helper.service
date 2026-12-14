@@ -1,6 +1,7 @@
 [Unit]
 Description=Brightness, volume keys, power light and settings for the launcher
-After=gs-sound.service
+Wants=dbus.socket
+After=gs-sound.service dbus.socket
 # the list of games works without it, so nothing waits for it
 
 [Service]

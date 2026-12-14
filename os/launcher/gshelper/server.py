@@ -110,7 +110,7 @@ class Helper:
         self._write(w, json.dumps(answer).encode() + b"\n")
 
     async def answer(self, line):
-        number = None
+        number = name = None
         try:
             try:
                 q = dict(json.loads(line))
@@ -128,5 +128,5 @@ class Helper:
         except Refused as e:
             return {"id": number, "ok": False, "error": str(e)}
         except Exception:
-            log.exception("%s", line[:80])
+            log.exception("%s", name)               # never the whole question: a password may be in it
             return {"id": number, "ok": False, "error": "That did not work."}
