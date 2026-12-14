@@ -47,8 +47,23 @@ GameShell. Packets that waited over 0.2 s:
 - The three lines (`btc_mode=1`, `btc_params1=0x7530`, `btc_params8=0x4e20` in the Wi-Fi settings file) are neither
   proven nor ruled out, because good and bad minutes also took turns without them. Not used.
 - Wi-Fi suffers too: while sound played, SSH often did not get through and downloads hung for minutes.
+- **The patch file from 0.5's card helps.** Wi-Fi connected and idle, switched in turns, the chip started anew each time
+  (two minutes each; the second "without" failed to connect to the headset and counts for nothing):
+
+  | Patch file | Packets over 0.2 s | Longest wait |
+  | --- | --- | --- |
+  | without | 64, 301 | 443, 1,628 ms |
+  | with | 53, 26 | 254, 262 ms |
+  | with | 29, 6 | 257, 241 ms |
+  | without | 69, 168 | 455, 422 ms |
+  | with | 14, 38 | 243, 262 ms |
+
+  Every minute with it was better than every minute without. The waits get shorter, they do not vanish, and nobody has
+  listened yet. Idle minutes without it had also been clean on another day (0 above), so these are not fixed numbers.
+  The kernel loads it as `brcm/BCM43430A1.hcd` and then reports `BCM43438A1 26MHz AP6212A1_CL1`, build 0106. Not in our
+  image: no right to pass it on found yet.
 - To do when Bluetooth gets its settings screen: try changes in turns (A, B, A, B), several times each. Candidates: the
-  three lines, the missing Bluetooth patch file for chip A1 at 26 MHz, no looking for networks while sound plays.
+  three lines, no looking for networks while sound plays, both together with the patch file.
   0.5 cannot be compared: it has no Bluetooth sound. Its card does have the patch file.
 
 ## 0.5, for comparison
