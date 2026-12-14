@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds GameShell OS. Needs only Docker (Linux, or Windows with Git Bash).
-#   os/build.sh test|kernel|uboot|packages|image|repo|all
+#   os/build.sh test|kernel|uboot|emulators [name...]|packages|image|repo|all
 # Results: os/out/
 set -e
 cd "$(dirname "$0")"
@@ -14,18 +14,26 @@ run() {	# run <extra docker options> -- <command...>
 	local opts=()
 	while [ "$1" != -- ]; do opts+=("$1"); shift; done; shift
 	docker run --rm --platform linux/amd64 "${opts[@]}" -e JOBS="${JOBS:-8}" -e PYTHONDONTWRITEBYTECODE=1 \
-		-v gs-work:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/out:/out" gs-os-tools "$@"
+		-v gs-work:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/out:/out" "${IMAGE:-gs-os-tools}" "$@"
+}
+cross() {	# the same with the emulators' compiler
+	docker build -q --platform linux/amd64 -t gs-os-emulators emulators >/dev/null
+	IMAGE=gs-os-emulators run -- "$@"
 }
 target() {
 	case "$1" in
-	test)     run -- python3 -m pytest -q -p no:cacheprovider /src/tests "${@:2}" ;;
+	test)     if [ $# -gt 1 ]; then run -- python3 -m pytest -q -p no:cacheprovider "${@:2}"; return; fi
+	          run -- python3 -m pytest -q -p no:cacheprovider /src/tests --ignore /src/tests/test_emulators.py
+	          target test-emulators ;;
+	test-emulators) cross sh -c 'arm-linux-gnueabihf-gcc -o /tmp/load /src/emulators/load.c && python3 -m pytest -q -p no:cacheprovider /src/tests/test_emulators.py' ;;
+	emulators) cross bash /src/emulators/build.sh "${@:2}" ;;
 	kernel)   run -- sh /src/kernel/build.sh ;;
 	uboot)    run -- sh /src/uboot/build.sh ;;
-	packages) run -- sh /src/base/build.sh ;;
+	packages) run -- sh -c 'sh /src/games/build.sh && sh /src/base/build.sh' ;;
 	image)    run --privileged -- sh /src/image/build.sh ;;
 	repo)     run -- sh /src/repo.sh ;;
-	all)      for t in kernel uboot packages image; do target $t; done ;;
-	*) echo "usage: $0 test|kernel|uboot|packages|image|repo|all" >&2; exit 2 ;;
+	all)      for t in kernel uboot emulators packages image; do target $t; done ;;
+	*) echo "usage: $0 test|kernel|uboot|emulators|packages|image|repo|all" >&2; exit 2 ;;
 	esac
 }
 tools

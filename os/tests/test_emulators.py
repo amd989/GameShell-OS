@@ -1,0 +1,151 @@
+"""The emulators we build: for the right processor, complete, with their licenses, without anybody's BIOS."""
+import re
+import shutil
+import subprocess
+import tarfile
+from pathlib import Path
+import pytest
+from conftest import OUT, SRC, run
+from gsgames.systems import ENTRIES
+
+pytestmark = pytest.mark.skipif(not shutil.which("qemu-arm"), reason="runs in the emulators' container")
+COLUMNS = ("name", "part", "url", "commit", "license", "share", "texts", "out")
+ROWS = [dict(zip(COLUMNS, l.split("\t"))) for l in (SRC / "emulators/sources.tsv").read_text().splitlines() if l[0] != "#"]
+NAMES = list(dict.fromkeys(r["name"] for r in ROWS))
+# BIOS files that may be passed on: a free one for Game Boy Advance, and Sinclair's with Amstrad's permission
+FREE = re.compile(r"(^|/)(open_gba_bios\.bin|fuse/roms/[\w.+-]+\.rom)$")
+
+
+@pytest.fixture(scope="module", params=NAMES)
+def name(request):
+    return request.param
+
+
+@pytest.fixture(scope="module")
+def package(name, tmp_path_factory):
+    found = list((OUT / "packages").glob("gs-emu-%s_*.deb" % name))
+    if not found:
+        pytest.skip("not built yet: os/build.sh emulators " + name)
+    d = tmp_path_factory.mktemp(name)
+    run("dpkg-deb", "-x", found[0], d)
+    run("dpkg-deb", "-e", found[0], d / "DEBIAN")
+    return d
+
+
+def programs(package):
+    return [p for p in package.rglob("*") if p.is_file() and p.read_bytes()[:4] == b"\x7fELF"]
+
+
+def test_built_for_this_processor(package):
+    assert programs(package)
+    for p in programs(package):
+        head, attributes = run("readelf", "-h", p), run("readelf", "-A", p)
+        assert "Machine:                           ARM" in head
+        assert "VFP registers" in attributes and "Tag_CPU_arch: v7" in attributes and "NEON" in attributes
+
+
+def test_every_library_is_in_debian(package):
+    for p in programs(package):
+        for lib in re.findall(r"Shared library: \[(.+?)\]", run("readelf", "-d", p)):
+            assert Path("/usr/lib/arm-linux-gnueabihf", lib).exists() or Path("/usr/lib", lib).exists(), (p.name, lib)
+
+
+def test_retroarch_can_load_it(package):
+    for so in package.glob("usr/lib/*/libretro/*.so"):
+        told = run("qemu-arm", "-L", "/", "/tmp/load", so).split("|")
+        assert told[0] == "1" and told[1]
+
+
+def test_stripped(package):
+    for p in programs(package):
+        assert ".debug_info" not in run("readelf", "-S", "-W", p)
+
+
+def test_license_travels_along(package, name):
+    text = next(package.glob("usr/share/doc/*/copyright")).read_text(errors="replace")
+    for r in (r for r in ROWS if r["name"] == name):
+        assert r["url"] in text and r["commit"] in text and "May be passed on: " + r["share"] in text
+    assert len(text) > 1000                     # the license itself, not only its name
+
+
+def test_no_bios_inside(package, name):
+    with tarfile.open(next((OUT / "sources").glob(name + "-*.tar.xz"))) as t:
+        source = [m.name for m in t if m.isfile()]
+    files = [str(p) for p in package.rglob("*") if p.is_file()] + source
+    bad = re.compile(r"(\.rom|bios[^/]*\.bin|scph\d+[^/]*|kick\d+[^/]*|coleco[^/]*\.(rom|bin|col))$", re.I)
+    assert [f for f in files if bad.search(f) and not FREE.search(f)] == []
+    assert len(source) > 10
+
+
+def test_our_changes_are_published(package, name):
+    ours = {p.name for p in (SRC / "emulators/patches" / name).glob("*.patch")}
+    assert {p.name for p in package.glob("usr/share/doc/*/patches/*")} == ours
+
+
+def test_license_page_is_complete(name):
+    page = Path("/docs/os/licenses.md").read_text()
+    for r in (r for r in ROWS if r["name"] == name):
+        assert r["url"] in page and r["commit"] in page and r["share"] in page
+
+
+def test_every_source_is_pinned():
+    for r in ROWS:
+        assert re.fullmatch(r"[0-9a-f]{40}", r["commit"]) and r["share"] in ("freely", "free of charge only") and len(r) == 8
+
+
+# ---- really playing, on this PC: the ARM RetroArch of the image, with our emulators, without screen and sound
+IMAGE = Path("/work/os/rootfs")
+
+
+def play(core, game, tmp, frames=60):
+    so = next((OUT / "packages").glob("gs-emu-%s_*.deb" % core))
+    run("dpkg-deb", "-x", so, tmp / "pack")
+    cfg = tmp / "quiet.cfg"
+    cfg.write_text("".join('%s_driver = "null"\n' % d for d in ("video", "audio", "input", "input_joypad")) + 'config_save_on_exit = "false"\n')
+    return subprocess.run(["timeout", "60", "qemu-arm", "-cpu", "cortex-a7", "-L", IMAGE, IMAGE / "usr/bin/retroarch", "--verbose", "--config", cfg,
+                           "--max-frames=%d" % frames, "-L", next((tmp / "pack").glob("usr/lib/*/libretro/*.so")), game],
+                          env={"HOME": str(tmp), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True, errors="replace")
+
+
+@pytest.mark.skipif(not (IMAGE / "usr/bin/retroarch").exists(), reason="no image with RetroArch: run os/build.sh image")
+def test_game_gear_game_with_extra_bytes_at_its_end(tmp_path):
+    """0.5 played these; the current Gearsystem refused them until our patch."""
+    game = tmp_path / "a.gg"
+    game.write_bytes(bytes(65536) + b"x" * 203)
+    r = play("gearsystem", game, tmp_path)
+    assert r.returncode == 0, (r.stdout + r.stderr)[-1500:]
+
+
+def alone(package, program, game, tmp, seconds=6):
+    """A standalone program for some seconds, then the system "switches off". Returns the exit code and what it printed."""
+    run("dpkg-deb", "-x", next((OUT / "packages").glob("gs-emu-%s_*.deb" % package)), tmp / "pack")
+    (tmp / "saves").mkdir()
+    for f in ("open_gba_bios.bin", "game_config.txt"):
+        if (tmp / "pack/usr/share/gameshell/gpsp" / f).exists():
+            shutil.copy(tmp / "pack/usr/share/gameshell/gpsp" / f, tmp / f.replace("open_", ""))
+    exe = shutil.copy(next((tmp / "pack").glob("usr/lib/gameshell/*/" + program)), tmp / program)
+    r = subprocess.run(["timeout", "--preserve-status", "-s", "TERM", str(seconds), "qemu-arm", "-cpu", "cortex-a7", "-L", "/", exe, game],
+                       cwd=tmp, capture_output=True, text=True, errors="replace",
+                       env=dict(HOME=str(tmp), PATH="/usr/bin:/bin", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="alsa", AUDIODEV="null", GS_SAVE_DIR=str(tmp / "saves")))
+    return r.returncode, r.stdout + r.stderr
+
+
+def test_pocketsnes_draws_and_saves_when_switched_off(tmp_path):
+    """It ended in an endless loop at the first picture, and did not notice that the system switches off."""
+    rom = bytearray(0x8000)                                 # LoROM; SEI, then a jump to itself
+    rom[0:3] = b"\x78\x80\xfe"
+    rom[0x7FC0:0x7FE0] = b"GAMESHELL TEST       " + bytes([0x20, 0x02, 0x05, 0x03, 0, 0, 0, 0xFF, 0xFF, 0, 0])      # battery, 8 KB of saves
+    rom[0x7FFC:0x7FFE] = b"\x00\x80"
+    game = tmp_path / "a b.sfc"
+    game.write_bytes(rom)
+    code, out = alone("pocketsnes", "PocketSNES", game, tmp_path)
+    assert code == 0, out[-1500:]
+    assert (tmp_path / "saves/a b.srm").stat().st_size == 8192
+
+
+def test_gpsp_runs_its_translated_code(tmp_path):
+    """It crashed at its first translated instruction on kernels since 5.8, and waited for a key because of the free BIOS."""
+    game = tmp_path / "a b.gba"
+    game.write_bytes(b"\xfe\xff\xff\xea" + bytes(0x10000 - 4))       # ARM: a jump to itself
+    code, out = alone("gpsp-standalone", "gpsp", game, tmp_path)
+    assert code == 0 and "incorrect BIOS" not in out, out[-1500:]

@@ -1,0 +1,13 @@
+GameShell: no warning before every game when the free replacement BIOS is used. It is used on purpose, when the player has
+no file of their own.
+--- a/main.c
++++ b/main.c
+@@ -299,7 +299,7 @@
+   }
+ 
+   printf("init bios end\n");
+-  if(bios_rom[0] != 0x18)
++  if(bios_rom[0] != 0x18 && getenv("GS_SAVE_DIR") == NULL)
+   {
+     gui_action_type gui_action = CURSOR_NONE;
+ 

@@ -1,0 +1,15 @@
+Plays games with a few bytes too many at their end, as the version in ClockworkOS 0.5 did. They were refused.
+--- a/src/Cartridge.cpp
++++ b/src/Cartridge.cpp
+@@ -591,6 +591,11 @@
+             Log("Invalid size found. ROM trimmed to %d bytes", size);
+         }
+         // Unkown size
++        else if ((size > 1024) && ((size % 1024) != 0))
++        {
++            size -= size % 1024;
++            Log("Extra bytes at the end. ROM trimmed to %d bytes", size);
++        }
+         else if ((size % 1024) != 0)
+         {
+             Log("Invalid size found. %d bytes", size);

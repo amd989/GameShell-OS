@@ -1,0 +1,12 @@
+GameShell: in mouse mode the left mouse button is A, like fire.
+--- a/src/od-pandora/pandora_input.cpp
++++ b/src/od-pandora/pandora_input.cpp
+@@ -132,7 +132,7 @@
+       setmousestate(1, 1, mouseScale, 0);
+     
+     if(!mouseBut1viaCustom)
+-      setmousebuttonstate (1, 0, keystate[VK_A]); // A button -> left mouse
++      setmousebuttonstate (1, 0, keystate[VK_X]); // A button -> left mouse
+     if(!mouseBut2viaCustom)
+       setmousebuttonstate (1, 1, keystate[VK_B]); // B button -> right mouse
+   } 

@@ -1,0 +1,115 @@
+GameShell: the D-pad and letters of its keypad. Fire is A, the second button B. SELECT switches the D-pad between
+joystick and mouse (A and B are then the mouse buttons). Keys used this way are not typed into the Amiga as well.
+--- a/src/od-pandora/config.h
++++ b/src/od-pandora/config.h
+@@ -60,37 +60,37 @@
+  * Virtual Key for (A) button
+  * default: HOME (278)
+  */
+-#define VK_A SDLK_HOME
++#define VK_A SDLK_u
+ 
+ /*
+  * Virtual Key for (B) button
+  * default: END (279)
+  */
+-#define VK_B SDLK_END
++#define VK_B SDLK_k
+ 
+ /*
+  * Virtual Key for (X) button
+  * default: PAGEDOWN (281)
+  */
+-#define VK_X SDLK_PAGEDOWN
++#define VK_X SDLK_j
+ 
+ /*
+  * Virtual Key for (Y) button
+  * default: PAGEUP (280)
+  */
+-#define VK_Y SDLK_PAGEUP
++#define VK_Y SDLK_i
+ 
+ /*
+  * Virtual Key for (Left shoulder) button
+  * default: RSHIFT (303)
+  */
+-#define VK_L SDLK_RSHIFT
++#define VK_L SDLK_h
+ 
+ /*
+  * Virtual Key for (Right shoulder) button
+  * default: RCTRL (305)
+  */
+-#define VK_R SDLK_RCTRL
++#define VK_R SDLK_l
+ 
+ /*
+  * Virtual Key for (up) button
+--- a/src/od-pandora/pandora.cpp
++++ b/src/od-pandora/pandora.cpp
+@@ -1019,6 +1019,14 @@
+ }
+ 
+ 
++extern int gs_dpad_is_mouse;
++
++// GameShell: these are the joystick, its buttons and the switch to the mouse, not the Amiga's keyboard
++static bool gs_button(int key)
++{
++  return key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT || key == SDLK_RIGHT || key == SDLK_j || key == SDLK_k || key == SDLK_SPACE;
++}
++
+ int handle_msgpump (void)
+ {
+ 	int got = 0;
+@@ -1054,6 +1062,10 @@
+ 			break;
+ 	
+   		case SDL_KEYDOWN:
++  		  if (rEvent.key.keysym.sym == SDLK_SPACE)
++  		  	gs_dpad_is_mouse ^= 1;
++  		  if (gs_button(rEvent.key.keysym.sym))
++  		  	break;
+ 
+   		  if (currprefs.key_for_menu != 0 && rEvent.key.keysym.sym == currprefs.key_for_menu)
+   		  	inputdevice_add_inputcode(AKS_ENTERGUI, 1);
+@@ -1141,6 +1153,8 @@
+         break;
+         
+   	  case SDL_KEYUP:
++  		  if (gs_button(rEvent.key.keysym.sym))
++  		  	break;
+   	    switch(rEvent.key.keysym.sym)
+   	    {
+                 #ifdef CAPSLOCK_DEBIAN_WORKAROUND
+--- a/src/od-pandora/pandora_input.cpp
++++ b/src/od-pandora/pandora_input.cpp
+@@ -104,6 +104,8 @@
+   return IDEV_WIDGET_NONE;
+ }
+ 
++int gs_dpad_is_mouse = 0;	// GameShell: switched with SELECT
++
+ static void read_mouse (void) 
+ {
+ #ifndef __LIBRETRO__
+@@ -115,7 +117,7 @@
+ 	  setmousestate(0, 1, y, 1);
+   }
+   
+-  if(currprefs.jports[0].id == JSEM_MICE + 1 || currprefs.jports[1].id == JSEM_MICE + 1) {
++  if(gs_dpad_is_mouse && (currprefs.jports[0].id == JSEM_MICE + 1 || currprefs.jports[1].id == JSEM_MICE + 1)) {
+     // dPad is mouse
+   	Uint8 *keystate = SDL_GetKeyState(NULL);
+     int mouseScale = currprefs.input_joymouse_multiplier / 4;
+@@ -447,7 +449,8 @@
+   // First handle fake joystick from pandora...
+   if(currprefs.jports[joyid].id == JSEM_JOYS)
+   {
+-  	Uint8 *keystate = SDL_GetKeyState(NULL);
++  	static Uint8 nothing[SDLK_LAST];
++  	Uint8 *keystate = gs_dpad_is_mouse ? nothing : SDL_GetKeyState(NULL);
+     
+     if(!keystate[VK_R])
+     { // Right shoulder + dPad -> cursor keys

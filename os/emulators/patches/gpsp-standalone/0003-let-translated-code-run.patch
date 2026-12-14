@@ -1,0 +1,41 @@
+The program writes ARM code while it runs and jumps into it. Kernels since 5.8 no longer let every program do that by
+accident: the memory for it has to be asked for.
+--- a/main.c
++++ b/main.c
+@@ -17,6 +17,8 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include <sys/mman.h>
++#include <unistd.h>
+ #include "common.h"
+ 
+ #ifdef PSP_BUILD
+@@ -224,6 +226,16 @@
+   flush_translation_cache_bios();
+ }
+ 
++static void make_runnable(u8 *from, size_t size)
++{
++  size_t page = sysconf(_SC_PAGESIZE);
++  size_t start = (size_t)from & ~(page - 1);
++  size_t end = ((size_t)from + size + page - 1) & ~(page - 1);
++
++  if(mprotect((void *)start, end - start, PROT_READ | PROT_WRITE | PROT_EXEC) != 0)
++    perror("gpSP: translated code may not run");
++}
++
+ int main(int argc, char *argv[])
+ {
+   char bios_filename[512];
+@@ -323,6 +335,10 @@
+     debug_screen_end();
+   }
+ 
++  make_runnable(rom_translation_cache, sizeof(rom_translation_cache));
++  make_runnable(ram_translation_cache, sizeof(ram_translation_cache));
++  make_runnable(bios_translation_cache, sizeof(bios_translation_cache));
++
+   init_main();
+   init_sound(1);
+ 

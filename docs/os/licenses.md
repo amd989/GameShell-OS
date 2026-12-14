@@ -1,0 +1,32 @@
+# Who made the emulators, and what may be done with them
+
+GameShell OS itself is GPL-3.0. The emulators have licenses of their own. **Several may only be passed on free of charge,
+so a card or an image with GameShell OS on it must never be sold.**
+
+Each emulator is a package (`gs-emu-<name>`) that carries its license texts, our changes and the address of its source in
+`/usr/share/doc/gs-emu-<name>/`. With every release we publish the exact source each one was built from. Console BIOS
+files found in a source are taken out of it first: we have no right to pass them on.
+
+Debian's own packages are used for RetroArch, mGBA, Nestopia and Gambatte.
+
+| Package | Source | Commit | License | May be passed on |
+| --- | --- | --- | --- | --- |
+| gearsystem | https://github.com/drhelius/Gearsystem | `7babc530c30b5bfd06f300a899e44074f8cadcbc` (3.9.27) | GPL-3.0 | freely |
+| snes9x2005-plus | https://github.com/libretro/snes9x2005 | `a79dfe9047e7fec58808aefe48ad2bf499c7af11` | GPL-2.0, from Snes9x (non-commercial) | free of charge only |
+| mame2003-plus | https://github.com/libretro/mame2003-plus-libretro | `5c844d2af1915f44ea988efa12ddce434a8a38d6` | MAME (non-commercial) | free of charge only |
+| gpsp | https://github.com/libretro/gpsp | `0cc75527568f843f2723ba7543a119bae70dceb8` | GPL-2.0 | freely |
+| picodrive | https://github.com/irixxxx/picodrive | `19d41087f51fb65078bce0ff8c791ba717e9e9ee` (2.05) | PicoDrive (non-commercial) | free of charge only |
+| bluemsx | https://github.com/libretro/blueMSX-libretro | `75de53a3c851e1e951f09add6b59314cdf06b46b` | BSD and GPL-2.0 | freely, without the console ROMs in its source |
+| handy | https://github.com/libretro/libretro-handy | `bc55d462f0b2d6b073ea93dc552ebd73cec60fd1` | zlib | freely |
+| fuse | https://github.com/libretro/fuse-libretro | `17dc5532aa29448a764a922a1b99f57d5e308dde` | GPL-3.0; its Spectrum ROMs by Amstrad's permission, not to be sold | free of charge only |
+| pocketsnes | https://github.com/zfteam/PocketSNES-gameshell | `f1f4f0a21a08396e3a787cf21c46273f1f0db60e` | Snes9x (non-commercial); pictures CC BY-SA 3.0 | free of charge only |
+| gpsp-standalone | https://github.com/zfteam/gpsp | `20f464bba5c5030e45f1265023045bf29498b981` | GPL-2.0, one file GPL-3.0 | freely, without the console BIOS in its source |
+| | https://github.com/libretro/gpsp | `0cc75527568f843f2723ba7543a119bae70dceb8` | GPL-2.0 (only its free replacement BIOS is used) | freely |
+| pcsx | https://github.com/notaz/pcsx_rearmed | `56fef013c5f06ee231ebefafb5897abd047a54ee` (r26) | GPL-2.0 | freely |
+| mupen64plus 2.6.0 | https://github.com/mupen64plus/mupen64plus-core | `b0d68c20f49b8f833afa21450e0e8874c87c13c4` | GPL-2.0 | freely |
+| | https://github.com/mupen64plus/mupen64plus-ui-console | `1a68327fddda71f1acbad8a63ef04288b1887d19` | GPL-2.0 | freely |
+| | https://github.com/mupen64plus/mupen64plus-video-rice | `fcf00779f08a9503ef30d26422f6b0350684820d` | GPL-2.0 | freely |
+| | https://github.com/mupen64plus/mupen64plus-rsp-hle | `2798e65d6fc89d89aace0b0d779af6406809b940` | GPL-2.0 | freely |
+| | https://github.com/mupen64plus/mupen64plus-audio-sdl | `6c2c3f8ae10b7f0f6dfe06f45ca7ca598a6b659a` | GPL-2.0 | freely |
+| | https://github.com/mupen64plus/mupen64plus-input-sdl | `f2ca3839415d45a547f79d21177dfe15a0ce6d8c` | GPL-2.0 | freely |
+| uae4arm | https://github.com/Chips-fr/uae4arm-rpi | `fc1cb90afd6b5c6d9bb933d111c4c99c90f37688` | GPL-2.0 (UAE) | freely, without `capsimg`, which is not free |

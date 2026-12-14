@@ -1,0 +1,36 @@
+GameShell: the buttons of its keypad. D-pad: stick. A: j, B: k, Z: LK5, L: LK1, R: Shift+LK5,
+C buttons: X up, Y left, LK2 down, LK4 right.
+--- a/input-sdl/data/InputAutoCfg.ini
++++ b/input-sdl/data/InputAutoCfg.ini
+@@ -3,22 +3,16 @@
+ [Keyboard]
+ plugged = True
+ mouse = False
+-DPad R = key(100)
+-DPad L = key(97)
+-DPad D = key(115)
+-DPad U = key(119)
+ Start = key(13)
+-Z Trig = key(122)
+-B Button = key(306)
+-A Button = key(304)
+-C Button R = key(108)
+-C Button L = key(106)
+-C Button D = key(107)
+-C Button U = key(105)
+-R Trig = key(99)
+-L Trig = key(120)
+-Mempak switch = key(44)
+-Rumblepak switch = key(46)
++Z Trig = key(108)
++B Button = key(107)
++A Button = key(106)
++C Button R = key(111)
++C Button L = key(105)
++C Button D = key(121)
++C Button U = key(117)
++R Trig = key(279)
++L Trig = key(104)
+ X Axis = key(276,275)
+ Y Axis = key(273,274)
+ 

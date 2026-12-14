@@ -1,0 +1,21 @@
+Two functions promised a value and gave none. Compilers since about 2018 take such a place as never reached, and the first
+picture of every game ended in an endless loop.
+--- a/menu/main.cpp
++++ b/menu/main.cpp
+@@ -239,6 +239,7 @@
+ 	}
+ 
+ 	sal_VideoFlip(0);
++	return TRUE;
+ }
+ 
+ const char *S9xGetFilename (const char *ex)
+@@ -415,7 +416,7 @@
+ 
+ bool8_32 S9xOpenSoundDevice(int a, unsigned char b, int c)
+ {
+-
++	return TRUE;
+ }
+ 
+ void S9xAutoSaveSRAM (void)

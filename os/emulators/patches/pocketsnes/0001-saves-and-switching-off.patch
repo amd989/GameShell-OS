@@ -1,0 +1,65 @@
+GameShell: saves go to the folder named by GS_SAVE_DIR, while settings stay in the home folder. When the system switches
+off (SDL's quit event), the game's save is written and the program ends.
+--- a/menu/main.cpp
++++ b/menu/main.cpp
+@@ -3,6 +3,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <unistd.h>
+ #include "unzip.h"
+ #include "zip.h"
+ #include "menu.h"
+@@ -112,7 +113,7 @@
+ 
+ const char* S9xGetSnapshotDirectory (void)
+ {
+-	return sal_DirectoryGetHome();
++	return getenv("GS_SAVE_DIR") ? getenv("GS_SAVE_DIR") : sal_DirectoryGetHome();
+ }
+ 	
+ void S9xCloseSnapshotFile (STREAM file)
+@@ -247,7 +248,7 @@
+ 	char ext [SAL_MAX_PATH];
+ 
+ 	sal_DirectorySplitFilename(Memory.ROMFilename, dir, fname, ext);
+-	strcpy(dir, sal_DirectoryGetHome());
++	strcpy(dir, S9xGetSnapshotDirectory());
+ 	sal_DirectoryCombine(dir,fname);
+ 	strcat (dir, ex);
+ 
+@@ -689,6 +690,12 @@
+ extern "C"
+ {
+ 
++void gsSwitchingOff (void)
++{
++	PSNESForceSaveSRAM();
++	_exit(0);
++}
++
+ int mainEntry(int argc, char* argv[])
+ {
+ 	int ref = 0;
+--- a/sal/linux/sal.c
++++ b/sal/linux/sal.c
+@@ -27,6 +27,7 @@
+ 	break
+ 
+ static u32 inputHeld = 0;
++void gsSwitchingOff (void);
+ 
+ static u32 sal_Input(int held)
+ {
+@@ -41,6 +42,11 @@
+ 		return 0;
+ 	}
+ 
++	if (event.type == SDL_QUIT)
++		gsSwitchingOff();
++	if (event.type != SDL_KEYDOWN && event.type != SDL_KEYUP)
++		return held ? inputHeld : 0;
++
+ 	Uint8 type = (event.key.state == SDL_PRESSED);
+ 	switch(event.key.keysym.sym) {
+ 		CASE(k, A);

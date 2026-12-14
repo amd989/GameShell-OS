@@ -1,0 +1,11 @@
+The check of the ARM processor's abilities uses osal_file_open without its declaration (2.6.0 does not build for ARM).
+--- a/core/src/device/r4300/new_dynarec/arm/arm_cpu_features.c
++++ b/core/src/device/r4300/new_dynarec/arm/arm_cpu_features.c
+@@ -24,6 +24,7 @@
+ #include <string.h>
+ 
+ #include "api/callbacks.h"
++#include "osal/files.h"
+ #include "arm_cpu_features.h"
+ 
+ arm_cpu_features_t arm_cpu_features;
