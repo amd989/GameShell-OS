@@ -134,7 +134,7 @@ def unit(name):
 
 def test_units():
     u = unit("gs-launcher.service")
-    for line in ("User=cpi", "Restart=always", "StartLimitBurst=3", "StartLimitIntervalSec=60", "OnFailure=gs-list.service", "Type=notify", "WatchdogSec=20",
+    for line in ("User=cpi", "Restart=always", "StartLimitBurst=4", "RestartMode=direct", "StartLimitIntervalSec=300", "OnFailure=gs-list.service", "Type=notify", "WatchdogSec=20",
                  "DefaultDependencies=no", "WantedBy=sysinit.target", "Conflicts=shutdown.target"):
         assert line in u, line
     assert "PAMName" not in "\n".join(l for l in u.splitlines() if not l.startswith("#"))          # stage 2, decision 3

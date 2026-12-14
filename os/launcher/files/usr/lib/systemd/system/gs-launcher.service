@@ -33,6 +33,8 @@ RuntimeDirectoryMode=0700
 Environment=TERM=linux LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/gameshell
 Restart=always
 RestartSec=1
+# without this every crash counts as the end, and the plain list flashes up in between
+RestartMode=direct
 
 [Install]
 WantedBy=sysinit.target
