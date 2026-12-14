@@ -1,0 +1,19 @@
+drm/sun4i: backend: ignore alpha on the lowest layer
+
+Programs that draw with SDL (pygame, many games) use ARGB8888 and often leave alpha at 0. The backend multiplies the
+colour with it, so on the lowest layer, with nothing but black behind it, the whole screen goes black. With the
+kernel's default blending the colour already counts as multiplied, and over black it would be shown as it is.
+
+diff -ru a/drivers/gpu/drm/sun4i/sun4i_backend.c b/drivers/gpu/drm/sun4i/sun4i_backend.c
+--- a/drivers/gpu/drm/sun4i/sun4i_backend.c
++++ b/drivers/gpu/drm/sun4i/sun4i_backend.c
+@@ -279,6 +279,9 @@
+ 		return ret;
+ 	}
+ 
++	if (!state->normalized_zpos && val == SUN4I_BACKEND_LAY_FBFMT_ARGB8888)
++		val = SUN4I_BACKEND_LAY_FBFMT_XRGB8888;
++
+ 	regmap_update_bits(backend->engine.regs,
+ 			   SUN4I_BACKEND_ATTCTL_REG1(layer),
+ 			   SUN4I_BACKEND_ATTCTL_REG1_LAY_FBFMT, val);
