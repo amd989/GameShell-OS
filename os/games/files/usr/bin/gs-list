@@ -20,6 +20,8 @@ def act(a):
         return play.play(a.entry, a.path).message
     if a.kind == "retroarch":
         return play.play(None, None).message
+    if a.kind == "update":
+        return screen.update()
     if a.kind == "test":
         subprocess.run(["sudo", "/usr/sbin/gs-test", "back"], check=True)
     if a.kind == "off":

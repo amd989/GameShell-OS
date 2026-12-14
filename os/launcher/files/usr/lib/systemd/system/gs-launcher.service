@@ -10,9 +10,9 @@ Conflicts=shutdown.target
 Before=shutdown.target
 # This one is for switching off: a running game writes its save before the games part is taken away.
 After=data.mount
-# Three starts within a minute: it cannot run. Then the plain list takes over.
-StartLimitIntervalSec=60
-StartLimitBurst=3
+# Four starts within five minutes: it cannot run, or it hangs each time. Then the plain list takes over.
+StartLimitIntervalSec=300
+StartLimitBurst=4
 OnFailure=gs-list.service
 
 # No login session (PAMName=), as for the list: see gs-list.service.

@@ -24,6 +24,7 @@ async def _run(*cmd):
 class Updates:
     def __init__(self, power, run=_run, file=Path("/run/gs-update/state.json")):
         self.power, self.run, self.file, self.tell, self.last = power, run, file, lambda e: None, None
+        self.starting = False                       # systemd does not know the unit yet
 
     @command("update-state")
     def state(self):
@@ -57,7 +58,11 @@ class Updates:
         if not (b["battery"] is None or b["charging"] or b["usb"] or b["battery"] > ENOUGH):
             raise Refused("The battery is too low for this. Please connect the charger.")
         self._write(phase="looking", percent=0)
-        code, out = await self.run(*UNIT, *what)
+        self.starting = True
+        try:
+            code, out = await self.run(*UNIT, *what)
+        finally:
+            self.starting = False
         if code:
             log.warning("gs-update: %s", out)
             self.file.unlink(missing_ok=True)
@@ -102,8 +107,8 @@ class Updates:
 
     # ---- how far it is
     async def look(self, check=False):
-        if check and self.busy and (await self.run("systemctl", "is-active", "--quiet", "gs-update.service"))[0]:
-            if self.busy:                           # still: it was killed
+        if check and self.busy and not self.starting and (await self.run("systemctl", "is-active", "--quiet", "gs-update.service"))[0]:
+            if self.busy and not self.starting:     # still: it was killed
                 self._write(phase="done", percent=100, why="half", restart=False)
         now = self.state()
         if now != self.last:

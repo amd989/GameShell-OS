@@ -7,7 +7,7 @@ Owner's GameShell (no battery), updated over SSH, December 2026.
 | What | Limit | Measured |
 | --- | --- | --- |
 | Menu on the screen after the kernel starts | 12 s (0.5: 11.6 s) | 10.0, 10.0, 10.2 s |
-| Button to the changed picture, in lists | 50 ms | 31 ms, worst of 20: 100 ms |
+| Button to the changed picture, in lists | 50 ms | 31 ms in the middle. One of 20 took 100 ms |
 | Sliding icons | 50 pictures a second | 64 |
 | Memory of launcher and helper together | 90 MB | 27 MB |
 | Back in the menu after a game ends | 1 s | 0.35 to 0.6 s |
@@ -42,6 +42,20 @@ Games with 1000 ticks: A 59.9 and C 57.8 pictures a second as before; flat out 2
 | "Wrong password" takes 29 s | The Wi-Fi chip only reports "refused", as routers also say to a right password for a moment after a wrong one | Left so. B ends the waiting |
 | A Wi-Fi password could have ended up in the log | The helper logged the beginning of a question that failed | Only its name is logged. Found by a test |
 | Long names in bold were cut at the end | Every bold letter is a bit wider | Measured as bold |
+
+## What the review found
+
+Somebody who had not seen the work before read all of it at the end. Fixed, each with a test that failed before:
+
+| What | Why |
+| --- | --- |
+| With a dark screen the launcher used a whole processor core | It wanted to draw a change, was not allowed to, and tried again at once |
+| On a new card, a removed emulator could not be brought back | Our packages have no address yet. They are on the card now |
+| The plain list could not fetch an update | It has a line for it now |
+| An empty battery at a charger that had stopped switched the GameShell off | Only "Charging" counted. Now a connected charger does |
+| A launcher that hangs at each start never gave way to the plain list | Only quick crashes were counted |
+| "This did not finish" for a moment when an update began | systemd did not know it yet |
+| An update over the USB network cut its own connection | The package restarted that network |
 
 ## What was broken on purpose
 

@@ -242,3 +242,18 @@ def test_terminal_is_put_right(monkeypatch):
     master, tty = pty.openpty()
     screen.restore(tty, screen.termios.tcgetattr(tty))
     assert asked == [(0x4B45, 3), (0x4B3A, 0)]  # keyboard: Unicode letters. Screen: text
+
+
+def test_updates_can_be_fetched_without_the_launcher(m, tmp_path):
+    """This list is what is left when the launcher does not run any more. An update may be the cure."""
+    assert screen.Action("update") in [r[2] for r in m.rows]
+    ran, state = [], tmp_path / "state.json"
+
+    def run(cmd, **k):
+        ran.append(cmd)
+        state.write_text('{"phase": "done", "percent": 100, "why": "%s", "restart": false}' % why)
+    for why, says in (("", "Up to date"), ("offline", "Wi-Fi"), ("half", "again")):
+        assert says in screen.update(run, state) and not state.exists()
+    # in a unit of its own: the update starts the launcher again, and that ends this list with everything it has started
+    assert ran[0][:2] == ["sudo", "systemd-run"] and "--wait" in ran[0] and ran[0][-3:] == ["gs-update", "--tell", "install"]
+    assert "again" in screen.update(lambda cmd, **k: None, state)

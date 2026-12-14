@@ -25,6 +25,7 @@ example). Put it into "bios".
 
 More for the drive GAMES:
   A picture for a game: <name of the game>.png or .jpg beside it.    Another name: a text file <game>.alias
+  Deleted games: in the folder .Trash of their system, until you empty it.
   Skins of ClockworkOS 0.5: their folders into "skins". Then Settings, Theme Manager.
 A computer at the USB port finds the GameShell at 192.168.10.1 (Windows 11, macOS, Linux).
 

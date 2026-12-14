@@ -51,7 +51,7 @@ class Power:
         if step < self.warned and self.notices():
             self.tell({"event": "battery-low", "value": step})
         self.warned = step
-        if b["battery"] <= EMPTY:
+        if b["battery"] <= EMPTY and not b["usb"]:      # a charger that has stopped, too warm for example, says "Not charging"
             self.empty()
 
     @command("power", to=OneOf("off", "reboot"))

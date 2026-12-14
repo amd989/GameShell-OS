@@ -235,6 +235,13 @@ def test_empty_battery_switches_off(power, sysfs, capacity, status, off):
     assert bool(power.ran) == off and (not off or power.ran == [("systemctl", "poweroff")])
 
 
+def test_an_empty_battery_does_not_matter_at_the_charger(power, sysfs):
+    """Worn out, or too warm: the charger has stopped, and the driver says "Not charging"."""
+    battery(sysfs, 1, "Not charging", usb=1)
+    power.look()
+    assert not power.ran
+
+
 def test_low_battery_is_said_once_for_each_step(power, sysfs):
     for c in (11, 9, 9, 8, 4, 4, 3):
         battery(sysfs, c)

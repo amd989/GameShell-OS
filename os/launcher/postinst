@@ -6,7 +6,7 @@ if [ "$1" = configure ]; then
 	if [ -d "$DPKG_ROOT/run/systemd/system" ]; then
 		systemctl daemon-reload
 		systemctl restart gs-helper.service || true
-		systemctl --no-block restart gs-usb-network.service || true
+		systemctl --no-block start gs-usb-network.service || true	# not again: this update may come over it
 		systemctl reset-failed gs-launcher.service 2>/dev/null || true
 		systemctl --no-block restart gs-launcher.service || true
 	fi

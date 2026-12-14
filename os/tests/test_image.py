@@ -128,6 +128,12 @@ def test_all_emulators_are_there(root):
     assert "retroarch" in ls(root, "/usr/bin")
 
 
+def test_our_emulators_can_be_brought_back(root):
+    """Their packages have no public address yet."""
+    there = [n for n in ls(root, "/var/lib/gameshell/packages") if n.endswith(".deb")]
+    assert len(there) == 13 and all(n.startswith("gs-emu-") for n in there)
+
+
 def test_launcher_starts_by_itself_and_nothing_else_wants_the_screen(root):
     early, on = ls(root, "/etc/systemd/system/sysinit.target.wants"), ls(root, "/etc/systemd/system/multi-user.target.wants")
     assert "gs-launcher.service" in early and "gs-test.service" not in on + early and "gs-list.service" not in on + early

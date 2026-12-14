@@ -38,6 +38,7 @@ EMULATORS=$(dpkg-deb -f /out/packages/gs-games_${GAMES_VERSION}_all.deb Recommen
 chroot $R sh -c "apt-get -qq install -y --no-install-recommends /tmp/p/*.deb $EMULATORS" > /work/os/image-apt.log 2>&1 || { tail -30 /work/os/image-apt.log; exit 1; }
 grep -iE '^(gs-|warning|error)' /work/os/image-apt.log || true
 rm -rf $R/tmp/p
+mkdir -p $R/var/lib/gameshell/packages; cp /out/packages/gs-emu-*.deb $R/var/lib/gameshell/packages/		# 13 MB: an emulator that was removed can be brought back, also without Wi-Fi
 
 chroot $R groupadd -f netdev
 chroot $R useradd -m -s /bin/bash -G sudo,audio,video,render,input,netdev cpi		# no password: keys only

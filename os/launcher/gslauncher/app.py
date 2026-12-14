@@ -305,6 +305,12 @@ class App:
         while held() and time.monotonic() < end:
             time.sleep(0.05)
 
+    @property
+    def patience(self):
+        """How long to sleep until somebody presses something. While the screen is dark nothing is drawn, whatever has changed."""
+        dark = self.idle.state == "off" or self.farewell
+        return 0 if (self.page.moving or self.dirty) and not dark else self.page.nap
+
     def run(self):
         self.canvas.open()
         self.run_once([], self.clock())
@@ -312,6 +318,6 @@ class App:
         while not self.ending:
             self.alive.beat()
             # asleep until somebody presses something, the helper says something, or it is time for a look at the clock
-            self.run_once(self.canvas.display.keys(0 if self.page.moving or self.dirty else self.page.nap, self.helper.files()), self.clock())
+            self.run_once(self.canvas.display.keys(self.patience, self.helper.files()), self.clock())
         if not self.farewell:                           # the power button, or an update of the launcher
             self.goodbye()

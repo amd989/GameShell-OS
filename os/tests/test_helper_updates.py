@@ -107,6 +107,20 @@ def test_an_update_that_was_killed_is_over(up):
     assert up.state()["phase"] == "done" and up.state()["why"] == "half" and not up.busy
 
 
+def test_an_update_that_is_just_starting_is_not_over(up):
+    """systemd does not know the unit yet."""
+    up.runs.answers["systemctl is-active"] = 3, "inactive"
+
+    async def slow(*cmd):
+        if cmd[0] == "systemd-run":
+            await up.look(check=True)
+            assert up.busy
+        return await up.runs(*cmd)
+    up.run = slow
+    do(up.install())
+    assert up.state()["phase"] == "looking"
+
+
 def test_a_file_that_is_not_a_state(up):
     for text in ("", "[]", "{}", "nonsense"):
         up.file.write_text(text)

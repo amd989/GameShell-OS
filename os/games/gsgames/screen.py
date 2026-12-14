@@ -4,9 +4,11 @@ Model knows what is shown and what a key does, without a screen. loop() draws it
 terminal right after a game: the emulators switch it to pictures, and what was typed in a game waits in its queue.
 """
 import fcntl
+import json
 import os
 import re
 import select
+import subprocess
 import sys
 import termios
 import textwrap
@@ -49,7 +51,7 @@ def fit(name, width):
 
 @dataclass(frozen=True)
 class Action:
-    kind: str                           # "play", "retroarch", "test", "off"
+    kind: str                           # "play", "retroarch", "update", "test", "off"
     entry: Entry | None = None
     path: Path | None = None
 
@@ -74,7 +76,7 @@ class Model:
         if self.entry is None:
             self.rows = [(e.name, str(count(e, self.games) or "-"), e) for e in ENTRIES]
             self.rows += [("RetroArch", "", Action("retroarch")), ("Buttons", settings.layout(self.home), "buttons"),
-                          ("Hardware test", "", Action("test")), ("Switch off", "", Action("off"))]
+                          ("Update", "", Action("update")), ("Hardware test", "", Action("test")), ("Switch off", "", Action("off"))]
         else:
             folders, games = listing(self.entry, self.games, self.sub)
             top = self.games / self.entry.folder / self.sub
@@ -144,6 +146,23 @@ class Model:
         return head + [l.rstrip() for l in out]
 
 
+UPDATE = "Looking for updates and installing them. This takes some minutes. Please do not switch off."
+RESULT = {"": "Up to date. If the launcher was repaired, it starts by itself or after switching off and on.", "offline": "No connection. Wi-Fi is set up in wifi.txt on the BOOT drive.",
+          "untrusted": "The source of the updates cannot be trusted. Nothing was installed.", "space": "There is not enough room on the card for this."}
+
+
+def update(run=subprocess.run, state=Path("/run/gs-update/state.json")):
+    """In a unit of its own: when the launcher can run again it ends this list, and everything that was started from it."""
+    run(["sudo", "systemd-run", "--unit=gs-update", "--collect", "--wait", "-q", "systemd-inhibit", "--what=shutdown:handle-power-key", "gs-update", "--tell", "install"])
+    try:
+        why = json.loads(state.read_text())["why"]
+        run(["sudo", "rm", "-f", str(state)])
+        state.unlink(missing_ok=True)
+    except (OSError, ValueError, KeyError):
+        why = "half"
+    return RESULT.get(why, "That did not finish. Please try it again.")
+
+
 def restore(tty, attributes):
     """After a game, also a crashed one: letters instead of pictures, a keyboard that types, our own way of reading it."""
     for what, value in ((0x4B45, 3), (0x4B3A, 0)):      # KDSKBMODE, K_UNICODE; KDSETMODE, KD_TEXT
@@ -180,6 +199,9 @@ def loop(m, tty, act, held=lambda: False):
             a = m.key(k)
             if a is None:
                 continue
+            if a.kind == "update":
+                m.message = UPDATE
+                draw(m, tty)
             try:
                 m.message = act(a) or ""
             except EOFError:

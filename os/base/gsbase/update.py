@@ -17,6 +17,7 @@ UNTRUSTED = re.compile(r"NO_PUBKEY|BADSIG|not signed|Sub-process /usr/bin/sqv|si
 
 FULL = re.compile(r"enough free space|No space left")
 STATE = Path("/run/gs-update/state.json")           # for the launcher, see Teller
+KEPT = Path("/var/lib/gameshell/packages")         # our emulators, as they came with the card
 NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
 
 
@@ -116,9 +117,14 @@ def _work(tell, *command):
         # whatever an earlier power cut left half done comes first
         _run(["dpkg", "--force-confdef", "--force-confold", "--configure", "-a"])
         _run(APT + ["-f", "install"])
-        if command[0] != "remove" and (found := _refresh()):
-            why = found
-            return 2 if why == "offline" else 1
+        if command[0] != "remove":
+            found = _refresh()
+            if command[0] == "install" and (found or not _run(["apt-cache", "madison", command[1]])[1].strip()):
+                if kept := sorted(KEPT.glob(command[1] + "_*.deb")):           # no source has it, or none can be reached
+                    found, command = "", ("install", str(kept[-1]))
+            if found:
+                why = found
+                return 2 if why == "offline" else 1
         restart = command[0] == "full-upgrade" and any(p[0].startswith("gs-kernel") for p in _planned())
         code, out = _watched(APT + list(command), tell)
         print(out[-3000:])

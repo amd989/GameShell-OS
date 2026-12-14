@@ -205,3 +205,18 @@ def test_pictures(app):
     app.farewell, app.status.battery = "", 70
     app.goodbye()
     picture("see-you", app)
+
+
+def test_a_dark_screen_lets_the_processor_rest(tmp_path):
+    """The clock and the battery go on changing, but there is nothing to draw. This used to keep one core busy."""
+    app = make(tmp_path, IconPage("GameShell", [Entry("a"), Entry("b")]))
+    app.still = False
+    app.run_once([], app.now)
+    assert app.patience == app.page.nap
+    app.dirty = True
+    assert app.patience == 0
+    for dark in ("off", "farewell"):
+        app.idle.state, app.farewell = ("off", "") if dark == "off" else ("on", "seeyou")
+        app.helper.waiting = [{"event": "status", "battery": 3}]
+        app.run_once([], app.now + 70)
+        assert app.dirty and app.patience > 0, dark

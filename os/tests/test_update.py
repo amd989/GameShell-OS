@@ -233,3 +233,26 @@ def test_a_removed_emulator_stays_removed_after_an_update(repo):
         assert update.install() == 0 and installed("gs-other") == "1.1 installed" and "installed" not in installed("gs-thing").split()
     finally:
         conf.unlink()
+
+
+def test_an_emulator_comes_back_from_the_card(repo, told, monkeypatch, tmp_path):
+    """Until our packages have a public address, the card has them with it. Then it also works without Wi-Fi."""
+    kept = Path(tempfile.mkdtemp(dir="/srv"))
+    kept.chmod(0o755)
+    monkeypatch.setattr(update, "KEPT", kept)
+    shutil.move(repo.add("gs-thing", "1.0"), kept)
+    repo.add("gs-other", "1.0"), repo.publish()
+    try:
+        assert update.main(["--tell", "add", "gs-thing"]) == 0 and installed("gs-thing") == "1.0 installed" and told[-1]["why"] == ""
+        run("dpkg", "--purge", "gs-thing")
+        f = SOURCES / "gameshell.sources"
+        good = f.read_text()
+        f.write_text(good.replace("file:%s" % repo.dir, "http://nowhere.invalid/repo"))
+        assert update.main(["--tell", "add", "gs-thing"]) == 0 and installed("gs-thing") == "1.0 installed"
+        assert update.main(["--tell", "add", "gs-other"]) == 2 and told[-1]["why"] == "offline"
+        run("dpkg", "--purge", "gs-thing")
+        f.write_text(good)
+        repo.add("gs-thing", "1.1"), repo.publish()         # a newer one is taken instead
+        assert update.main(["--tell", "add", "gs-thing"]) == 0 and installed("gs-thing") == "1.1 installed"
+    finally:
+        shutil.rmtree(kept)

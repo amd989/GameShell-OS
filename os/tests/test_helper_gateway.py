@@ -169,3 +169,7 @@ def test_clear(gw):
     do(gw.gateway("usb"))
     assert do(gw.clear()) == {"active": "wifi", "address": "192.168.1.1"}
     assert do(gw.clear()) == {"active": "wifi", "address": "192.168.1.1"} and len(changes(gw)) == 2
+
+
+def test_an_update_over_the_cable_does_not_cut_itself_off():
+    assert "restart gs-usb-network" not in (SRC / "launcher/postinst").read_text()

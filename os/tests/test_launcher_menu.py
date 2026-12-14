@@ -1,8 +1,10 @@
 """Home from folders: ours and the user's, with the names and kinds of entries of ClockworkOS 0.5."""
+import re
 import os
 
 import pytest
 
+from conftest import SRC
 from gslauncher import menu
 from gsgames.systems import ENTRIES
 
@@ -113,3 +115,10 @@ def test_icons(folders):
     put(folders[1] / "32_Doom/Doom.sh"), put(folders[1] / "32_Doom/Doom.png", "x"), put(folders[1] / "31_CaveStory.sh")
     icons = {e.name: e.icon for e in menu.read(folders)}
     assert icons["Doom"] == str(folders[1] / "32_Doom/Doom.png") and icons["CaveStory"] == "Menu/GameShell/CaveStory.png"
+
+
+def test_a_launcher_that_hangs_at_every_start_gives_way_to_the_list():
+    """Not only one that crashes at once: so many starts fit into the interval, however slowly each of them fails."""
+    unit = (SRC / "launcher/files/usr/lib/systemd/system/gs-launcher.service").read_text()
+    n = lambda name: int(re.search(r"^%s=(\d+)$" % name, unit, re.M)[1])
+    assert n("StartLimitBurst") * (n("TimeoutStartSec") + n("RestartSec") + 5) < n("StartLimitIntervalSec") and "OnFailure=gs-list.service" in unit
