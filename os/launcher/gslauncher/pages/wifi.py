@@ -131,7 +131,7 @@ class Info(ListPage):
     title = "Wifi info"
 
     def __init__(self, i):
-        super().__init__(rows=[Row("Name", i["name"], raw=True), Row("IP", i["address"] or "Not Connected"), Row("Signal", "%d%%" % i["strength"]),
+        super().__init__(rows=[Row("Name", i["name"]), Row("IP", i["address"] or "Not Connected"), Row("Signal", "%d%%" % i["strength"]),
                                Row("MAC ADDR", i["mac"] or "?"), Row("BSSID", i["router"] or "?")])
         self.i, self.hints = i, {"nav": "Nav", "b": "Back"}
         if i["known"]:

@@ -14,14 +14,19 @@ Needs only Docker, on Linux or on Windows with Git Bash.
 | `kernel/` | Linux: settings, patches, drivers for the screen and backlight, device tree |
 | `uboot/` | bootloader, and the script that picks a kernel |
 | `base/` | what runs on the device, as the package `gs-base` |
-| `games/` | the list of games and the starter, as the package `gs-games` |
+| `games/` | finds, starts and ends games, as the package `gs-games`; its plain list appears when the launcher cannot run |
+| `launcher/` | the menu (`gslauncher`) and its helper with the rights of root (`gshelper`), as the package `gs-launcher` |
 | `emulators/` | builds the emulators Debian does not have, each as a package `gs-emu-<name>`; who made them: `docs/os/licenses.md` |
 | `image/` | puts it all on a card |
 | `probes/` | experiments and measurements run on the device by hand |
 | `tests/` | run in a container, without a GameShell |
 
-What was measured on a real device is in `docs/os/stage-1-findings.md` and `docs/os/stage-2-findings.md`. To test an
-image by hand, follow `docs/os/stage-1-checklist.md` and `docs/os/stage-2-checklist.md`.
+What was measured on a real device is in `docs/os/stage-*-findings.md`. To test an image by hand, follow
+`docs/os/stage-*-checklist.md`. How the launcher of ClockworkOS 0.5 behaved is in `docs/os/classic-launcher.md`.
+
+The launcher's pages are compared with approved pictures in `tests/pictures/`. After a change that is meant to be seen:
+`touch os/out/pictures/.new`, run the tests, look at the new ones in `os/out/pictures/`, copy them over, remove `.new`.
+New sentences go into `00_English.ini` with `tests/sync_words.py`.
 
 One emulator: `os/build.sh emulators <name>`. Its source is pinned in `emulators/sources.tsv`, how it is built is in
 `emulators/recipes/`, what we changed is in `emulators/patches/`.

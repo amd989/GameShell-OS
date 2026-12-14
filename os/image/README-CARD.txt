@@ -23,6 +23,11 @@ Saved states of 0.5 do not work any more.
 Some games need a file of their console, which we may not include; the list of games says which one (coleco.rom, for
 example). Put it into "bios".
 
+More for the drive GAMES:
+  A picture for a game: <name of the game>.png or .jpg beside it.    Another name: a text file <game>.alias
+  Skins of ClockworkOS 0.5: their folders into "skins". Then Settings, Theme Manager.
+A computer at the USB port finds the GameShell at 192.168.10.1 (Windows 11, macOS, Linux).
+
 This card may never be sold: several of the emulators on it may only be passed on free of charge. Who made them and
 where their source is: /usr/share/doc/gs-emu-*/copyright
 
