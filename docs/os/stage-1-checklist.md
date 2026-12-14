@@ -1,58 +1,36 @@
 # Stage 1 checklist
 
-For the owner of the GameShell, about half an hour. This image is the base system with a test menu; games and the
-launcher come later. Answer yes or no, and write down anything odd.
+This image is the base system with a test menu. Games and the launcher come later.
 
-You need: a spare card (**everything on it is erased**), a computer, headphones with a plain plug (2 rings, no
-microphone), an HDMI cable and a TV or monitor.
+## For the owner: what nobody has tried yet (about 10 minutes)
 
-## 1. The card
+Screen, buttons, speaker, headphones, TV, power button and sleep were tested on this GameShell already and are not
+repeated here (results: `stage-1-findings.md`). What is left is the image itself, as somebody else would get it.
 
-1. Write `gameshell-os.img.xz` to the spare card with balenaEtcher or Raspberry Pi Imager. Keep your 0.5 card as it is.
-2. Take the card out and put it back in. Windows shows a drive with `wifi.txt` and `ssh-key.txt`. Fill in both.
-3. Put the card into the GameShell and press the power button. The first start takes longer, because it prepares the card.
+1. Put the card from the GameShell into the computer. Copy `wifi.txt`, `ssh-key.txt` and `bcm43438a1.hcd` from its small
+   drive to the desktop.
+2. Write `gameshell-os.img.xz` to the card with balenaEtcher or Raspberry Pi Imager. The system on it is replaced. Take
+   the card out, put it back in, and copy the three files back to the small drive.
+3. Put the card into the GameShell and press the power button.
 
 | | Yes / no |
 | --- | --- |
-| The test menu comes up by itself | |
-| How many seconds from pressing power to the menu, on the **second** start? | |
+| The test menu comes up by itself, and the top line shows a Wi-Fi address after a while | |
+| Pull the USB power without shutting down, three times: it starts again every time | |
+| Shut down, card into the computer: Windows opens the drive `GAMES` without asking to format it | |
 
-## 2. Screen, buttons, sound
+## For any other GameShell
+
+The three lines above, and:
 
 | | Yes / no |
 | --- | --- |
 | The picture is steady: no flicker, no rolling lines | |
-| Every button shows up in the menu's button test (LK3 only together with another button) | |
-| The speaker plays the test sound | |
-| With the plain headphones in, the speaker is silent and the headphones play | |
-| With the headphones out, the speaker plays again | |
-
-Headphones **with** a microphone do not silence the speaker. That is known; the launcher gets a switch for it.
-
-## 3. TV
-
-Plug the HDMI cable in, then restart.
-
-| | Yes / no |
-| --- | --- |
-| The menu is on the TV and readable | |
-| With the cable out and after a restart, the menu is back on the built-in screen | |
-
-Sound over HDMI does not work yet. It comes in stage 4.
-
-## 4. Power and Wi-Fi
-
-| | Yes / no |
-| --- | --- |
+| Every button shows up in the menu's button test (LK3 and SHIFT only together with another button) | |
+| The speaker plays the test sound; with headphones in it is silent and they play; with them out it plays again | |
+| HDMI cable in, restart: the menu is on the TV. Cable out, restart: it is back on the built-in screen | |
 | A short press on the power button shuts down, the next one starts again | |
 | Wi-Fi is connected again after a restart, without doing anything | |
-| Pull the USB power without shutting down, three times: it starts again every time | |
 
-## 5. The games drive
-
-Shut down, put the card into the computer.
-
-| | Yes / no |
-| --- | --- |
-| Windows opens the drive `GAMES` without asking to format it | |
-| Copy any file to it. Back in the GameShell, the file is there | |
+Known: headphones with a microphone (3 rings on the plug) do not silence the speaker, and there is no sound over HDMI
+yet. If the card was used with GameShell OS before, the games on it are kept.

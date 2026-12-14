@@ -61,7 +61,8 @@ GameShell. Packets that waited over 0.2 s:
   Every minute with it was better than every minute without. The waits get shorter, they do not vanish, and nobody has
   listened yet. Idle minutes without it had also been clean on another day (0 above), so these are not fixed numbers.
   The kernel loads it as `brcm/BCM43430A1.hcd` and then reports `BCM43438A1 26MHz AP6212A1_CL1`, build 0106. Not in our
-  image: no right to pass it on found yet.
+  image: no right to pass it on found yet. Instead, whoever has a 0.5 card can copy it to the first part of the new
+  card; gs-base 0.1.5 uses it from the next start on (tried on the device, also taking it away again).
 - To do when Bluetooth gets its settings screen: try changes in turns (A, B, A, B), several times each. Candidates: the
   three lines, no looking for networks while sound plays, both together with the patch file.
   0.5 cannot be compared: it has no Bluetooth sound. Its card does have the patch file.
@@ -74,11 +75,11 @@ is without waiting for screen or sound (4,800 less 600): what is above 60 there 
 
 | System | Game (emulator) | 0.5, normal | 0.5, flat out | New system, normal | New system, flat out |
 | --- | --- | --- | --- | --- | --- |
-| Super Nintendo | Chrono Trigger (snes9x2005_plus) | 63.0 | 81.4 | stage 2 | |
-| Super Nintendo | Yoshi's Island (snes9x2005_plus) | 59.5 | 71.7 | stage 2 | |
-| Game Boy Advance | Castlevania: Aria of Sorrow (mGBA) | **43.9** | 46.6 | 57.8 | 88.7 |
-| Game Boy Advance | Golden Sun: The Lost Age (mGBA) | **47.4** | 47.4 | 59.6 | 86.5 |
-| Game Gear | Sailor Moon S (Gearsystem) | 78.4 | 79.0 | stage 2 | |
+| Super Nintendo | game A (snes9x2005_plus) | 63.0 | 81.4 | stage 2 | |
+| Super Nintendo | game B, with the Super FX 2 chip (snes9x2005_plus) | 59.5 | 71.7 | stage 2 | |
+| Game Boy Advance | game C (mGBA) | **43.9** | 46.6 | 57.8 | 88.7 |
+| Game Boy Advance | game D (mGBA) | **47.4** | 47.4 | 59.6 | 86.5 |
+| Game Gear | game E (Gearsystem) | 78.4 | 79.0 | stage 2 | |
 
 - New system: Debian's RetroArch 1.20.0 and mGBA 0.10.5, same games, same length. "Flat out" draws no picture there,
   because the screen always waits for its turn; so it shows the emulator's own spare speed and is not the same test as
@@ -87,7 +88,7 @@ is without waiting for screen or sound (4,800 less 600): what is above 60 there 
   numbers as the least to reach.
 - Game Boy Advance with mGBA is too slow on 0.5 (a game needs 60). The Game Gear game runs too fast: 0.5 does not hold
   it at 60. Neither is something to copy.
-- The owner's card has games for Super Nintendo, Game Boy Advance and Game Gear. The other Retro Games entries are empty.
+- Only these three systems could be compared.
 
 | | 0.5 | New system |
 | --- | --- | --- |

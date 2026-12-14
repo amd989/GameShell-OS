@@ -25,6 +25,6 @@ Versions and checksums of everything that is downloaded are in `versions.env`.
 
 ## Credits
 
-Device tree base, U-Boot settings and Wi-Fi settings: [PSPExp](https://github.com/pleft/PSPExp) (MIT).
+Device tree base, U-Boot settings and Wi-Fi settings: [PSPExp](https://github.com/pleft/PSPExp) (MIT, `LICENSES/PSPExp-MIT.txt`).
 Panel registers, timings and backlight protocol: ClockworkPi's 5.15 patches ([`Code/Kernel/v0.6`](https://github.com/clockworkpi/GameShell/tree/main/Code/Kernel/v0.6) in their GameShell repository).
 Flicker fix: javelinface's D.E.O.T. kernel.
