@@ -1,0 +1,23 @@
+Do not hold up every sound for 0.7 seconds.
+
+The driver switched the amplifier on and then slept for 700 ms before the first sample was played. The program that
+opened the sound chip waited with it: games started later, and a sound of a menu came 0.7 seconds after the button.
+The amplifier now gets a short moment and finishes rising while the first samples already play.
+
+--- a/sound/soc/sunxi/sun8i-codec-analog.c
++++ b/sound/soc/sunxi/sun8i-codec-analog.c
+@@ -353,11 +353,10 @@
+ 					      BIT(SUN8I_ADDA_PAEN_HP_CTRL_HPPAEN),
+ 					      BIT(SUN8I_ADDA_PAEN_HP_CTRL_HPPAEN));
+ 		/*
+-		 * Need a delay to have the amplifier up. 700ms seems the best
+-		 * compromise between the time to let the amplifier up and the
+-		 * time not to feel this delay while playing a sound.
++		 * The amplifier needs a while to come up. Let it do so while
++		 * the first samples play, rather than making everybody wait.
+ 		 */
+-		msleep(700);
++		msleep(30);
+ 	} else if (SND_SOC_DAPM_EVENT_OFF(event)) {
+ 		snd_soc_component_update_bits(component, SUN8I_ADDA_PAEN_HP_CTRL,
+ 					      BIT(SUN8I_ADDA_PAEN_HP_CTRL_HPPAEN),

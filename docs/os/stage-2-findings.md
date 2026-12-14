@@ -33,7 +33,8 @@ Amiga there was only an empty disk (the free system ROM starts and waits for one
 | gpSP+ saved beside the game | It looks there when there is no save yet, and stays there. 0.5's did the same | Saves in `saves`; old ones are found and copied |
 | UAE+ did not end, about one time in ten | Stuck while the 3D driver was being closed | Ends directly once everything is written: 30 of 30 |
 | MENU had to be pressed twice | New default in RetroArch. Found by comparing all its settings with 0.5's | Once, as on 0.5 |
-| The first game after a start took 16 s | 150 MB of libraries are read from the card | Read in the background after the list appears: 4.5 s |
+| The first game after a start took 16 s | 150 MB of libraries are read from the card | Read in the background once the list is there |
+| Every start of a game waited 0.7 s more | The sound driver slept that long after switching the amplifier on | Kernel gs9 waits 0.03 s; the amplifier comes up while the first samples play |
 
 ### Speed
 
@@ -61,6 +62,26 @@ A console makes 60. Values a little above or below come from how the start of a 
 
 The standalone emulators, new pictures on the screen a second (`frames.py`): PocketSNES+ 58.2 (A), gpSP+ 59.5 (C and D),
 Pcsx+ 59.8 (240p Test Suite), UAE+ 59.7, mupen64+ 40 (Kumi-Daiko Beatoff).
+
+### From the button to the sound
+
+| | 0.5 | New system |
+| --- | --- | --- |
+| First game after switching on | 3.0 s | 2.6 s (NES), 3.0 s (Game Boy Advance) |
+| The same again | 1.4 s | 2.1 to 2.7 s |
+
+0.5 was timed from starting the program (mGBA), the new system from pressing the button in the list, about a minute after
+switching on. Starting again is about a second slower than on 0.5; most of what is left is loading the 3D driver.
+
+### What the old card showed
+
+- 0.5 fetched most emulators when they were first used. On the owner's card only mGBA, snes9x2005_plus, Gearsystem and
+  PocketSNES were there, so the speed of Nintendo 64, PlayStation and the others could not be compared.
+- The buttons of mupen64plus and pcsx were read from it and taken over. C left and C right were on keys the keypad does
+  not have; they are on LK4 and Shift+LK4 now.
+- No BIOS files.
+- RetroArch kept saves next to the games. PocketSNES, pcsx and mupen64plus kept them in hidden folders; the guide on the
+  card says where, and where to put them.
 
 ### Heat
 
