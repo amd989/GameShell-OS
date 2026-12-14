@@ -135,3 +135,9 @@ CONFIG_HID_SONY=m
 CONFIG_HID_PLAYSTATION=m
 CONFIG_HID_NINTENDO=m
 CONFIG_USB_STORAGE=m
+# a web browser shuts each page in with these (its sandbox); it does not start without
+CONFIG_SYSVIPC=y
+CONFIG_POSIX_MQUEUE=y
+CONFIG_IPC_NS=y
+CONFIG_USER_NS=y
+CONFIG_SECCOMP_FILTER=y
