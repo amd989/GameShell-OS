@@ -13,6 +13,9 @@ Owner's GameShell: AP6212A Wi-Fi/Bluetooth, no working battery. Filled in as the
 | Broken new kernel falls back to the old one | Yes, by itself, 53 s after the restart. Repairing it did not stick at first: `gs-boot-ok` put the old choice back at shutdown. Fixed in gs-base 0.1.2, and break, fall back, repair was repeated on the device |
 | Update over SSH | gs1 to gs3 and gs-base 0.1.1 to 0.1.2, gs1 kept as `prev`. With no TV plugged in, gs3 (which knows HDMI) stays on the screen |
 | Power button | Short press shuts down, next press boots (seen by the owner). No logo yet: stage 3 |
+| The final image on a freshly written card | Starts by itself into the test menu, with Wi-Fi from `wifi.txt` and the Bluetooth patch file from the card (owner, and `gs-log.txt`). `gs-check` all good, 931 of 1000 MB free, 458 MB used on the system part. Games from before the card was written were still there |
+| USB power pulled three times without shutting down | Starts again every time (owner). The log of a start after that: system part recovered by itself, nothing failed |
+| `GAMES` in Windows | Opens without an offer to format it (owner). Windows 11 sees it as exFAT, healthy |
 
 ## Questions that could change the design
 
