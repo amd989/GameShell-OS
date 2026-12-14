@@ -152,6 +152,30 @@ def test_home_that_breaks_ends_the_launcher(tmp_path):
         make(tmp_path, Broken("enter"))
 
 
+# ---- asking the helper
+def test_an_answer_belongs_to_the_page_that_asked(home):
+    got, late = [], []
+    home.helper.ask = lambda do, then, **a: late.append(then)
+    home.push(ListPage("Setting List", rows(3)))
+    home.do("brightness", got.append, to=3)
+    late[-1]({"ok": True, "value": 3})
+    assert got == [3]
+    home.do("brightness", got.append)
+    late[-1]({"ok": False, "error": "It is raining."})
+    assert home.message == "It is raining." and got == [3]
+    home.message = ""
+    home.do("brightness", got.append)
+    home.press(B)
+    late[-1]({"ok": True, "value": 9})
+    assert got == [3] and not home.message
+
+
+def test_an_answer_that_breaks_its_page(home):
+    home.push(ListPage("Setting List", rows(3)))
+    home.do("brightness", lambda v: 1 / 0)
+    assert home.page is home.home and "did not work" in home.message
+
+
 # ---- messages and questions
 def test_a_message_takes_one_press(home):
     home.say("Something")

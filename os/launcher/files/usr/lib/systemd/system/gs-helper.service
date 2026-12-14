@@ -1,0 +1,15 @@
+[Unit]
+Description=Brightness, volume keys, power light and settings for the launcher
+After=gs-sound.service
+# the list of games works without it, so nothing waits for it
+
+[Service]
+ExecStart=/usr/sbin/gs-helper
+RuntimeDirectory=gs-helper
+StateDirectory=gameshell
+Restart=always
+RestartSec=1
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

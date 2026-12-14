@@ -44,5 +44,6 @@ def user_config(home, template):
 
 def run_config(save_dir, state_dir, bios, layout):
     lines = dict(savefile_directory=save_dir, savestate_directory=state_dir, system_directory=bios)
+    lines.update(input_volume_up="nul", input_volume_down="nul")         # gs-helper has these keys, or they would count twice
     lines.update(("input_player1_" + button, key) for button, key in LAYOUTS[layout].items())
     return "".join('%s = "%s"\n' % l for l in lines.items())

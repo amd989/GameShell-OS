@@ -7,7 +7,7 @@ from conftest import SRC
 from gsgames.settings import LAYOUTS, layout, run_config, set_layout, user_config
 
 TEMPLATE = SRC / "games/files/usr/share/gameshell/retroarch.cfg"
-KEPT = {"input_exit_emulator": "escape", "input_menu_toggle": "backspace", "input_volume_up": "add", "input_volume_down": "subtract"}
+KEPT = {"input_exit_emulator": "escape", "input_menu_toggle": "backspace"}
 # the keypad's keys, as RetroArch calls them
 KEYPAD = {"up", "down", "left", "right", "j", "k", "u", "i", "enter", "space", "escape", "h", "y", "o", "l",
           "backspace", "add", "subtract", "home", "end", "pageup", "pagedown"}
@@ -106,3 +106,9 @@ def test_one_place_decides_about_sound():
     conf = (SRC / "games/files/etc/asound.conf").read_text()
     r = subprocess.run(["grep", "-c", "^pcm.!default", "-"], input=conf, capture_output=True, text=True)
     assert r.stdout.strip() == "1" and "hw:0,0" in conf
+
+
+def test_volume_keys_belong_to_the_helper(tmp_path):
+    """RetroArch would count them a second time. Also when the player's own settings still have them."""
+    lines = run_config(tmp_path, tmp_path, tmp_path, "xbox").splitlines()
+    assert 'input_volume_up = "nul"' in lines and 'input_volume_down = "nul"' in lines

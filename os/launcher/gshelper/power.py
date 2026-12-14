@@ -1,0 +1,96 @@
+"""Battery, power light, airplane mode, switching off."""
+import asyncio
+import subprocess
+import time
+from pathlib import Path
+
+from gshelper.server import Bool, OneOf, command
+
+EMPTY, LOW = 2, (10, 5)                             # percent. 0.5 switched off below 2, without a word
+
+
+def _run(*cmd):
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+
+
+class Power:
+    def __init__(self, state, root=Path("/"), run=_run):
+        self.root, self.run, self.tell = root, run, lambda e: None
+        self.mode, self.urgent, self.warned, self.shown = "on", False, 100, None
+
+    def _read(self, name, default=""):
+        try:
+            return (self.root / name).read_text().strip()
+        except OSError:
+            return default
+
+    @command("battery")
+    def battery(self):
+        b = "sys/class/power_supply/axp20x-"
+        usb, there = self._read(b + "usb/online") == "1", self._read(b + "battery/present") == "1"
+        capacity = self._read(b + "battery/capacity")
+        return {"battery": int(capacity) if there and capacity.isdigit() else None,
+                "charging": there and self._read(b + "battery/status") == "Charging", "usb": usb}
+
+    def look(self):
+        """Every few seconds: is the battery running out?"""
+        b = self.battery()
+        if b["battery"] is None or b["charging"]:
+            self.urgent, self.warned = False, 100
+            return
+        step = min((s for s in LOW if b["battery"] < s), default=100)
+        self.urgent = step < 100
+        if step < self.warned:
+            self.tell({"event": "battery-low", "value": step})
+        self.warned = step
+        if b["battery"] <= EMPTY:
+            self.power("off")
+
+    @command("power", to=OneOf("off", "reboot"))
+    def power(self, to):
+        self.run("systemctl", "poweroff" if to == "off" else "reboot")
+        return to
+
+    # ---- the green light
+    @command("light", to=OneOf("on", "off", "blink"))
+    def light(self, to):
+        self.mode = to
+        return to
+
+    def alone(self):
+        self.mode = "on"
+
+    def lit(self, t):
+        """Is the light on at this moment? A slow blink: the screen is off. A fast one: the battery is nearly empty."""
+        if self.urgent:
+            return t % 0.5 < 0.25
+        return self.mode == "on" or self.mode == "blink" and t % 2 < 0.4
+
+    def _show(self, on):
+        if on != self.shown:
+            self.shown = on
+            for f in (self.root / "sys/class/leds").glob("*power/brightness"):
+                try:
+                    f.write_text(str(int(on)))
+                except OSError:
+                    pass
+
+    async def run_light(self):
+        while True:
+            self._show(self.lit(time.monotonic()))
+            await asyncio.sleep(1.0 if self.mode != "blink" and not self.urgent else 0.1)
+
+    async def run_battery(self):
+        while True:
+            self.look()
+            await asyncio.sleep(10)
+
+    # ---- radio
+    @command("airplane", to=Bool)
+    def airplane(self, to=None):
+        radios = [f.parent for f in (self.root / "sys/class/rfkill").glob("rfkill*/soft")]
+        if to is not None:
+            for r in radios:
+                (r / "soft").write_text(str(int(to)))
+        wifi = [r for r in radios if (r / "type").read_text().strip() == "wlan"] or radios
+        return bool(wifi) and all((r / "soft").read_text().strip() == "1" for r in wifi)

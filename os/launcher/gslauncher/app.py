@@ -69,12 +69,15 @@ class App:
 
     def _call(self, page, what, *args):
         """A page that breaks is closed, with a sentence. Only Home has to work: without it the plain list takes over."""
+        return self._guarded(page, lambda *a: getattr(page, what)(*a), *args)
+
+    def _guarded(self, page, f, *args):
         try:
-            return getattr(page, what)(*args)
+            return f(*args)
         except Exception:
             if page is self.home:
                 raise
-            log.exception("%s: %s", type(page).__name__, what)
+            log.exception("%s", type(page).__name__)
             if page in self.pages:
                 del self.pages[self.pages.index(page):]
             self.dirty = True
@@ -92,6 +95,21 @@ class App:
 
     def show_volume(self, level):
         self.loud, self.dirty = (level, self.now + 1.5), True
+
+    def do(self, name, then=None, **args):
+        """Asks the helper. then(value) is called when it worked; what went wrong is said. Both only while the page that
+        asked is still there."""
+        page = self.page
+
+        def answered(a):
+            if page in self.pages:
+                self.dirty = True
+                if a["ok"]:
+                    if then:
+                        self._guarded(page, then, a["value"])
+                else:
+                    self.say(a["error"])
+        self.helper.ask(name, answered, **args)
 
     # ---- one round
     def button(self, raw):
@@ -141,6 +159,8 @@ class App:
 
     def report(self, event):
         kind = event.get("event")
+        if kind == "connected":
+            self.helper.ask("status", lambda a: self.report({"event": "status", **(a["value"] or {})}) if a["ok"] else None)
         if kind == "status":
             for name in ("battery", "charging", "volume", "wifi", "bluetooth", "airplane"):
                 if name in event and getattr(self.status, name) != event[name]:
