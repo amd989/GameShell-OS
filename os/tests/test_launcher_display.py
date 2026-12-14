@@ -126,6 +126,36 @@ def test_somebody_else_can_wake_it(keys):
     assert keys.get(2, also=[r]) == [] and time.monotonic() - t < 1
 
 
+def test_right_after_the_start_the_keypad_is_looked_for_often(tmp_path):
+    """The launcher starts before the system has set up its devices."""
+    there = []
+    k = Keys(lambda: there)
+    k.open()
+    late = Pad(tmp_path / "late")
+    there.append(late.path)
+    end = time.monotonic() + 1
+    while not k.fds and time.monotonic() < end:
+        k.get(0.05)
+    assert k.fds and time.monotonic() < end - 0.4
+    k.close()
+
+
+def test_a_display_that_may_not_be_used_yet(tmp_path, monkeypatch):
+    """At the start it belongs to root until udev has given it to the group "video"."""
+    from gslauncher import display
+    (tmp_path / "card1-DPI-1").mkdir(), (tmp_path / "card1-DPI-1/status").write_text("connected\n")
+    allowed = []
+    monkeypatch.setattr(display, "DRM", tmp_path)
+    monkeypatch.setattr(display.os, "access", lambda path, how: allowed.append(path) or len(allowed) > 2)
+    monkeypatch.setattr(display.os, "open", lambda path, how: (_ for _ in ()).throw(FileNotFoundError(path)))
+    with pytest.raises(FileNotFoundError):
+        display.Screen()
+    assert allowed == ["/dev/dri/card1"] * 3
+    monkeypatch.setattr(display.os, "access", lambda *a: False)
+    with pytest.raises(OSError, match="display"):
+        display.Screen(wait=0.1)
+
+
 def test_half_an_event(keys, pad):
     os.write(pad.fd, b"\0" * 5)
     keys.get(0.02)

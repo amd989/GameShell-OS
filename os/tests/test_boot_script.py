@@ -89,6 +89,20 @@ def test_a_kernel_that_cannot_be_loaded_starts_over(tmp_path):
     assert (SRC / "uboot/boot.cmd").read_text().split(END)[1].split() == ['"', "sleep", "3", "reset"]
 
 
+def test_the_start_is_quiet(tmp_path):
+    """No text over the logo: it goes to the serial port, and little of it, because that port is slow."""
+    line = next(l for l in boot(make(tmp_path, {"new"}), tmp_path).splitlines() if l.startswith("gs: console="))
+    words = line.split()[1:]
+    assert "console=tty1" not in words and "console=ttyS0,115200n8" in words and "quiet" in words
+    assert words.index("loglevel=5") > words.index("quiet")             # at 4 and below the kernel leaves its logo out
+    assert "fbcon=logo-pos:center" in words and "fbcon=logo-count:1" in words and "vt.global_cursor_default=0" in words
+
+
+def test_text_can_be_had_back(tmp_path):
+    line = next(l for l in boot(make(tmp_path, {"new"}, "extra=console=tty1 loglevel=7\r\n"), tmp_path).splitlines() if l.startswith("gs: console="))
+    assert line.split()[-2:] == ["console=tty1", "loglevel=7"]          # the last one counts
+
+
 def test_extra_and_dclk_reach_the_command_line(tmp_path):
     out = boot(make(tmp_path, {"new"}, "dclk=12\r\nextra=foo=1 bar\r\n"), tmp_path)
     assert "sun4i_tcon.dclk_min_div=12 " in out and "foo=1 bar" in out

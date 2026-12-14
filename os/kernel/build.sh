@@ -23,6 +23,8 @@ cd linux-$K
 install -m 644 /src/kernel/drivers/panel-clockwork-cpi3.c drivers/gpu/drm/panel/
 install -m 644 /src/kernel/drivers/ocp8178_bl.c drivers/video/backlight/
 install -m 644 /src/kernel/dts/*.dts arch/arm/boot/dts/allwinner/
+python3 /src/kernel/logo.py /src/launcher/files/usr/share/gameshell/skins/default/wallpaper/loading.png /tmp/logo.ppm
+cmp -s /tmp/logo.ppm drivers/video/logo/logo_linux_clut224.ppm || cp /tmp/logo.ppm drivers/video/logo/logo_linux_clut224.ppm
 
 M="make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- KBUILD_BUILD_USER=gameshell KBUILD_BUILD_HOST=docker -j$JOBS"
 $M sunxi_defconfig >/dev/null

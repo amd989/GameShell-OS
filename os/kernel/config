@@ -122,6 +122,15 @@ CONFIG_CONFIGFS_FS=y
 CONFIG_USB_CONFIGFS=m
 CONFIG_USB_CONFIGFS_ECM=y
 CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_CONFIGFS_NCM=y
+# the picture while starting; kernel/build.sh puts ours in the place of the penguin
+CONFIG_LOGO=y
+CONFIG_LOGO_LINUX_CLUT224=y
+# CONFIG_LOGO_LINUX_MONO is not set
+# CONFIG_LOGO_LINUX_VGA16 is not set
+# Random numbers: this chip has no source of them, so the kernel collects one bit at each tick, and needs 256 before it
+# answers. At 100 ticks a second every program that asked during the start waited 2.6 s.
+CONFIG_HZ_1000=y
 # power light, key remapping, game controllers (Bluetooth, or USB through an adapter)
 CONFIG_LEDS_CLASS_MULTICOLOR=y
 CONFIG_LEDS_GPIO=y

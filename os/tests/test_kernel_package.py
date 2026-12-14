@@ -4,12 +4,16 @@ from conftest import RELEASE, run
 
 WANTED = ["SUN4I_GPADC", "EXFAT_FS", "ZRAM", "INPUT_UINPUT", "USB_CONFIGFS", "USB_CONFIGFS_ECM",
           "USB_CONFIGFS_RNDIS", "DRM_ITE_IT66121", "DRM_DISPLAY_CONNECTOR", "I2C_CHARDEV", "LEDS_TRIGGER_TIMER",
-          "USER_NS", "IPC_NS", "SECCOMP_FILTER", "SYSVIPC", "POSIX_MQUEUE"]
+          "USER_NS", "IPC_NS", "SECCOMP_FILTER", "LOGO_LINUX_CLUT224", "USB_CONFIGFS_NCM", "HZ_1000", "SYSVIPC", "POSIX_MQUEUE"]
 
 
 def test_kernel_options(kernel_config):
     missing = [o for o in WANTED if kernel_config.get("CONFIG_" + o) not in ("y", "m")]
     assert missing == []
+
+
+def test_one_logo_only(kernel_config):
+    assert [o for o in ("LOGO_LINUX_MONO", "LOGO_LINUX_VGA16") if kernel_config.get("CONFIG_" + o)] == []
 
 
 def test_two_kernels_can_coexist(kernel_deb):

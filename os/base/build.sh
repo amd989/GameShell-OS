@@ -31,6 +31,7 @@ cat > $P/DEBIAN/postinst <<C
 #!/bin/sh
 set -e
 if [ "\$1" = configure ]; then
+	python3 -m compileall -q /usr/lib/python3/dist-packages/gsbase || true
 	# our kernel trusts the upstream signature on the Wi-Fi country rules, not Debian's
 	update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstream >/dev/null
 	python3 -c "from gsbase import bootstate; bootstate.main_script()"
@@ -40,5 +41,6 @@ if [ "\$1" = configure ]; then
 fi
 C
 chmod 755 $P/DEBIAN/postinst
+printf '#!/bin/sh\nrm -rf %s\n' "/usr/lib/python3/dist-packages/gsbase/__pycache__" > $P/DEBIAN/prerm; chmod 755 $P/DEBIAN/prerm		# what Python stored there
 rm -f /out/packages/gs-base_*.deb
 dpkg-deb --root-owner-group -b $P /out/packages/gs-base_${BASE_VERSION}_all.deb

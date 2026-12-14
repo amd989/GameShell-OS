@@ -8,6 +8,7 @@ cp -r /src/launcher/files/. $P/
 for m in gslauncher gshelper; do (cd /src/launcher; find $m -name '*.py' | cpio -pdm --quiet $P/$L); done
 find $P -type d -exec chmod 755 {} +; find $P -type f -exec chmod 644 {} +
 chmod 755 $P/usr/bin/* $P/usr/sbin/*
+echo $LAUNCHER_VERSION > $P/usr/share/gameshell/launcher-version
 { echo "GameShell OS launcher, GPL-3.0. Pictures and translations from ClockworkPi's launcher, GPL-3.0:"; echo "https://github.com/clockworkpi/launcher, commit e15f615."; echo; cat /licenses/OFL-1.1.txt; } > $P/usr/share/doc/gs-launcher/copyright
 cat > $P/DEBIAN/control <<C
 Package: gs-launcher
@@ -23,5 +24,6 @@ Description: GameShell OS launcher
 C
 cp /src/launcher/postinst $P/DEBIAN/postinst
 chmod 755 $P/DEBIAN/postinst
+printf '#!/bin/sh\nrm -rf %s\n' "/usr/lib/python3/dist-packages/gslauncher/__pycache__ /usr/lib/python3/dist-packages/gslauncher/pages/__pycache__ /usr/lib/python3/dist-packages/gshelper/__pycache__" > $P/DEBIAN/prerm; chmod 755 $P/DEBIAN/prerm		# what Python stored there
 rm -f /out/packages/gs-launcher_*.deb
 dpkg-deb --root-owner-group -b $P /out/packages/gs-launcher_${LAUNCHER_VERSION}_all.deb

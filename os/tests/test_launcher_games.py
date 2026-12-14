@@ -7,7 +7,7 @@ import stat
 import pytest
 
 from launcher_kit import A, B, RIGHT, make
-from conftest import SRC
+from conftest import OUT, SRC, run
 from gsgames import play
 from gsgames.play import Outcome
 from gslauncher import main, menu
@@ -134,11 +134,24 @@ def unit(name):
 
 def test_units():
     u = unit("gs-launcher.service")
-    for line in ("User=cpi", "Restart=always", "StartLimitBurst=3", "StartLimitIntervalSec=60", "OnFailure=gs-list.service", "Type=notify", "WatchdogSec=20"):
+    for line in ("User=cpi", "Restart=always", "StartLimitBurst=3", "StartLimitIntervalSec=60", "OnFailure=gs-list.service", "Type=notify", "WatchdogSec=20",
+                 "DefaultDependencies=no", "WantedBy=sysinit.target", "Conflicts=shutdown.target"):
         assert line in u, line
     assert "PAMName" not in "\n".join(l for l in u.splitlines() if not l.startswith("#"))          # stage 2, decision 3
     after = " ".join(l for l in u.splitlines() if l.startswith(("After", "Wants", "Requires")))
     for slow in ("network", "gs-card", "gs-setup", "gs-sound", "bluetooth"):
         assert slow not in after
+    assert "data.mount" in after            # only for the way down: the save of a running game is written before that part goes
     listing = (SRC / "games/files/usr/lib/systemd/system/gs-list.service").read_text()
     assert "[Install]" not in listing and "gs-launcher.service" in listing.split("Conflicts=")[1].splitlines()[0]
+
+
+@pytest.mark.parametrize("package", ["base", "games", "launcher"])
+def test_python_is_translated_once(tmp_path, package):
+    """Python may not store it later: the files belong to root. Then every start translates everything again."""
+    built = sorted((OUT / "packages").glob("gs-%s_*.deb" % package))
+    if not built:
+        pytest.skip("no packages yet")
+    run("dpkg-deb", "-e", built[0], tmp_path)
+    assert "py_compile" in (tmp_path / "postinst").read_text() or "compileall" in (tmp_path / "postinst").read_text()
+    assert "__pycache__" in (tmp_path / "prerm").read_text()

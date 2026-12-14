@@ -1,7 +1,8 @@
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-	systemctl enable gs-helper.service gs-launcher.service >/dev/null 2>&1 || true
+	python3 -m compileall -q /usr/lib/python3/dist-packages/gslauncher /usr/lib/python3/dist-packages/gshelper || true
+	systemctl reenable gs-helper.service gs-launcher.service >/dev/null 2>&1 || true
 	if [ -d "$DPKG_ROOT/run/systemd/system" ]; then
 		systemctl daemon-reload
 		systemctl restart gs-helper.service || true

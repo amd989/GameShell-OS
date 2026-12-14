@@ -35,7 +35,9 @@ if test -e ${part} kernel/${use}/hdmi.dtb; then
 fi
 
 # fsck.repair: nobody can answer questions here, and without it a damaged system part ends in a locked rescue shell
-setenv bootargs console=ttyS0,115200n8 console=tty1 root=PARTUUID=4753364b-02 rootfstype=ext4 rootwait fsck.repair=yes panic=10 cma=64M fbcon=font:6x8 sun4i_tcon.dclk_min_div=${dclk} drm_kms_helper.drm_fbdev_overalloc=200 gs.kernel=${use} gs.video=${show} ${extra}
+# The kernel shows its logo, and what it has to say goes to the serial port. To see it on the screen instead, write
+# extra=console=tty1 loglevel=7 into gs.txt. (5: warnings. With 4 or less the kernel would leave the logo out.)
+setenv bootargs console=ttyS0,115200n8 quiet loglevel=5 vt.global_cursor_default=0 fbcon=logo-pos:center fbcon=logo-count:1 root=PARTUUID=4753364b-02 rootfstype=ext4 rootwait fsck.repair=yes panic=10 cma=64M fbcon=font:6x8 sun4i_tcon.dclk_min_div=${dclk} drm_kms_helper.drm_fbdev_overalloc=200 gs.kernel=${use} gs.video=${show} ${extra}
 echo "gs: kernel=${use}"
 echo "gs: ${bootargs}"
 echo "gs: tree=kernel/${use}/${show}.dtb"

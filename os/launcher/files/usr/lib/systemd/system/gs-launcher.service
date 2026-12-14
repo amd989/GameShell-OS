@@ -2,7 +2,14 @@
 Description=The launcher
 Conflicts=gs-list.service gs-test.service getty@tty1.service
 Wants=gs-helper.service
-# Network, sound, Bluetooth and the games part come later than the menu, and it does not wait for them.
+# One of the very first programs: it loads while systemd still sets up the rest, and waits for the display by itself.
+# Network, sound, Bluetooth and the games part all come later than the menu.
+DefaultDependencies=no
+After=systemd-journald.socket
+Conflicts=shutdown.target
+Before=shutdown.target
+# This one is for switching off: a running game writes its save before the games part is taken away.
+After=data.mount
 # Three starts within a minute: it cannot run. Then the plain list takes over.
 StartLimitIntervalSec=60
 StartLimitBurst=3
@@ -28,4 +35,4 @@ Restart=always
 RestartSec=1
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=sysinit.target

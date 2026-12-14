@@ -25,5 +25,6 @@ Description: GameShell OS games
 C
 cp /src/games/postinst $P/DEBIAN/postinst
 chmod 755 $P/DEBIAN/postinst
+printf '#!/bin/sh\nrm -rf %s\n' "/usr/lib/python3/dist-packages/gsgames/__pycache__" > $P/DEBIAN/prerm; chmod 755 $P/DEBIAN/prerm		# what Python stored there
 rm -f /out/packages/gs-games_*.deb
 dpkg-deb --root-owner-group -b $P /out/packages/gs-games_${GAMES_VERSION}_all.deb

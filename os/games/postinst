@@ -9,6 +9,7 @@ if [ "$1" = configure ]; then
 		mkdir -p "$H/apps/emulators"; ln -s /data/bios "$H/apps/emulators/bios"
 		chown -h --reference="$H" "$H/apps" "$H/apps/emulators" "$H/apps/emulators/bios"
 	fi
+	python3 -m compileall -q /usr/lib/python3/dist-packages/gsgames || true
 	systemctl enable gs-warm.service >/dev/null 2>&1 || true
 	rm -f "$R/etc/systemd/system/multi-user.target.wants/gs-list.service"	# before there was a launcher, the list was started
 	if [ -d "$R/run/systemd/system" ]; then
