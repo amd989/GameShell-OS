@@ -1,8 +1,13 @@
 """System updates: Debian's and ours, through apt. Nothing is ever asked; changed settings files are kept."""
+import contextlib
+import io
+import json
 import os
 import re
 import subprocess
-import sys
+import tempfile
+import threading
+from pathlib import Path
 
 ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8")
 APT = ["apt-get", "-y", "-q", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
@@ -10,10 +15,34 @@ APT = ["apt-get", "-y", "-q", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dp
 OFFLINE = re.compile(r"Could not resolve|Temporary failure resolving|Could not connect|Network is unreachable|Connection timed out")
 UNTRUSTED = re.compile(r"NO_PUBKEY|BADSIG|not signed|Sub-process /usr/bin/sqv|signature|Missing key|not trusted", re.I)
 
+FULL = re.compile(r"enough free space|No space left")
+STATE = Path("/run/gs-update/state.json")           # for the launcher, see Teller
+NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
+
 
 def source(uri, suite, key):
     """The apt source for our packages, accepted only with this one key."""
     return "Types: deb\nURIs: %s\nSuites: %s\nComponents: main\nSigned-By: %s\n" % (uri, suite, key)
+
+
+class Teller:
+    """How far it is, for the launcher: {"phase": "looking", "loading" or "installing", "percent": 0 to 100}, and in the end
+    {"phase": "done", "percent": 100, "why": "", "restart": False}. why: "offline", "untrusted", "list", "space" or "half"."""
+    def __init__(self):
+        self.last = None
+
+    def __call__(self, **now):
+        if now == self.last:
+            return
+        self.last = now
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        part = STATE.with_suffix(".part")
+        part.write_text(json.dumps(now))
+        os.replace(part, STATE)
+
+
+def silent(**now):
+    pass
 
 
 def _run(cmd):
@@ -21,52 +50,127 @@ def _run(cmd):
     return r.returncode, r.stdout
 
 
+def _watched(cmd, tell):
+    """As _run, with apt's own reports about its progress: "dlstatus:1:12.5:text" and "pmstatus:package:50.0:text"."""
+    if tell is silent:
+        return _run(cmd)
+    r, w = os.pipe()
+
+    def read():
+        with open(r, errors="replace") as f:
+            for line in f:
+                if m := re.match(r"(dl|pm)status:[^:]*:([0-9.]+):", line):
+                    tell(phase="loading" if m[1] == "dl" else "installing", percent=min(100, int(float(m[2]))))
+    t = threading.Thread(target=read, daemon=True)
+    t.start()
+    with tempfile.TemporaryFile("w+", errors="replace") as out:
+        code = subprocess.run(cmd + ["-o", "APT::Status-Fd=%d" % w], env=ENV, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, pass_fds=(w,)).returncode
+        os.close(w)
+        t.join(2)                                   # not for ever: something that the packages started may hold the other end
+        out.seek(0)
+        return code, out.read()
+
+
 def _refresh():
-    """0, or the exit code after saying what is wrong. (By default apt calls a half-failed refresh a success.)"""
+    """Why the list of updates could not be fetched, or nothing. (By default apt calls a half-failed refresh a success.)"""
     code, out = _run(APT + ["-o", "APT::Update::Error-Mode=any", "update"])
     if code == 0:
-        return 0
+        return ""
     if OFFLINE.search(out):
         print("No connection: check Wi-Fi and try again.")
-        return 2
+        return "offline"
     if UNTRUSTED.search(out):
         print("The update source could not be trusted. Nothing was installed.")
+        why = "untrusted"
     else:
         print("The list of updates could not be fetched. Nothing was installed.")
+        why = "list"
     print(out[-1500:])
-    return 1
+    return why
+
+
+def _planned():
+    """[(package, installed or "", available)]"""
+    out = _run(APT + ["-s", "full-upgrade"])[1]
+    return re.findall(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+)", out, re.M)
 
 
 def check():
     """[(package, installed, available)]"""
     _refresh()
-    out = _run(APT + ["-s", "full-upgrade"])[1]
-    return re.findall(r"^Inst (\S+) \[(\S+)\] \((\S+)", out, re.M)
+    return [p for p in _planned() if p[1]]
 
 
-def install():
-    # whatever an earlier power cut left half done comes first
-    _run(["dpkg", "--force-confdef", "--force-confold", "--configure", "-a"])
-    _run(APT + ["-f", "install"])
-    code = _refresh()
-    if code:
-        return code
-    code, out = _run(APT + ["full-upgrade"])
-    print(out[-3000:])
-    _run(["apt-get", "clean"])
-    print("Up to date." if code == 0 else "The update did not finish. Run it again.")
-    return 0 if code == 0 else 1
+def look():
+    """The same for the launcher, with the size of the download."""
+    why = _refresh()
+    uris = _run(APT + ["--print-uris", "full-upgrade"])[1]
+    return {"why": why, "packages": [p[0] for p in _planned()], "bytes": sum(int(n) for n in re.findall(r"^'\S+' \S+ (\d+) ", uris, re.M))}
+
+
+def _work(tell, *command):
+    """Exit code: 0, 1 it did not work, 2 no connection."""
+    tell(phase="looking", percent=0)
+    why, restart = "half", False
+    try:
+        # whatever an earlier power cut left half done comes first
+        _run(["dpkg", "--force-confdef", "--force-confold", "--configure", "-a"])
+        _run(APT + ["-f", "install"])
+        if command[0] != "remove" and (found := _refresh()):
+            why = found
+            return 2 if why == "offline" else 1
+        restart = command[0] == "full-upgrade" and any(p[0].startswith("gs-kernel") for p in _planned())
+        code, out = _watched(APT + list(command), tell)
+        print(out[-3000:])
+        _run(["apt-get", "clean"])
+        if code == 0:
+            why = ""
+        elif FULL.search(out):
+            why = "space"
+        elif OFFLINE.search(out):
+            why = "offline"
+        return 1 if why else 0
+    finally:
+        tell(phase="done", percent=100, why=why, restart=restart and not why)
+
+
+def install(tell=silent):
+    code = _work(tell, "full-upgrade")
+    if code == 0:
+        print("Up to date.")
+    elif code == 1:
+        print("The update did not finish. Run it again.")
+    return code
+
+
+def add(name, tell=silent):
+    return _work(tell, "install", name)
+
+
+def remove(name, tell=silent):
+    return _work(tell, "remove", name)
 
 
 def main(argv):
+    tell = silent
+    if argv[:1] == ["--tell"]:                      # the launcher started it and wants to know
+        tell, argv = Teller(), argv[1:]
+    good = argv in (["check"], ["check", "--json"], ["install"]) or len(argv) == 2 and argv[0] in ("add", "remove") and NAME.fullmatch(argv[1])
+    if not good:
+        print("usage: gs-update check|install|add <package>|remove <package>")
+        return 2
     if os.geteuid():
         print("gs-update needs root: sudo gs-update")
         return 1
+    if argv == ["check", "--json"]:
+        with contextlib.redirect_stdout(io.StringIO()):
+            found = look()
+        print(json.dumps(found))
+        return 0
     if argv == ["check"]:
         for p in check():
             print("%s %s -> %s" % p)
         return 0
     if argv == ["install"]:
-        return install()
-    print("usage: gs-update check|install")
-    return 2
+        return install(tell)
+    return (add if argv[0] == "add" else remove)(argv[1], tell)

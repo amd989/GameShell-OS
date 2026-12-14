@@ -108,7 +108,7 @@ def command(e, game, home, data):
     if core and not core.exists():
         core = home / "apps/emulators" / core.name          # the player's own
     if core and not core.exists():
-        raise CannotStart("The emulator for this game is not installed (%s)." % name)
+        raise CannotStart("The emulator for this game is not installed (%s). It can be brought back in Settings, Retroarch cores manager." % name)
     if e:
         saves.bring_over(game, target)
     bios = _coleco(data / "bios") if name == "bluemsx" else data / "bios"

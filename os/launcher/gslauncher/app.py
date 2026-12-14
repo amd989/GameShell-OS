@@ -238,6 +238,10 @@ class App:
         if kind == "connected":
             self.helper.ask("wifi-saving", to=self.idle.profile == "supersaving")
             self.helper.ask("status", lambda a: self.report({"event": "status", **(a["value"] or {})}) if a["ok"] else None)
+            self.helper.ask("update-state", lambda a: self.report({"event": "update", **a["value"]}) if a["ok"] and a["value"] else None)
+        if kind == "update":
+            from gslauncher.pages import update         # only then: it costs time at the start
+            update.report(self, event)
         if kind == "status":
             for name in ("battery", "charging", "volume", "wifi", "bluetooth", "airplane"):
                 if name in event and getattr(self.status, name) != event[name]:

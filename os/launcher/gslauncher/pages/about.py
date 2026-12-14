@@ -28,11 +28,15 @@ def facts(root, kernel, launcher):
     return [f for f in found if f[1]]
 
 
+def version():
+    return _read(VERSION).strip() or "?"
+
+
 class About(Page):
     title, hints = "About", {"nav": "Nav", "b": "Back"}
 
     def __init__(self):
-        self.y, self.high, self.rows = 0, 0, facts(Path("/"), os.uname().release, _read(VERSION).strip() or "?")
+        self.y, self.high, self.rows = 0, 0, facts(Path("/"), os.uname().release, version())
 
     def key(self, name):
         if name in ("up", "down"):

@@ -66,7 +66,7 @@ def _unpack(game):
 def start(name, game, home, data, save_dir):
     program, work, bios = PROGRAMS / WHERE[name], home / ".local/share/gameshell" / name, data / "bios"
     if not program.exists():
-        raise CannotStart("The emulator for this game is not installed (%s)." % name)
+        raise CannotStart("The emulator for this game is not installed (%s). It can be brought back in Settings, Retroarch cores manager." % name)
     work.mkdir(parents=True, exist_ok=True)
     if name == "pocketsnes":
         return Start([str(program), str(game)], work, dict(HOME=str(work), GS_SAVE_DIR=str(save_dir)))

@@ -40,6 +40,28 @@ ENTRIES = (
 )
 
 
+DEBIANS = ("nestopia", "mgba", "gambatte")
+
+
+def package(run):
+    """The Debian package an emulator comes in."""
+    kind, name = run.split(":", 1)
+    if name in DEBIANS:
+        return "libretro-" + name
+    return "gs-emu-gpsp-standalone" if run == "alone:gpsp" else "gs-emu-" + name.replace("_", "-")
+
+
+def packages():
+    """{package: [names of the entries that need it]}"""
+    found = {}
+    for e in ENTRIES:
+        for run in (e.run, *e.run_for.values()):
+            names = found.setdefault(package(run), [])
+            if e.name not in names:
+                names.append(e.name)
+    return found
+
+
 def ending(game):
     return game.suffix[1:].lower()
 

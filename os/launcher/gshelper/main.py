@@ -12,6 +12,7 @@ from gshelper.server import Helper
 from gshelper.state import State
 from gshelper.status import Status
 from gshelper.system import System
+from gshelper.updates import Updates
 from gshelper.volume import Volume
 from gshelper.wifi import Wifi
 
@@ -24,15 +25,17 @@ async def _main():
     bus = Bus()
     wifi = Wifi(Mirror(bus, "org.freedesktop.NetworkManager", "/org/freedesktop"))
     bluetooth = Bluetooth(Mirror(bus, "org.bluez", "/"))
+    updates = Updates(power)
+    power.updating = lambda: updates.busy
     status = Status(volume, power, wifi)
-    helper = Helper([screen, volume, power, wifi, bluetooth, status, System(state)])
+    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, System(state)])
     await helper.listen(SOCKET)
     await bus.connect()
     await wifi.mirror.start()
     await bluetooth.mirror.start()
     end = asyncio.Event()
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, end.set)
-    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), bus.ended(), end.wait())]
+    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), updates.follow(), bus.ended(), end.wait())]
     done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
     for j in done:
         j.result()                                  # one that broke ends the helper; systemd starts it again

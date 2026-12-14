@@ -34,7 +34,8 @@ V=$KERNEL_VERSION+$KERNEL_REVISION
 mkdir -p $R/tmp/p; cp /out/packages/gs-base_${BASE_VERSION}_all.deb /out/packages/gs-games_${GAMES_VERSION}_all.deb /out/packages/gs-launcher_${LAUNCHER_VERSION}_all.deb /out/packages/gs-emu-*.deb /out/packages/gs-kernel-${REL}_${V}_armhf.deb /out/packages/gs-kernel_${V}_armhf.deb $R/tmp/p/
 cp /src/base/files/etc/dpkg/dpkg.cfg.d/gameshell $R/etc/dpkg/dpkg.cfg.d/		# which files of a package are not wanted; gs-base owns it from here on
 chroot $R apt-get -qq update
-chroot $R sh -c 'apt-get -qq install -y --no-install-recommends /tmp/p/*.deb' > /work/os/image-apt.log 2>&1 || { tail -30 /work/os/image-apt.log; exit 1; }
+EMULATORS=$(dpkg-deb -f /out/packages/gs-games_${GAMES_VERSION}_all.deb Recommends | tr -d ,)		# may be removed by the player, so no package insists on them
+chroot $R sh -c "apt-get -qq install -y --no-install-recommends /tmp/p/*.deb $EMULATORS" > /work/os/image-apt.log 2>&1 || { tail -30 /work/os/image-apt.log; exit 1; }
 grep -iE '^(gs-|warning|error)' /work/os/image-apt.log || true
 rm -rf $R/tmp/p
 

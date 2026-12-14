@@ -15,5 +15,7 @@ if [ "$1" = configure ]; then
 	if [ -d "$R/run/systemd/system" ]; then
 		systemctl daemon-reload
 		systemctl try-restart gs-list.service || true
+		systemctl reset-failed gs-launcher.service 2>/dev/null || true
+		systemctl --no-block try-restart gs-launcher.service || true	# it uses this code too
 	fi
 fi

@@ -4,7 +4,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from gshelper.server import Bool, OneOf, command
+from gshelper.server import Bool, OneOf, Refused, command
 
 EMPTY, LOW = 2, (10, 5)                             # percent. 0.5 switched off below 2, without a word
 
@@ -16,6 +16,7 @@ def _run(*cmd):
 class Power:
     def __init__(self, state, root=Path("/"), run=_run):
         self.state, self.root, self.run, self.tell = state, root, run, lambda e: None
+        self.updating = lambda: False
         self.mode, self.urgent, self.warned, self.shown = "on", False, 100, None
 
     def _read(self, name, default=""):
@@ -51,12 +52,18 @@ class Power:
             self.tell({"event": "battery-low", "value": step})
         self.warned = step
         if b["battery"] <= EMPTY:
-            self.power("off")
+            self.empty()
 
     @command("power", to=OneOf("off", "reboot"))
     def power(self, to):
+        if self.updating():
+            raise Refused("An update is being installed. One moment, please.")
         self.run("systemctl", "poweroff" if to == "off" else "reboot")
         return to
+
+    def empty(self):
+        """The battery is. That cannot wait for anything."""
+        self.run("systemctl", "--check-inhibitors=no", "poweroff") if self.updating() else self.run("systemctl", "poweroff")
 
     @command("wifi-saving", to=Bool)
     def wifi_saving(self, to):
