@@ -79,7 +79,7 @@ def test_ssh_is_off_by_default(root):
 
 def test_our_services_are_on(root):
     on = ls(root, "/etc/systemd/system/multi-user.target.wants")
-    for u in ("gs-card", "gs-setup", "gs-boot-ok", "gs-sound", "gs-helper", "gs-launcher", "gs-warm", "NetworkManager"):
+    for u in ("gs-card", "gs-setup", "gs-boot-ok", "gs-sound", "gs-helper", "gs-usb-network", "gs-warm", "NetworkManager"):
         assert u + ".service" in on
 
 
@@ -129,12 +129,12 @@ def test_all_emulators_are_there(root):
 
 
 def test_launcher_starts_by_itself_and_nothing_else_wants_the_screen(root):
-    on = ls(root, "/etc/systemd/system/multi-user.target.wants")
-    assert "gs-launcher.service" in on and "gs-test.service" not in on and "gs-list.service" not in on
+    early, on = ls(root, "/etc/systemd/system/sysinit.target.wants"), ls(root, "/etc/systemd/system/multi-user.target.wants")
+    assert "gs-launcher.service" in early and "gs-test.service" not in on + early and "gs-list.service" not in on + early
 
 
 def test_one_font_for_japanese_chinese_and_korean(root):
-    assert ls(root, "/usr/share/fonts/opentype/noto") == ["NotoSansCJK-Regular.ttc"]
+    assert set(ls(root, "/usr/share/fonts/opentype/noto")) - {".", ".."} == {"NotoSansCJK-Regular.ttc"}
 
 
 def test_no_sound_server(root):
