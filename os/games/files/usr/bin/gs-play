@@ -1,0 +1,6 @@
+#!/usr/bin/python3
+"""gs-play <entry> <game>   starts one game, for example: gs-play MGBA /data/games/MGBA/2048.gb"""
+import sys
+from gsgames.play import main
+
+sys.exit(main(sys.argv[1:]))

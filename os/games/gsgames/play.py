@@ -1,0 +1,225 @@
+"""Starts one game, waits for its end and says what went wrong.
+
+Switching off: systemd tells this program and the emulator at the same time. RetroArch saves and ends when it is told
+once, and gives up without saving when it is told twice. So nothing is ever passed on from here, only waited for.
+"""
+import os
+import re
+import select
+import shutil
+import signal
+import struct
+import subprocess
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from gsgames import saves, settings, standalone
+from gsgames.standalone import CannotStart
+from gsgames.systems import emulator, ending, entry
+
+CORES = Path("/usr/lib/arm-linux-gnueabihf/libretro")
+RETROARCH = "retroarch"
+TEMPLATE = Path("/usr/share/gameshell/retroarch.cfg")
+BLUEMSX = Path("/usr/share/gameshell/bluemsx")      # what that emulator knows about a ColecoVision
+LOG = Path("/tmp/gs-play.log")
+QUICK = 3.0                             # a game that ends by itself before this many seconds did not really start
+HOLD = 3.0                              # seconds MENU is held to end a game, and the time it then has to react
+LITTLE = 10_000_000                     # bytes free below which saves are in danger
+
+EVENT = "LLHHi"                         # struct input_event: time, type, code, value
+KEY_ESC = 1
+
+
+@dataclass(frozen=True)
+class Command:
+    argv: list
+    cwd: Path
+    env: dict
+    temp: Path | None = None            # to be removed after the game
+
+
+@dataclass(frozen=True)
+class Outcome:
+    ok: bool
+    message: str
+
+
+# ---- before
+def _there(bios, *names):
+    """The folder is on exFAT, which does not care about capitals; tests and other cards may."""
+    have = {str(p.relative_to(bios)).lower() for p in bios.rglob("*")} if bios.is_dir() else set()
+    return [n for n in names if n.lower() in have]
+
+
+def missing_bios(e, game, bios):
+    kind, needs, folder = ending(game), "", "bios"
+    if e.name == "Coleco" and not _there(bios, "coleco.rom"):
+        needs = "ColecoVision games need the file coleco.rom."
+    elif e.name == "PicoDrive+" and kind == "iso" and not _there(bios, "bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin"):
+        needs = "Mega CD games need one of the files bios_CD_U.bin, bios_CD_E.bin or bios_CD_J.bin."
+    elif e.name == "Fuse" and kind in ("scl", "trd") and len(_there(bios, "fuse/trdos.rom", "fuse/128p-0.rom", "fuse/128p-1.rom")) < 3:
+        needs, folder = "Spectrum disks need the files trdos.rom, 128p-0.rom and 128p-1.rom.", "bios/fuse"
+    return "%s Copy it to the folder %s on the GAMES drive." % (needs, folder) if needs else None
+
+
+def _coleco(bios):
+    """blueMSX looks for everything in folders of its own. The player only copies coleco.rom into bios. Returns its place."""
+    machine = bios / "bluemsx/Machines/COL - ColecoVision"
+    for f in BLUEMSX.rglob("*"):
+        new = bios / "bluemsx" / f.relative_to(BLUEMSX)
+        if f.is_file() and not (new.exists() and new.stat().st_size == f.stat().st_size):
+            new.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, new)
+    machine.mkdir(parents=True, exist_ok=True)
+    for rom in (p for p in bios.iterdir() if p.name.lower() == "coleco.rom"):
+        shutil.copyfile(rom, machine / "coleco.rom")
+    return bios / "bluemsx"
+
+
+def _environment():
+    return dict({"XDG_RUNTIME_DIR": "/run/user/%d" % os.getuid()}, **os.environ,
+                SDL_VIDEODRIVER="kmsdrm", SDL_AUDIODRIVER="alsa", AUDIODEV="default")
+
+
+def command(e, game, home, data):
+    """Everything that is needed to start this game; makes its saves folder. Without a game: RetroArch itself."""
+    target = saves.save_dir(e, game, data / "games", data / "saves") if e else data / "saves/RetroArch"
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        raise CannotStart("There is no place to save: the GAMES part of the card cannot be written.")
+    kind, name = emulator(e, game).split(":") if e else ("core", None)
+    if kind == "alone":
+        s = standalone.start(name, game, home, data, target)
+        return Command(s.argv, s.cwd, dict(_environment(), **s.env), s.temp)
+    core = CORES / (name + "_libretro.so") if name else None
+    if core and not core.exists():
+        raise CannotStart("The emulator for this game is not installed (%s)." % name)
+    if e:
+        saves.bring_over(game, target)
+    bios = _coleco(data / "bios") if name == "bluemsx" else data / "bios"
+    mine = settings.user_config(home, TEMPLATE)
+    one = home / ".config/gameshell/run.cfg"
+    one.parent.mkdir(parents=True, exist_ok=True)
+    one.write_text(settings.run_config(target, target, bios, settings.layout(home)))
+    argv = [RETROARCH, "--verbose", "--config", str(mine), "--appendconfig", str(one)]
+    return Command(argv + (["-L", str(core), str(game)] if e else ["--menu"]), home, _environment())
+
+
+# ---- during
+def keypads():
+    """The GameShell's keypad is a USB keyboard. Reading along does not take the keys away from the game."""
+    found = []
+    for d in Path("/sys/class/input").glob("event*/device/id"):
+        if [(d / f).read_text().strip() for f in ("vendor", "product")] == ["4242", "e131"]:
+            found.append(Path("/dev/input") / d.parent.parent.name)
+    return found
+
+
+class Menu(threading.Thread):
+    """Ends a game when MENU is held: asks once, and does not ask again."""
+    def __init__(self, process):
+        super().__init__(daemon=True)
+        self.process, self.pressed, self.asked, self.killed, self.over = process, False, False, False, threading.Event()
+        self.fds = []
+        for k in keypads():
+            try:
+                self.fds.append(os.open(k, os.O_RDONLY | os.O_NONBLOCK))
+            except OSError as e:
+                print("keypad: %s" % e)
+
+    def run(self):
+        size, since = struct.calcsize(EVENT), None
+        while self.fds and not self.over.is_set():
+            for fd in select.select(self.fds, [], [], 0.05)[0]:
+                try:
+                    raw = os.read(fd, size * 64)
+                except OSError:                 # unplugged
+                    self.fds.remove(fd)
+                    continue
+                for _, _, kind, code, value in struct.iter_unpack(EVENT, raw[:len(raw) // size * size]):
+                    if (kind, code) == (1, KEY_ESC) and value < 2:
+                        self.pressed, since = True, time.monotonic() if value else None
+            if since and not self.asked and time.monotonic() - since >= HOLD:
+                self.asked = time.monotonic()
+                self.process.terminate()
+            if self.asked and not self.killed and time.monotonic() - self.asked >= HOLD:
+                self.killed = True
+                self.process.kill()
+
+    def end(self):
+        self.over.set()
+        self.join()
+        for fd in self.fds:
+            os.close(fd)
+
+
+# ---- after
+def _reason():
+    try:
+        lines = LOG.read_text(errors="replace").splitlines()
+    except OSError:
+        return ""
+    bad = [l.strip() for l in lines if re.search(r"error|fail|cannot|could not|not found|unable", l, re.I) and "MIDI" not in l]
+    return re.sub(r"^\[\w+\]:? *", "", bad[-1])[:120] if bad else ""
+
+
+def _run(c):
+    """(exit code, seconds, the Menu watcher). When this program itself was told to end, it does so after the game."""
+    told = []
+    before = signal.signal(signal.SIGTERM, lambda *_: told.append(1))
+    try:
+        with open(LOG, "wb") as log:
+            t = time.monotonic()
+            p = subprocess.Popen(c.argv, cwd=c.cwd, env=c.env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            menu = Menu(p)
+            menu.start()
+            p.wait()
+            seconds = time.monotonic() - t
+            menu.end()
+    finally:
+        signal.signal(signal.SIGTERM, before)
+        if c.temp:
+            shutil.rmtree(c.temp, ignore_errors=True)
+    if told:
+        os.kill(os.getpid(), signal.SIGTERM)
+    return p.returncode, seconds, menu
+
+
+def play(e, game, home=None, data=Path("/data")):
+    home, title = home or Path.home(), game.stem if game else "RetroArch"
+    if game and not game.is_file():
+        return Outcome(False, "%s is not there any more." % title)
+    needs = e and missing_bios(e, game, data / "bios")
+    if needs:
+        return Outcome(False, needs)
+    try:
+        c = command(e, game, home, data)
+        full = shutil.disk_usage(data).free < LITTLE
+        code, seconds, menu = _run(c)
+    except CannotStart as x:
+        return Outcome(False, str(x))
+    except OSError as x:
+        return Outcome(False, "%s could not be started: %s" % (title, x.strerror))
+    if menu.killed:
+        return Outcome(True, "The game did not react and was stopped. What was not saved is lost.")
+    if not menu.asked and not (menu.pressed and code >= 0) and (code or seconds < QUICK):
+        return Outcome(False, ("%s did not run. %s" % (title, _reason())).strip())
+    return Outcome(True, "The card is almost full: the game may not have been able to save." if full else "")
+
+
+def main(argv):
+    if argv == ["retroarch"]:
+        r = play(None, None)
+    elif len(argv) == 2:
+        try:
+            r = play(entry(argv[0]), Path(argv[1]).absolute())
+        except KeyError:
+            r = Outcome(False, "There is no entry called %s." % argv[0])
+    else:
+        r = Outcome(False, "usage: gs-play <entry> <game> | gs-play retroarch")
+    if r.message:
+        print(r.message)
+    return 0 if r.ok else 1
