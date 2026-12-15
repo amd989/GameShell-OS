@@ -83,18 +83,31 @@ def _coleco(bios):
     return bios / "bluemsx"
 
 
-def sound_env(runtime=Path("/run/user/1000")):
+def _pipewire_works(runtime):
+    """PipeWire and WirePlumber answer, and there is an output. systemd holds the socket also while PipeWire hangs."""
+    try:
+        r = subprocess.run(["wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"], env=dict(os.environ, PIPEWIRE_RUNTIME_DIR=str(runtime)),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.0)
+        return r.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def sound_env(runtime=Path("/run/user/1000"), works=_pipewire_works):
     """Where a game's sound goes: PipeWire, if it is there and answers, else straight to the chip. The launcher has a
     runtime folder of its own, so PipeWire's has to be named."""
     s = socket.socket(socket.AF_UNIX)
     s.settimeout(0.2)
     try:
         s.connect(str(runtime / "pipewire-0"))
-        return {"PIPEWIRE_RUNTIME_DIR": str(runtime), "AUDIODEV": "default", "SDL_AUDIODRIVER": "alsa"}
+        there = True
     except OSError:
-        return {"AUDIODEV": "plughw:0,0", "SDL_AUDIODRIVER": "alsa"}
+        there = False
     finally:
         s.close()
+    if there and works(runtime):
+        return {"PIPEWIRE_RUNTIME_DIR": str(runtime), "AUDIODEV": "default", "SDL_AUDIODRIVER": "alsa"}
+    return {"AUDIODEV": "plughw:0,0", "SDL_AUDIODRIVER": "alsa"}
 
 
 def _environment():

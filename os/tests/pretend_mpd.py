@@ -9,6 +9,7 @@ class Mpd:
         self.path, self.library = str(path), library or {}           # {"folder/song.mp3": "Title" or None}
         self.queue, self.state, self.song, self.elapsed, self.version = [], "stop", None, 0.0, 1
         self.heard, self.updates, self.slow, self.clients = [], 0, 0.0, []
+        self.later, self.reading = {}, False          # music that an update finds, a fraction of a second later
         self.s = socket.socket(socket.AF_UNIX)
         self.s.bind(self.path)
         self.s.listen()
@@ -56,6 +57,8 @@ class Mpd:
 
     def _status(self, _):
         s = [("volume", "100"), ("playlist", str(self.version)), ("playlistlength", str(len(self.queue))), ("state", self.state)]
+        if self.reading:
+            s.append(("updating_db", "1"))
         if self.song is not None:
             s += [("song", str(self.song)), ("time", "%d:%d" % (self.elapsed, 200)), ("elapsed", "%.3f" % self.elapsed), ("duration", "200.000")]
         return s
@@ -102,6 +105,14 @@ class Mpd:
 
     def _update(self, _):
         self.updates += 1
+        self.reading = True
+
+        def done():
+            import time
+            time.sleep(0.3)
+            self.library.update(self.later)
+            self.reading = False
+        threading.Thread(target=done, daemon=True).start()
         return [("updating_db", "1")]
 
     def _setvol(self, _):

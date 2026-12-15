@@ -70,30 +70,51 @@ class TinyCloud:
     async def tinycloud(self, to=None):
         if to is not None:
             self.state.set("tinycloud", to)
-            await self.apply()
+            if not await self.apply():
+                self.state.set("tinycloud", False)
+                await self.apply()
+                raise Refused("TinyCloud could not be turned on.")
         return self._now()
 
     @command("tinycloud-new-key")
     async def new_key(self):
         if not self.state.get("tinycloud", False):
             raise Refused("TinyCloud is off.")
-        await self._passwords(self._key(new=True))
+        if not await self._passwords(self._key(new=True)):
+            raise Refused("The new key could not be set.")
         return self._now()
 
     async def _passwords(self, key):
-        await self.run("chpasswd", input=("cpi:%s\n" % key).encode())
-        await self.run(*SAMBA, "-s", "-a", "cpi", input=("%s\n%s\n" % (key, key)).encode())
+        """True when both took it."""
+        for folder, mode in (("var/lib/gameshell/samba", 0o700), ("run/gs-samba", 0o755)):      # Samba makes neither itself
+            (self.root / folder).mkdir(parents=True, exist_ok=True)
+            os.chmod(self.root / folder, mode)
+        a = (await self.run("chpasswd", input=("cpi:%s\n" % key).encode()))[0]
+        b = (await self.run(*SAMBA, "-s", "-a", "cpi", input=("%s\n%s\n" % (key, key)).encode()))[0]
+        return a == 0 and b == 0
+
+    def _is_off(self, dropin):
+        """Nothing of TinyCloud is switched on: then the start of the helper has nothing to do beside the launcher."""
+        links = ["etc/systemd/system/multi-user.target.wants/gs-samba.service", "etc/systemd/system/multi-user.target.wants/avahi-daemon.service",
+                 "etc/systemd/system/sockets.target.wants/avahi-daemon.socket", "home/cpi/.config/systemd/user/default.target.wants/gs-airplay.service"]
+        return not dropin.exists() and not any((self.root / l).is_symlink() or (self.root / l).exists() for l in links)
 
     async def apply(self):
-        """Makes the system what the switch says. Also at every start of the helper: an off may have been cut short."""
+        """Makes the system what the switch says. Also at every start of the helper: an off may have been cut short.
+        False: the passwords could not be set."""
         dropin = self.root / "etc/ssh/sshd_config.d/00-tinycloud.conf"
         if self.state.get("tinycloud", False):
-            await self._passwords(self._key())
+            if not await self._passwords(self._key()):
+                return False
+            await self.run("ssh-keygen", "-A")       # a card without ssh-key.txt has no host keys: the image has none
             dropin.write_text("# TinyCloud is on: cpi may log in with the key shown on its page\nPasswordAuthentication yes\n")
             await self.run("systemctl", "enable", "--now", *SYSTEM_UNITS)
             await self.run("systemctl", "reload-or-restart", "ssh.service")
             await self.run("systemctl", "--user", "-M", "cpi@", "enable", "--now", "gs-airplay.service")
+            return True
         else:
+            if self._is_off(dropin):
+                return True
             dropin.unlink(missing_ok=True)
             await self.run("usermod", "-L", "cpi")
             await self.run(*SAMBA, "-x", "cpi")
@@ -103,3 +124,4 @@ class TinyCloud:
             await self.run("systemctl", "disable", "--now", *off)
             if "ssh.service" not in off:
                 await self.run("systemctl", "reload-or-restart", "ssh.service")
+        return True

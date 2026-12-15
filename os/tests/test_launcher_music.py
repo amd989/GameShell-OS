@@ -154,3 +154,34 @@ def test_5000_files_open_quickly(app, mpd):
     start = time.monotonic()
     settle(app, lambda: len(app.page.rows) == 5001)
     assert time.monotonic() - start < 2.0                       # a PC; the limit on the GameShell is checked there
+
+
+def test_scan_shows_new_music_after_one_press(app, mpd):
+    """MPD answers "update" at once and reads afterwards."""
+    open_list(app)
+    app.press(RIGHT)
+    settle(app, lambda: app.page.rows)
+    mpd.later = {"New song.mp3": "New"}
+    app.press(X)
+    settle(app, lambda: "New song.mp3" in labels(app))
+
+
+def test_reading_the_music_is_said(app, mpd):
+    mpd.reading = True
+    open_list(app)
+    app.press(RIGHT)
+    settle(app, lambda: app.page.ready)
+    assert "Reading" in app.page.note
+    mpd.reading = False
+    settle(app, lambda: app.page.note == "")
+
+
+def test_rta_rests_when_nothing_plays(app, mpd, tmp_path, monkeypatch):
+    import os
+    fifo = tmp_path / "mpd.fifo"
+    os.mkfifo(fifo)
+    monkeypatch.setattr(music, "FIFO", fifo)
+    open_list(app)
+    app.press(X)
+    settle(app)
+    assert app.page.nap >= 0.5 and not any(app.page.tick(app.now + 0.2 * i) for i in range(1, 10))

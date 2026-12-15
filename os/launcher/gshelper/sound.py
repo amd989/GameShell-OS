@@ -88,18 +88,17 @@ class Sound:
         return None
 
     def _kind(self, p):
-        if p.get("device.api") == "bluez5":
-            return "bluetooth"
-        return "hdmi" if self.tv else "chip"
+        """The chip stays "chip" on a TV start until sound over HDMI exists (stage 4b): it still plays from the speaker."""
+        return "bluetooth" if p.get("device.api") == "bluez5" else "chip"
 
     def outputs(self):
         found = sorted(self._sinks(), key=lambda s: (s[1].get("device.api") != "alsa", s[0]))
         if not found:                               # PipeWire is not there: what plays goes to the chip
-            return [{"id": 0, "name": "TV" if self.tv else "Speaker", "kind": "hdmi" if self.tv else "chip", "active": True, "level": self.volume.level}]
+            return [{"id": 0, "name": "Speaker", "kind": "chip", "active": True, "level": self.volume.level}]
         name = self._default()
         active = next((i for i, p in found if p.get("node.name") == name), found[0][0])
-        return [{"id": i, "name": p.get("node.description") if self._kind(p) == "bluetooth" else "TV" if self.tv else "Speaker",
-                 "kind": self._kind(p), "active": i == active, "level": self._level(p)} for i, p in found]
+        return [{"id": i, "name": p.get("node.description") if self._kind(p) == "bluetooth" else "Speaker",
+                 "kind": self._kind(p), "active": i == active, "level": self._level(p, self.objects.get(i))} for i, p in found]
 
     @command("outputs")
     def outputs_command(self):
@@ -108,9 +107,13 @@ class Sound:
     def active(self):
         return next(o for o in self.outputs() if o["active"])
 
-    def _level(self, p):
+    def _level(self, p, node=None):
         if p.get("device.api") == "alsa":
             return self.volume.level
+        props = ((node or {}).get("info") or {}).get("params", {}).get("Props") or [{}]
+        volumes = props[0].get("channelVolumes") if isinstance(props[0], dict) else None
+        if volumes:                                 # the headset's own buttons may have changed it; wpctl's scale is the cube root
+            return max(0, min(9, round(9 * (sum(volumes) / len(volumes)) ** (1 / 3))))
         return self.state.get("levels", {}).get(p.get("node.name"), FIRST)
 
     def _changed(self):

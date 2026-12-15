@@ -128,3 +128,34 @@ def test_settings_of_the_services():
     assert "mask --now smbd.service nmbd.service" in post       # masking alone leaves the one that runs and "disable --now shairport-sync.service" in post
     control = (SRC / "launcher/build.sh").read_text()
     assert re.search(r"Depends:.*samba.*shairport-sync", control)          # our apt settings install no recommendations
+
+
+def test_ssh_can_start_on_a_card_without_a_key_file(tc):
+    """The image has no host keys; only a key file made them until now."""
+    do(tc.tinycloud(True))
+    cmds = [c for c, _ in tc.run]
+    keygen = cmds.index(("ssh-keygen", "-A"))
+    assert keygen < next(i for i, c in enumerate(cmds) if c[:3] == ("systemctl", "enable", "--now"))
+
+
+def test_samba_has_its_folders_before_the_first_password(tc):
+    do(tc.tinycloud(True))
+    assert (tc.root / "var/lib/gameshell/samba").is_dir() and (tc.root / "var/lib/gameshell/samba").stat().st_mode & 0o777 == 0o700
+
+
+def test_a_key_that_cannot_be_set_is_not_shown(tc):
+    from gshelper.server import Refused
+    async def broken(*cmd, input=None):
+        tc.run.append((cmd, input))
+        return (1, "no") if cmd[0] in ("chpasswd", "smbpasswd") else (0, "")
+    tc.run = type(tc.run)()
+    tc.run.__class__.__call__ = lambda self, *cmd, input=None: broken(*cmd, input=input)
+    with pytest.raises(Refused):
+        do(tc.tinycloud(True))
+    assert tc.state.get("tinycloud", True) is False and not dropin(tc).exists()
+
+
+def test_nothing_to_do_at_the_start_when_it_is_off(tc):
+    """At every start the helper checks; on a card where it was never on, that must cost nothing beside the launcher."""
+    do(tc.apply())
+    assert tc.run == []

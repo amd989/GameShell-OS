@@ -76,7 +76,7 @@ def test_games_find_pipewire_without_a_login(runtime, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/gameshell")                # the launcher's own
     s = listening(runtime / "pipewire-0")
     try:
-        env = play.sound_env(runtime)
+        env = play.sound_env(runtime, works=lambda runtime: True)
     finally:
         s.close()
     assert env == {"PIPEWIRE_RUNTIME_DIR": str(runtime), "AUDIODEV": "default", "SDL_AUDIODRIVER": "alsa"}
@@ -108,3 +108,13 @@ def test_only_the_user_services_we_need():
     post = (SRC / "launcher/postinst").read_text()
     off, on = post.index("--global disable filter-chain.service mpris-proxy.service"), post.index("--global enable pipewire.socket")
     assert off < on                         # filter-chain's [Install] takes pipewire.socket with it when it is switched off
+
+
+def test_a_socket_that_takes_calls_but_never_answers_counts_as_none(runtime):
+    """systemd holds PipeWire's socket while PipeWire itself hangs or has not started: games must not go there."""
+    s = listening(runtime / "pipewire-0")
+    try:
+        assert play.sound_env(runtime, works=lambda runtime: False)["AUDIODEV"] == "plughw:0,0"
+        assert play.sound_env(runtime)["AUDIODEV"] == "plughw:0,0"              # no wpctl here: it cannot answer
+    finally:
+        s.close()

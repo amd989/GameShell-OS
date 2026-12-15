@@ -124,11 +124,19 @@ class Library(ListPage):
 
     def __init__(self):
         super().__init__()
-        self.path, self.queued, self.ready = [], set(), False
+        self.path, self.queued, self.ready, self.note, self.asked = [], set(), False, "", 0.0
 
     def enter(self):
         self.mpd = client(self.app)
         self._look()
+        self.mpd.ask(["status"], self._reading)
+
+    def _reading(self, pairs):
+        """MPD reads new music after it has answered "update"; meanwhile it says so in its status."""
+        busy = pairs is not None and "updating_db" in dict(pairs)
+        if self.note and not busy:
+            self._look()                            # done: now the list has the new music
+        self.note, self.app.dirty = "Reading the music..." if busy else "", True
 
     def _look(self, choose=None):
         self.mpd.ask(["playlistinfo"], self._queued)
@@ -136,7 +144,16 @@ class Library(ListPage):
 
     def tick(self, now):
         self.mpd.pump()
+        if self.note and now - self.asked >= 0.5:
+            self.asked = now
+            self.mpd.ask(["status"], self._reading)
         return False
+
+    def draw(self, c):
+        super().draw(c)
+        if self.note:
+            from gslauncher import dialogs
+            dialogs.message(c, c.lang.tr(self.note), ("veramono", 12), padding=10)
 
     def _queued(self, pairs):
         self.queued = {e["file"] for e in records(pairs) if "file" in e} if pairs else set()
@@ -174,7 +191,7 @@ class Library(ListPage):
     def key(self, name):
         if name == "x":
             self.mpd.ask(["update"])                # 0.5 only read the list again; new music came only with a restart
-            self._look()
+            self.mpd.ask(["status"], self._reading)
         elif name == "left":
             self.app.back()
         elif name in ("right", "y"):
@@ -191,8 +208,13 @@ class Library(ListPage):
 
 class Rta(Page):
     """GameShell RTA: what the music looks like, from MPD's raw output."""
-    title, hints, nap = "GameShell RTA", {"nav": "Nav", "b": "Back"}, 0.05
+    title, hints = "GameShell RTA", {"nav": "Nav", "b": "Back"}
     BARS = 26
+
+    @property
+    def nap(self):
+        """Often while music plays; else the bars only fall once and stay."""
+        return 0.05 if self.playlist.state == "play" or any(self.bars) or any(self.caps) else 0.5
 
     def __init__(self, playlist):
         self.playlist, self.fd, self.data = playlist, None, b""
@@ -227,11 +249,15 @@ class Rta(Page):
         if now - self.shown < 1 / 10:               # each picture costs about 25 ms to draw on the GameShell
             return False
         self.shown = now
-        b = spectrum.bands(spectrum.samples(self.data)) if self.playlist.state == "play" else [0.0] * spectrum.COUNT
+        playing = self.playlist.state == "play"
+        if not playing and not any(self.bars) and not any(self.caps) and self.playlist.time == getattr(self, "drawn", None):
+            return False                            # nothing moves: no picture
+        self.drawn = self.playlist.time
+        b = spectrum.bands(spectrum.samples(self.data)) if playing else [0.0] * spectrum.COUNT
         for i in range(self.BARS):
             new = b[min(len(b) - 1, i * len(b) // self.BARS)] * 121
-            self.bars[i] = max(new, self.bars[i] - 6)
-            self.caps[i] = max(self.bars[i], self.caps[i] - 1.5)
+            self.bars[i] = max(new, self.bars[i] - 6, 0.0)
+            self.caps[i] = max(self.bars[i], self.caps[i] - 1.5, 0.0)
         self.scroll += 1
         return True
 

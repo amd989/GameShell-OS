@@ -59,10 +59,11 @@ def test_outputs_from_pipewire(snd):
     assert snd.active()["kind"] == "bluetooth"
 
 
-def test_the_chip_is_the_tv_when_started_for_one(tmp_path):
+def test_the_chip_stays_the_speaker_on_a_tv_until_hdmi_has_sound(tmp_path):
+    """Sound over HDMI comes in stage 4b; until then a TV start still plays from the speaker."""
     s = Sound(Volume(State(tmp_path / "s.json"), Mixer({HP: "50"}), keypads=lambda: []), State(tmp_path / "s.json"), Runs(), cmdline="gs.video=hdmi")
     s.feed(CHIP)
-    assert s.outputs()[0]["kind"] == "hdmi" and s.outputs()[0]["name"] == "TV"
+    assert s.outputs()[0]["kind"] == "chip" and s.outputs()[0]["name"] == "Speaker"
 
 
 def test_a_headset_that_goes_away(snd):
@@ -132,3 +133,13 @@ def test_monitor_output_comes_in_pieces(snd):
     for part in (text[:37], text[37:250], text[250:]):
         snd.read(part)
     assert snd.active()["kind"] == "bluetooth"
+
+
+def test_a_headset_that_changed_its_own_volume(snd):
+    """Its buttons change the volume in PipeWire; the next key press goes on from there, not from what we stored."""
+    h = headset()
+    h["info"]["params"]["Props"][0]["channelVolumes"] = [0.2 ** 3, 0.2 ** 3]        # wpctl's 0.20 is 0.008 inside
+    snd.feed([h, default(BT_NAME)])
+    assert snd.active()["level"] == 2
+    snd.volume.key(1)
+    assert snd.run[-1] == ("wpctl", "set-volume", "90", "%.2f" % (3 / 9))
