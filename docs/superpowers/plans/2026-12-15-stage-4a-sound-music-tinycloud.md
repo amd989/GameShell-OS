@@ -41,7 +41,7 @@
 5. **HDMI sound** comes with the HDMI picture (`video=hdmi` or a TV at start): the same stream goes to the TV and the speaker stays quiet. Needs kernel gs14 and the owner's TV.
 6. **The launcher on HDMI** is drawn three times larger (960x720) in the middle of a 1280x720 picture. Games keep RetroArch's own scaling.
 7. **Bluetooth cuts:** the three candidates of stage 1 (no Wi-Fi scans while sound plays, the Wi-Fi coexistence lines, the owner's patch file) are measured in turns with `bluetooth_link.py`; what helps is kept, what does not is written down. Wi-Fi power saving stays off while Bluetooth sound plays.
-8. **Music Player as on 0.5:** MPD plays `/data/music` (the `music` folder on the GAMES drive), library, playlist and the spectrum page look like 0.5's (`classic-apps.md`). Music goes on while the player browses the menu. **It pauses when a game starts and does not resume by itself (Call):** game sound over music is rarely wanted, and a player who wants both can start the music again.
+8. **Music Player as on 0.5:** MPD plays `/data/music` (the `music` folder on the GAMES drive), library, playlist and the spectrum page look like 0.5's (`classic-apps.md`). Music goes on while the player browses the menu and while a game runs, as on 0.5 (`classic-apps.md` 1.7); PipeWire mixes both. 0.5 stopped the music when the Play List was left with B; that goes against the design ("playback continues while browsing menus"), so here only Y and the playlist's own keys stop it.
 9. **The spectrum is computed in the launcher**, from MPD's FIFO output, without numpy: a few bands with Goertzel filters, at most 20 pictures a second, only while the page is shown.
 10. **TinyCloud has one switch, off on a new card (spec, Call).** On: a key of this device is made once (three short words from a fixed list, kept in `/var/lib/gameshell/tinycloud-key`, readable by root only), it becomes `cpi`'s password for SSH and for Windows sharing, and SSH, Samba (shares `games` and `music`, read and write, user `cpi`) and AirPlay start. Off: all three stop, password logins are refused again. SSH with a key file (`ssh-key.txt`) works whatever the switch says. "New key" on the page makes another one.
 11. **AirPlay** is shairport-sync into PipeWire, so it plays wherever the rest plays; its name is the GameShell's host name, as on 0.5.
@@ -159,7 +159,7 @@ def test_launcher_on_a_mode_it_cannot_scale_draws_at_the_top_left(): ...
 
 ### Task 5: Music Player
 
-**Files:** Create `gslauncher/mpd.py` (a client that never blocks the picture, like `client.py`), `gslauncher/pages/{music,music_library,music_playlist}.py`, `os/launcher/files/usr/share/gameshell/mpd.conf`, `os/launcher/files/usr/lib/systemd/user/mpd.service.d/gameshell.conf`, menu entry `files/usr/share/gameshell/menu/97_Music Player.page` with 0.5's icon, `os/tests/test_mpd.py`, `test_launcher_music.py`. Modify `gsgames/play.py` or `gslauncher/app.py` (pause music when a game starts), languages.
+**Files:** Create `gslauncher/mpd.py` (a client that never blocks the picture, like `client.py`), `gslauncher/pages/{music,music_library,music_playlist}.py`, `os/launcher/files/usr/share/gameshell/mpd.conf`, `os/launcher/files/usr/lib/systemd/user/mpd.service.d/gameshell.conf`, menu entry `files/usr/share/gameshell/menu/97_Music Player.page` with 0.5's icon, `os/tests/test_mpd.py`, `test_launcher_music.py`. Modify languages.
 
 **Interfaces, produces:** `Mpd(path)` with `ask(command, then)`, `events()`, `files()` like `Client`; `music.open(app)`.
 
@@ -169,7 +169,8 @@ def test_launcher_on_a_mode_it_cannot_scale_draws_at_the_top_left(): ...
 def test_library_lists_folders_and_music_files(mpd): ...       # as 0.5, sorted, folders first
 def test_add_play_remove_clear(mpd): ...                        # every key of classic-apps.md's tables
 def test_music_goes_on_when_the_page_is_left(mpd): ...
-def test_a_game_pauses_the_music(mpd, app): ...                 # Decision 8; not resumed afterwards
+def test_music_goes_on_during_a_game(mpd, app): ...             # Decision 8, as on 0.5
+def test_leaving_the_playlist_does_not_stop_the_music(mpd): ... # differs from 0.5, as the design says
 def test_mpd_not_there_or_still_reading(mpd): ...               # the page opens at once and says so (Review Focus 3)
 def test_5000_files_and_odd_names(mpd, tmp_path): ...           # opens within 0.5 s, names drawn safely
 def test_no_games_part(mpd): ...
@@ -179,7 +180,7 @@ def test_spectrum_from_a_fifo(): ...                            # known sine wav
 Pictures: `music-library`, `music-playlist`, `music-playing`, `music-empty`.
 
 - [ ] **Step 2: Run them** (FAIL), implement, run them (PASS).
-- [ ] **Step 3: On the device:** a folder of the owner's music, or Debian's free sample sounds when there is none; spectrum at most 20 pictures a second and below 15 % of one core while shown; music goes on in the menu; a game pauses it; MPD killed: page says so, comes back.
+- [ ] **Step 3: On the device:** a folder of the owner's music, or Debian's free sample sounds when there is none; spectrum at most 20 pictures a second and below 15 % of one core while shown; music goes on in the menu and during a game, mixed with the game's sound; MPD killed: page says so, comes back.
 - [ ] **Step 4: Commit** `feat(launcher): Music Player`
 
 ### Task 6: TinyCloud
