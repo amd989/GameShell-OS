@@ -60,3 +60,18 @@ Measured with btmon: 25 s of music to the headset with one core busy, as under a
 Tried and dropped: the Raspberry Pi's coexistence lines (`btc_params1`, `btc_params8`) made the router refuse the GameShell;
 the 0.5 card's Wi-Fi firmware (7.46.57.189) left no Wi-Fi at all with this kernel; Wi-Fi power saving made no difference.
 The Bluetooth patch file from the 0.5 card is loaded and the same file byte for byte.
+
+## The owner's session (checklist), and what it found
+
+| What the owner saw | Cause | Now |
+| --- | --- | --- |
+| Windows shares did not open | After a restart smbd could not make `/run/samba/ncalrpc`: Debian's Samba, switched off, is what made `/run/samba` | Its RPC folder lies in gs-samba's own runtime folder |
+| The speaker took over almost 30 s after the headset was switched off | The link ends after the supervision timeout, 20 s; the helper's command to shorten it was the wrong one | 5 s with `hcitool lst` (about 8 s in all) when the GameShell made the connection |
+| Copied MP3s did not show in the Library | MPD had found them by itself (`auto_update`); X then finished at once and the list was never read again | X reads the list again once MPD is done |
+| The RTA looked choppy | 10 pictures a second, bars jumping to each value; a picture costs about 14 ms at the slowest clock (spectrum 3, drawing 8.4, copy 3), not 25 | 25 a second, bars that rise and fall smoothly |
+| Turning TinyCloud off showed nothing for 12 s | Each `systemctl enable` or `disable` reloads systemd, about 5 s | Plain start and stop: about 2.5 s on, 2.8 s off, with "Turning on..." / "Turning off..." meanwhile |
+| (found while checking) Off right after the start left AirPlay and passwords on | The start's own "on" and the switch ran interleaved | One change at a time |
+| SSH still worked with TinyCloud off | The owner's own key file, as designed; the TinyCloud key is refused | Kept (owner: "Keep my key working") |
+
+Checked by the owner: headset sound smooth during a game, shares, AirPlay, SSH with the TinyCloud key, music copied and
+played, music on under a game, the RTA, TinyCloud on and off.
