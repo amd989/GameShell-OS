@@ -104,6 +104,16 @@ def test_the_menu_comes_before_the_sound_server():
     assert re.search(r"^After=.*gs-launcher\.service", unit, re.M)
 
 
+
+@pytest.mark.parametrize("unit", ["user@1000.service.d/gameshell.conf",     # PipeWire, WirePlumber, MPD
+                                  "gs-launcher.service"])                   # the games' own sound threads
+def test_sound_threads_may_take_real_time_priority(unit):
+    """Without RTKit (a recommendation, which our apt settings leave out) and without the pipewire group, PipeWire's
+    sound thread waits behind a busy game: music on a Bluetooth headset broke up under a SNES game (owner, 2026-12-15)."""
+    text = (SRC / "launcher/files/usr/lib/systemd/system" / unit).read_text()
+    assert re.search(r"^LimitRTPRIO=95$", text, re.M) and re.search(r"^LimitNICE=-19$", text, re.M)
+
+
 def test_only_the_user_services_we_need():
     post = (SRC / "launcher/postinst").read_text()
     off, on = post.index("--global disable filter-chain.service mpris-proxy.service"), post.index("--global enable pipewire.socket")

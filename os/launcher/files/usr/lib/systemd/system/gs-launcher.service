@@ -35,6 +35,9 @@ Restart=always
 RestartSec=1
 # without this every crash counts as the end, and the plain list flashes up in between
 RestartMode=direct
+# the sound threads of the games, as for PipeWire (user@1000.service.d/gameshell.conf)
+LimitRTPRIO=95
+LimitNICE=-19
 
 [Install]
 WantedBy=sysinit.target
