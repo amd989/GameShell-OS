@@ -1,0 +1,11 @@
+[Unit]
+Description=AirPlay, for TinyCloud: sound from a phone or computer, played where the rest of the sound goes
+After=pipewire.service
+
+[Service]
+ExecStart=/usr/bin/shairport-sync -o alsa -- -d default
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

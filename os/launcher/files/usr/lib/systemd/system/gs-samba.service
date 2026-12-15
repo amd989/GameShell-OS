@@ -1,0 +1,12 @@
+[Unit]
+Description=Windows sharing of games and music, for TinyCloud
+After=network.target data.mount
+
+[Service]
+RuntimeDirectory=gs-samba
+StateDirectory=gameshell/samba
+ExecStart=/usr/sbin/smbd --foreground --no-process-group --configfile=/usr/share/gameshell/smb.conf
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

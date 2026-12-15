@@ -12,6 +12,7 @@ from gshelper.screen import Screen
 from gshelper.server import Helper
 from gshelper.sound import Sound
 from gshelper.state import State
+from gshelper.tinycloud import TinyCloud
 from gshelper.status import Status
 from gshelper.system import System
 from gshelper.updates import Updates
@@ -29,11 +30,13 @@ async def _main():
     bluetooth = Bluetooth(Mirror(bus, "org.bluez", "/"))
     updates = Updates(power)
     sound = Sound(volume, state)
+    cloud = TinyCloud(state)
     volume.sound = sound
     power.updating = lambda: updates.busy
     status = Status(volume, power, wifi)
-    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, sound, Gateway(wifi), System(state)])
+    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, sound, cloud, Gateway(wifi), System(state)])
     await helper.listen(SOCKET)
+    asyncio.get_running_loop().create_task(cloud.apply())        # an off may have been cut short
     await bus.connect()
     await wifi.mirror.start()
     await bluetooth.mirror.start()

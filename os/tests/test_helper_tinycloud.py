@@ -1,0 +1,130 @@
+"""TinyCloud in the helper: one switch for SSH passwords, Windows sharing and AirPlay, with a key of this GameShell."""
+import asyncio
+import re
+
+import pytest
+
+from gshelper.state import State
+from gshelper.tinycloud import ALPHABET, TinyCloud
+
+
+class Runs(list):
+    """Instead of programs. Records (command, what went to its input)."""
+    def __init__(self):
+        super().__init__()
+        self.enabled = set()
+
+    async def __call__(self, *cmd, input=None):
+        self.append((cmd, input))
+        if cmd[:2] == ("systemctl", "is-enabled"):
+            return (0 if cmd[-1] in self.enabled else 1), ""
+        if "enable" in cmd or "disable" in cmd:
+            units = [c for c in cmd if c.endswith(".service")]
+            (self.enabled.update if "enable" in cmd else self.enabled.difference_update)(units)
+        return 0, ""
+
+    def ran(self, *start):
+        return [c for c, _ in self if c[:len(start)] == start]
+
+
+@pytest.fixture
+def tc(tmp_path):
+    (tmp_path / "etc/ssh/sshd_config.d").mkdir(parents=True), (tmp_path / "var/lib/gameshell").mkdir(parents=True), (tmp_path / "home/cpi/.ssh").mkdir(parents=True)
+    t = TinyCloud(State(tmp_path / "var/lib/gameshell/helper.json"), Runs(), tmp_path, address=lambda: "192.168.1.117", name=lambda: "gameshell")
+    t.root = tmp_path
+    return t
+
+
+def do(x):
+    return asyncio.run(x)
+
+
+def dropin(tc):
+    return tc.root / "etc/ssh/sshd_config.d/00-tinycloud.conf"
+
+
+def test_off_on_a_new_card(tc):
+    assert do(tc.tinycloud()) == {"on": False, "key": None, "address": "192.168.1.117", "usb": "192.168.10.1", "name": "gameshell"}
+    assert not dropin(tc).exists() and not tc.run
+
+
+def test_on_makes_a_key_once_and_shows_it(tc):
+    key = do(tc.tinycloud(True))["key"]
+    assert re.fullmatch("[%s]{4}-[%s]{4}" % (ALPHABET, ALPHABET), key)
+    assert (tc.root / "var/lib/gameshell/tinycloud-key").stat().st_mode & 0o777 == 0o600
+    do(tc.tinycloud(False))
+    assert do(tc.tinycloud(True))["key"] == key
+    t2 = TinyCloud(State(tc.root / "var/lib/gameshell/helper.json"), Runs(), tc.root, address=lambda: None, name=lambda: "gameshell")
+    assert do(t2.tinycloud())["key"] == key and do(t2.tinycloud())["on"]
+
+
+def test_on_starts_ssh_passwords_samba_and_airplay(tc):
+    key = do(tc.tinycloud(True))["key"]
+    assert ("chpasswd",) in [c for c, _ in tc.run] and ("cpi:%s\n" % key).encode() in [i for _, i in tc.run]
+    assert any(c[0] == "smbpasswd" and "-a" in c for c, _ in tc.run) and ("%s\n%s\n" % (key, key)).encode() in [i for _, i in tc.run]
+    assert re.search(r"^PasswordAuthentication yes$", dropin(tc).read_text(), re.M)
+    assert {"ssh.service", "gs-samba.service", "avahi-daemon.service"} <= tc.run.enabled and tc.run.ran("systemctl", "--user", "-M", "cpi@")
+    assert all(isinstance(a, str) for c, _ in tc.run for a in c) and not any(c[0] in ("sh", "bash") for c, _ in tc.run)    # no shell
+
+
+def test_off_stops_them_and_refuses_passwords_again(tc):
+    do(tc.tinycloud(True))
+    tc.run.clear()
+    assert do(tc.tinycloud(False))["on"] is False
+    assert not dropin(tc).exists() and tc.run.ran("usermod", "-L", "cpi") and any(c[0] == "smbpasswd" and "-x" in c for c, _ in tc.run)
+    assert not {"gs-samba.service", "avahi-daemon.service", "ssh.service"} & tc.run.enabled
+
+
+def test_ssh_key_file_works_whatever_the_switch_says(tc):
+    (tc.root / "home/cpi/.ssh/authorized_keys").write_text("ssh-ed25519 AAAA me\n")
+    tc.run.enabled.add("ssh.service")
+    do(tc.tinycloud(True)), do(tc.tinycloud(False))
+    assert "ssh.service" in tc.run.enabled
+
+
+def test_state_after_a_restart_is_what_the_page_says(tc):
+    """Switched off while on, or a power cut in the middle: at the start the helper makes the system match the switch."""
+    do(tc.tinycloud(True))
+    tc.state.set("tinycloud", False)                # as if the off had been cut short after saving
+    do(tc.apply())
+    assert not dropin(tc).exists() and "gs-samba.service" not in tc.run.enabled
+    tc.state.set("tinycloud", True)
+    dropin(tc).unlink(missing_ok=True)
+    do(tc.apply())
+    assert dropin(tc).exists() and "gs-samba.service" in tc.run.enabled
+
+
+def test_new_key_replaces_the_old_everywhere(tc):
+    old = do(tc.tinycloud(True))["key"]
+    new = do(tc.new_key())["key"]
+    assert new != old and ("cpi:%s\n" % new).encode() in [i for _, i in tc.run] and ("%s\n%s\n" % (new, new)).encode() in [i for _, i in tc.run]
+
+
+def test_new_key_while_off_is_refused(tc):
+    from gshelper.server import Refused
+    with pytest.raises(Refused):
+        do(tc.new_key())
+
+
+def test_the_key_never_reaches_the_log(tc, caplog):
+    import logging
+    caplog.set_level(logging.DEBUG)
+    key = do(tc.tinycloud(True))["key"]
+    assert key not in caplog.text and all(key not in " ".join(c) for c, _ in tc.run)
+
+
+def test_settings_of_the_services():
+    from conftest import SRC
+    smb = (SRC / "launcher/files/usr/share/gameshell/smb.conf").read_text()
+    for share, path in (("games", "/data/games"), ("music", "/data/music")):
+        part = smb.split("[%s]" % share)[1].split("\n[")[0]
+        assert re.search(r"path = %s" % path, part) and "valid users = cpi" in part and "read only = no" in part and "force user = cpi" in part
+    assert "map to guest = never" in smb and "private dir = /var/lib/gameshell/samba" in smb
+    unit = (SRC / "launcher/files/usr/lib/systemd/system/gs-samba.service").read_text()
+    assert "/usr/share/gameshell/smb.conf" in unit and "--foreground" in unit
+    air = (SRC / "launcher/files/usr/lib/systemd/user/gs-airplay.service").read_text()
+    assert "shairport-sync" in air and "-o alsa" in air and "default" in air
+    post = (SRC / "launcher/postinst").read_text()
+    assert "mask smbd.service nmbd.service" in post and "disable --now shairport-sync.service" in post
+    control = (SRC / "launcher/build.sh").read_text()
+    assert re.search(r"Depends:.*samba.*shairport-sync", control)          # our apt settings install no recommendations
