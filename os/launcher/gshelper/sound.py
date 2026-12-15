@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 from gshelper.server import Int, Refused, command
@@ -45,7 +46,7 @@ class Sound:
     def __init__(self, volume, state, run=_run, cmdline=None):
         self.volume, self.state, self.run, self.tell = volume, state, run, lambda e: None
         self.tv = "gs.video=hdmi" in (_cmdline() if cmdline is None else cmdline)
-        self.objects, self.buffer, self.last = {}, "", None
+        self.objects, self.buffer, self.last, self.raised = {}, "", None, set()
 
     # ---- what PipeWire says
     def read(self, text):
@@ -116,7 +117,24 @@ class Sound:
             return max(0, min(9, round(9 * (sum(volumes) / len(volumes)) ** (1 / 3))))
         return self.state.get("levels", {}).get(p.get("node.name"), FIRST)
 
+    def _radio(self):
+        """The chip shares its radio between Wi-Fi and Bluetooth. Android tells Broadcom chips which link carries music
+        (vendor command Set ACL Priority, high); Linux never does, and music on a headset broke up whenever Wi-Fi took
+        its turn (owner, 2026-12-15). Once for each connection: it ends with the connection."""
+        now = {p.get("api.bluez5.address") for _, p in self._sinks() if p.get("device.api") == "bluez5"} - {None}
+        for address in sorted(now - self.raised):
+            _spawn(self._priority(address))
+        self.raised = now
+
+    async def _priority(self, address):
+        code, out = await self.run("hcitool", "con")
+        m = re.search(r"ACL %s handle (\d+)" % re.escape(address), out, re.I)
+        if code == 0 and m:
+            h = int(m[1])
+            await self.run("hcitool", "cmd", "0x3f", "0x057", "0x%02x" % (h & 0xff), "0x%02x" % (h >> 8), "0xff")
+
     def _changed(self):
+        self._radio()
         a = self.active()
         now = {"event": "output", "id": a["id"], "kind": a["kind"], "name": a["name"], "level": a["level"]}
         if now == self.last:

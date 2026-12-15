@@ -4,6 +4,8 @@ import asyncio
 import copy
 import json
 
+import re
+
 import pytest
 
 from conftest import SRC
@@ -143,3 +145,51 @@ def test_a_headset_that_changed_its_own_volume(snd):
     assert snd.active()["level"] == 2
     snd.volume.key(1)
     assert snd.run[-1] == ("wpctl", "set-volume", "90", "%.2f" % (3 / 9))
+
+
+class Radio(Runs):
+    """hcitool con as on the owner's GameShell, with the headset as connection 11."""
+    connected = True
+
+    async def __call__(self, *cmd):
+        self.append(cmd)
+        if cmd == ("hcitool", "con") and self.connected:
+            return 0, "Connections:\n\t> ACL 41:42:33:58:11:B0 handle 11 state 1 lm CENTRAL AUTH ENCRYPT \n"
+        return 0, "Connections:\n" if cmd == ("hcitool", "con") else ""
+
+
+HIGH = ("hcitool", "cmd", "0x3f", "0x057", "0x0b", "0x00", "0xff")
+
+
+@pytest.fixture
+def radio(snd):
+    snd.run = Radio()
+    return snd
+
+
+def test_a_headset_gets_the_radio_before_wi_fi(radio):
+    """The chip shares its radio between Wi-Fi and Bluetooth. Android tells Broadcom chips which link carries music
+    (vendor command Set ACL Priority); Linux never does, and music on a headset broke up (owner, 2026-12-15). Measured:
+    gaps of 120 ms without it, none over 15 ms with it."""
+    radio.feed([headset()])
+    assert HIGH in radio.run
+
+
+def test_once_for_each_connection(radio):
+    radio.feed([headset()])
+    radio.feed([headset()])                                    # a change of the same output, such as its volume
+    assert radio.run.count(HIGH) == 1
+    radio.feed([{"id": 90, "info": None}])                     # switched off
+    radio.feed([headset()])                                    # on again: a new connection, maybe another number
+    assert radio.run.count(HIGH) == 2
+
+
+def test_nothing_is_sent_without_a_connection(radio):
+    radio.run.connected = False
+    radio.feed([headset()])
+    assert not [c for c in radio.run if c[:2] == ("hcitool", "cmd")]
+
+
+def test_hcitool_is_there_on_every_card():
+    control = (SRC / "launcher/build.sh").read_text()
+    assert re.search(r"Depends:.*\bbluez\b", control)          # hcitool comes with it
