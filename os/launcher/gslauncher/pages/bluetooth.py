@@ -3,7 +3,7 @@ from gslauncher.dialogs import Keyboard, Question
 from gslauncher.page import BACK, ListPage, OK, Row
 from gslauncher.pages.wifi import Busy
 
-WHY = {"sound": "Sound over Bluetooth comes with a later update.", "gone": "The device does not answer. Is it switched on and near?",
+WHY = {"sound": "The headset cannot play: the sound server is not running. Start the GameShell again.", "gone": "The device does not answer. Is it switched on and near?",
        "refused": "The device refused, or the code was wrong.", "timeout": "The device did not answer in time.",
        "useless": "This device has nothing the GameShell can use.", "other": "Connecting did not work."}
 

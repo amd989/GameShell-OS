@@ -233,3 +233,11 @@ async def test_disconnect_forget_info(bz, b):
     assert not bz.device(PAD).connected
     await b.forget(PAD)
     assert path_of(PAD) not in bz.devices
+
+
+@bluez()
+async def test_a_headset_connects_and_plays(bz, b):
+    """PipeWire takes its sound, so connecting simply works."""
+    bz.device(HEAD, "Headset", [HEADSET], paired=True)
+    await ready(bz, b)
+    assert await b.connect(HEAD) == "ok" and bz.device(HEAD).connected

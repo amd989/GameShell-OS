@@ -85,21 +85,12 @@ def test_sound_with_one_output_shows_no_list(app):
     assert not asked(app, "output") and app.page.hints["a"] == "Headphones"
 
 
-def test_sound_says_what_a_bluetooth_headset_does(app):
-    """The owner switched "Headphones only" on for one, and the switch is for wired ones."""
+def test_sound_has_no_note_about_bluetooth_any_more(app):
+    """Stage 3 said there that its sound came later. Now it plays."""
     head = {"address": "AA:BB:CC:00:00:02", "name": "Headset", "paired": True, "connected": False, "sound": True, "icon": ""}
     app.helper.answers.update(volume={"ok": True, "value": 6}, headphones={"ok": True, "value": False}, **{"bluetooth-list": {"ok": True, "value": {"devices": [head], "scanning": False}}})
     sound.open(app)
-    assert app.page.note == "Sound over Bluetooth comes with a later update."
-    picture("sound-bluetooth", app)
-    app.press(B)
-    app.helper.answers["bluetooth-list"] = {"ok": True, "value": {"devices": [dict(head, sound=False)], "scanning": False}}
-    sound.open(app)
-    assert app.page.note == ""
-    app.press(B)
-    app.helper.answers["bluetooth-list"] = {"ok": False, "error": "Airplane Mode is on."}
-    sound.open(app)
-    assert app.page.note == "" and not app.message
+    assert not hasattr(app.page, "note") and not app.message        # it plays now: the note of stage 3 is gone
 
 
 def test_knob_moves_with_the_volume_keys(app):

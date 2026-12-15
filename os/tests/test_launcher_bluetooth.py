@@ -98,7 +98,7 @@ def test_connecting(app):
     assert app.page.row.label == "Keyboard" and app.page.row.active and not app.page.busy
 
 
-@pytest.mark.parametrize("why, says", [("sound", "Sound over Bluetooth comes with a later update."), ("gone", "Is it switched on"), ("refused", "refused"), ("timeout", "in time"),
+@pytest.mark.parametrize("why, says", [("sound", "the sound server is not running"), ("gone", "Is it switched on"), ("refused", "refused"), ("timeout", "in time"),
                                        ("useless", "nothing the GameShell can use"), ("other", "did not work")])
 def test_why_it_did_not_work(app, why, says):
     bluetooth.open(app)

@@ -152,7 +152,7 @@ class Bluetooth:
     # ---- pairing and connecting
     @command("bluetooth-connect", address=Address)
     async def connect(self, address):
-        """Until it is over: "ok", "cancelled", or why it did not work. "sound": everything is fine, but we cannot play there yet."""
+        """Until it is over: "ok", "cancelled", or why it did not work. "sound": a headset, but nothing takes its sound (PipeWire is not running)."""
         await self._adapter()
         path, p = self._find(address)
         if not path:
