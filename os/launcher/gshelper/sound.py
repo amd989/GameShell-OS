@@ -131,7 +131,11 @@ class Sound:
         m = re.search(r"ACL %s handle (\d+)" % re.escape(address), out, re.I)
         if code == 0 and m:
             h = int(m[1])
-            await self.run("hcitool", "cmd", "0x3f", "0x057", "0x%02x" % (h & 0xff), "0x%02x" % (h >> 8), "0xff")
+            lo, hi = "0x%02x" % (h & 0xff), "0x%02x" % (h >> 8)
+            await self.run("hcitool", "cmd", "0x3f", "0x057", lo, hi, "0xff")
+            # a headset that is switched off says nothing: the link ends after the supervision timeout, 20 s unless
+            # told otherwise (the speaker took over after almost 30 s). 5 s as Android: 8000 slots of 0.625 ms
+            await self.run("hcitool", "cmd", "0x02", "0x000e", lo, hi, "0x40", "0x1f")
 
     def _changed(self):
         self._radio()

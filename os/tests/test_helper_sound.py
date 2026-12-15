@@ -193,3 +193,11 @@ def test_nothing_is_sent_without_a_connection(radio):
 def test_hcitool_is_there_on_every_card():
     control = (SRC / "launcher/build.sh").read_text()
     assert re.search(r"Depends:.*\bbluez\b", control)          # hcitool comes with it
+
+
+def test_a_headset_switched_off_is_noticed_within_seconds(radio):
+    """A headset that is just switched off says nothing: the link ends when the chip has heard nothing for the
+    supervision timeout, 20 s unless told otherwise, and the speaker took over after almost 30 s (owner, 2026-12-15).
+    5 s, as Android sets it: 8000 slots of 0.625 ms."""
+    radio.feed([headset()])
+    assert ("hcitool", "cmd", "0x02", "0x000e", "0x0b", "0x00", "0x40", "0x1f") in radio.run
