@@ -54,3 +54,34 @@ def test_b_goes_back(app):
     tinycloud.open(app)
     app.press(B)
     assert app.page is app.home
+
+
+def held_answers(app):
+    """The helper answers later, as on the GameShell: turning off takes it some seconds."""
+    held = []
+    app.helper.ask = lambda do, then=None, **args: held.append((do, then, args))
+    return held
+
+
+def test_turning_off_says_so_until_it_is_done(app):
+    """Nothing changed on the screen for the seconds the GameShell needed (owner, 2026-12-15)."""
+    app.cloud.update(on=True, key="k7m2-p9xq")
+    tinycloud.open(app)
+    held = held_answers(app)
+    app.press(A)
+    assert held[-1][0] == "tinycloud" and held[-1][2] == {"to": False} and app.page.note == "Turning off..."
+    picture("tinycloud-turning-off", app)
+    held[-1][1]({"ok": True, "value": dict(app.cloud, on=False, key=None)})
+    app.wait(0.1)
+    assert app.page.note == "" and app.page.hints["a"] == "Turn on"
+
+
+def test_turning_on_says_so_and_a_refusal_ends_it(app):
+    tinycloud.open(app)
+    held = held_answers(app)
+    app.press(A)                                                # the question
+    app.press(A)
+    assert held[-1][2] == {"to": True} and app.page.note == "Turning on..."
+    held[-1][1]({"ok": False, "error": "TinyCloud could not be turned on."})
+    app.wait(0.1)
+    assert app.page.note == "" and app.message == "TinyCloud could not be turned on."

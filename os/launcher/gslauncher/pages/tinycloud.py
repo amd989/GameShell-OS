@@ -9,33 +9,52 @@ class TinyCloud(Page):
     title = "Tiny cloud"
 
     def __init__(self):
-        self.cloud = None
+        self.cloud, self.note = None, ""
 
     def enter(self):
         self.app.do("tinycloud", self._is)
 
     def _is(self, cloud):
-        self.cloud = cloud
+        self.cloud, self.note = cloud, ""
         self.hints = {"nav": "Nav", **({"x": "New key"} if cloud["on"] else {}), "b": "Back", "a": "Turn off" if cloud["on"] else "Turn on"}
 
     def key(self, name):
         if self.cloud is None:
             return super().key(name)
+        if self.note:                               # the GameShell is still at it
+            return super().key(name)
         if name in OK:
             if self.cloud["on"]:
-                self.app.do("tinycloud", self._is, to=False)
+                self._switch(False)
             else:
                 self.app.ask("Others on this network can then log in and change files, with the key shown here. Turn on?", "Turn on",
-                             lambda: self.app.do("tinycloud", self._is, to=True), title="Tiny cloud")
+                             lambda: self._switch(True), title="Tiny cloud")
         elif name == "x" and self.cloud["on"]:
             self.app.do("tinycloud-new-key", self._is)
         else:
             super().key(name)
 
+    def _switch(self, on):
+        """Some seconds on the GameShell (services stopped or started): said until it is done, or refused."""
+        self.note, self.app.dirty = "Turning on..." if on else "Turning off...", True
+        self.app.do("tinycloud", self._is, refused=self._refused, to=on)
+
+    def _refused(self, error):
+        self.note = ""
+        self.app.say(error)
+
     def draw(self, c):
         c.surface.fill(c.theme.color("White"))
         if self.cloud is None:
             return
+        if self.note:
+            from gslauncher import dialogs
+            self._draw(c)
+            dialogs.message(c, c.lang.tr(self.note), ("veramono", 12), padding=10)
+            return
+        self._draw(c)
+
+    def _draw(self, c):
         tr = c.lang.tr
         if not self.cloud["on"]:
             for i, l in enumerate(c.wrapped(tr("TinyCloud is off. Turned on, a computer on the same network can log in over SSH, "
