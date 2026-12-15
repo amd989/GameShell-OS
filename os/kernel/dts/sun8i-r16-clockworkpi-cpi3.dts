@@ -269,13 +269,18 @@
 
 &sound {
 	simple-audio-card,aux-devs = <&codec_analog>, <&speaker_amp>;
+	/* "Inside" is the headphone amplifier itself, always in use: with the speaker switched off and no plug noticed the
+	 * chip would otherwise stop its clock, and every program that plays sound would wait for ever. It also keeps the
+	 * headphones playing when a plug with a microphone is not noticed. */
 	simple-audio-card,widgets =
 		"Headphone", "Headphone Jack",
-		"Speaker", "Speaker";
+		"Speaker", "Speaker",
+		"Line", "Inside";
 	simple-audio-card,routing =
 		"Left DAC", "DACL",
 		"Right DAC", "DACR",
 		"Headphone Jack", "HP",
+		"Inside", "HP",
 		"Speaker Amp INL", "HP",
 		"Speaker Amp INR", "HP",
 		"Speaker", "Speaker Amp OUTL",

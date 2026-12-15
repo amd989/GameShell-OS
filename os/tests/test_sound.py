@@ -1,6 +1,8 @@
 """The sound chip's switches. On a new card they are all off; then it does not only stay silent, it stops, and every
 program that plays sound waits for it forever."""
+import re
 import pytest
+from conftest import SRC
 from gsbase import sound
 
 
@@ -50,3 +52,16 @@ def test_a_missing_control_is_named_and_does_not_stop_the_rest():
     ("  ; type=BOOLEAN,access=rw------,values=2\n  : values=on,off\n", "on,off"), ("amixer: Cannot find the given element\n", None)])
 def test_reading_amixer(text, value):
     assert sound.value(text) == value
+
+
+def test_a_playing_sound_never_loses_every_output():
+    """With the speaker switched off and no plug noticed, ALSA would stop the chip's clock, and every program that plays
+    sound would wait for ever: a black screen in every game. One output inside is always there."""
+    dts = (SRC / "kernel/dts/sun8i-r16-clockworkpi-cpi3.dts").read_text()
+    card = dts[dts.index("&sound {"):]
+    card = card[:card.index("};")]
+    switched = set(re.findall(r'"([^"]+)"', re.search(r"pin-switches = (.*?);", card, re.S)[1])) | {"Headphone Jack"}     # the jack switches that one
+    widgets = re.findall(r'"([^"]+)", "([^"]+)"', re.search(r"widgets =(.*?);", card, re.S)[1])
+    routes = re.findall(r'"([^"]+)", "([^"]+)"', re.search(r"routing =(.*?);", card, re.S)[1])
+    always = [name for kind, name in widgets if kind in ("Line", "Speaker", "Headphone") and name not in switched]
+    assert any((name, "HP") in routes for name in always)

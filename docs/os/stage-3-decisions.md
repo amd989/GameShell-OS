@@ -19,7 +19,7 @@ that were made before are in the [plan](../superpowers/plans/2026-12-14-stage-3-
 9. An emulator that is new in a later version has to be fetched once in "Retroarch cores manager". *The other way round
    every update would bring back the removed ones.* The packages of our own emulators are on the card (13 MB), so that a
    removed one can be brought back before there is a public address for updates, and without Wi-Fi.
-10. "Headphones only" can take up to 5 seconds to be in force again after a plug was pulled out.
+10. "Wired headphones only" can take up to 5 seconds to be in force again after a plug was pulled out.
 11. Games that are folders (`FILETYPE=dir` in an entry the user made) are not shown. No entry of 0.5 used it.
 
 ## Inside

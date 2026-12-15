@@ -60,6 +60,23 @@ def test_sound(app):
     assert asked(app, "headphones")[-1] == {"to": False}
 
 
+def test_sound_says_what_a_bluetooth_headset_does(app):
+    """The owner switched "Headphones only" on for one, and the switch is for wired ones."""
+    head = {"address": "AA:BB:CC:00:00:02", "name": "Headset", "paired": True, "connected": False, "sound": True, "icon": ""}
+    app.helper.answers.update(volume={"ok": True, "value": 6}, headphones={"ok": True, "value": False}, **{"bluetooth-list": {"ok": True, "value": {"devices": [head], "scanning": False}}})
+    sound.open(app)
+    assert app.page.note == "Sound over Bluetooth comes with a later update."
+    picture("sound-bluetooth", app)
+    app.press(B)
+    app.helper.answers["bluetooth-list"] = {"ok": True, "value": {"devices": [dict(head, sound=False)], "scanning": False}}
+    sound.open(app)
+    assert app.page.note == ""
+    app.press(B)
+    app.helper.answers["bluetooth-list"] = {"ok": False, "error": "Airplane Mode is on."}
+    sound.open(app)
+    assert app.page.note == "" and not app.message
+
+
 def test_knob_moves_with_the_volume_keys(app):
     """0.5's did not. And no bars are drawn over it."""
     app.helper.answers.update(volume={"ok": True, "value": 6}, headphones={"ok": True, "value": False})

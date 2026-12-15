@@ -57,6 +57,15 @@ Somebody who had not seen the work before read all of it at the end. Fixed, each
 | "This did not finish" for a moment when an update began | systemd did not know it yet |
 | An update over the USB network cut its own connection | The package restarted that network |
 
+## What the owner found
+
+| What | Why | Now |
+| --- | --- | --- |
+| Every game hung with a black screen, even after a restart | "Headphones only" switched the speaker off, and the plug was not noticed. With no output left the sound chip stopped its clock, and every program that plays sound waited for it for ever. The setting is kept, so it came back after a restart | The headphone amplifier is always in use inside (kernel gs13). Tried with the switch on: sound plays, games run and end |
+| "Headphones only" looked like the switch for a Bluetooth headset | The label did not say which kind | "Wired headphones only"; the Sound page says when a paired Bluetooth headset gets its sound |
+
+Also found on the way: with that switch on, headphones with a microphone in the plug had never played anything.
+
 ## What was broken on purpose
 
 | What | Result |
