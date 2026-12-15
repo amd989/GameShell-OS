@@ -40,3 +40,23 @@ Owner's GameShell, December 2026. Kernel gs13.
 | A new album needed two presses of X in the Library | One press; "Reading the music..." while MPD reads |
 | The Sound page said "TV" while sound on the TV comes in 4b, and hid "Wired headphones only" | It says "Speaker" |
 | The RTA page drew 10 pictures a second also with the music stopped | It rests when nothing plays |
+
+## Music on a Bluetooth headset broke up (owner, after the review)
+
+Measured with btmon: 25 s of music to the headset with one core busy, as under a SNES game.
+
+| What | Longest gap between packets | Gaps over 60 ms |
+| --- | --- | --- |
+| Before | 121 to 131 ms | 20 to 31 |
+| Wi-Fi switched off | 56 ms | 0 |
+| `btc_mode=1` in the Wi-Fi settings | 121 to 125 ms | 21 to 31 |
+| Broadcom "high priority connection" for the headset | 15 ms | 0 |
+
+| Cause | Now |
+| --- | --- |
+| PipeWire's sound thread ran at normal priority (no RTKit, no pipewire group): 16 dropouts in 30 s under a game | The user manager and the launcher may use real-time priority; 1 dropout in 30 s |
+| The chip shares one radio between Wi-Fi and Bluetooth and gave Wi-Fi its turns in the middle of the music | The helper sends Broadcom's vendor command for a high priority connection (0xFC57, as Android does) for each headset connection |
+
+Tried and dropped: the Raspberry Pi's coexistence lines (`btc_params1`, `btc_params8`) made the router refuse the GameShell;
+the 0.5 card's Wi-Fi firmware (7.46.57.189) left no Wi-Fi at all with this kernel; Wi-Fi power saving made no difference.
+The Bluetooth patch file from the 0.5 card is loaded and the same file byte for byte.
