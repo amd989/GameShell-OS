@@ -198,3 +198,64 @@ def test_rta_rests_when_nothing_plays(app, mpd, tmp_path, monkeypatch):
     app.press(X)
     settle(app)
     assert app.page.nap >= 0.5 and not any(app.page.tick(app.now + 0.2 * i) for i in range(1, 10))
+
+
+def rta_alone():
+    class List:
+        state, time, playing = "play", (0, 0), ""
+    return music.Rta(List())
+
+
+def steps(rta, levels, seconds, dt=1 / 25):
+    seen = []
+    for _ in range(round(seconds / dt)):
+        rta.move(levels, dt)
+        seen.append(list(rta.bars))
+    return seen
+
+
+def test_rta_bars_rise_quickly_but_not_in_one_jump():
+    """At 10 pictures a second the bars jumped and looked choppy (owner, 2026-12-15)."""
+    rta = rta_alone()
+    seen = steps(rta, [100.0] * rta.BARS, 0.16)
+    assert 30 < seen[0][0] < 70 and seen[-1][0] >= 90
+
+
+def test_rta_bars_fall_smoothly_to_nothing():
+    rta = rta_alone()
+    rta.bars = [120.0] * rta.BARS
+    seen = [b[0] for b in steps(rta, [0.0] * rta.BARS, 1.0)]
+    assert 110 < seen[0] < 120                                  # a gentle start, faster later: gravity
+    assert all(a >= b for a, b in zip(seen, seen[1:])) and seen[-1] == 0.0
+
+
+def test_rta_caps_wait_at_the_top_then_fall():
+    rta = rta_alone()
+    steps(rta, [100.0] * rta.BARS, 0.3)
+    top = rta.caps[0]
+    steps(rta, [0.0] * rta.BARS, 0.2)
+    assert rta.caps[0] == top and rta.bars[0] < top             # the peak stays a moment
+    steps(rta, [0.0] * rta.BARS, 2.0)
+    assert rta.caps[0] == 0.0
+
+
+def test_rta_moves_25_times_a_second(app, mpd, tmp_path, monkeypatch):
+    import os
+    fifo = tmp_path / "mpd.fifo"
+    os.mkfifo(fifo)
+    monkeypatch.setattr(music, "FIFO", fifo)
+    open_list(app)
+    app.press(X)
+    settle(app)
+    rta = app.page
+    mpd.state = "play"
+    settle(app, lambda: rta.playlist.state == "play")
+    out = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+    try:
+        moved = 0
+        for i in range(1, 101):                                 # one second, looked at every 10 ms
+            os.write(out, bytes(range(256)) * 4)
+            moved += bool(rta.tick(app.now + i / 100))
+        assert moved >= 24 and rta.nap <= 0.02
+    finally:
+        os.close(out)

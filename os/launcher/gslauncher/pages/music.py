@@ -212,16 +212,38 @@ class Library(ListPage):
 class Rta(Page):
     """GameShell RTA: what the music looks like, from MPD's raw output."""
     title, hints = "GameShell RTA", {"nav": "Nav", "b": "Back"}
-    BARS = 26
+    BARS, EVERY = 26, 1 / 25                        # a picture costs about 14 ms at the slowest clock, 6 ms at the fastest
+    RISE = 0.04                                     # a bar goes half the way up in this many seconds
+    FALL, CAP_FALL, CAP_WAIT = 600.0, 300.0, 0.3    # gravity in pixels a second squared; a peak stays a moment
 
     @property
     def nap(self):
         """Often while music plays; else the bars only fall once and stay."""
-        return 0.05 if self.playlist.state == "play" or any(self.bars) or any(self.caps) else 0.5
+        return 0.02 if self.playlist.state == "play" or any(self.bars) or any(self.caps) else 0.5
 
     def __init__(self, playlist):
         self.playlist, self.fd, self.data = playlist, None, b""
         self.bars, self.caps, self.shown, self.scroll = [0.0] * self.BARS, [0.0] * self.BARS, 0.0, 0
+        self.speed, self.cap_speed, self.cap_wait = [0.0] * self.BARS, [0.0] * self.BARS, [0.0] * self.BARS
+
+    def move(self, levels, dt):
+        """Towards these heights over dt seconds: up quickly but not in one jump, down with gravity. Measured by the
+        clock, so a late picture does not make the bars slower. At 10 pictures a second they jumped and looked choppy."""
+        up = 1 - 0.5 ** (dt / self.RISE)
+        for i, target in enumerate(levels):
+            b = self.bars[i]
+            if target >= b:
+                self.bars[i], self.speed[i] = b + (target - b) * up, 0.0
+            else:
+                self.speed[i] += self.FALL * dt
+                self.bars[i] = max(target, b - self.speed[i] * dt, 0.0)
+            if self.bars[i] >= self.caps[i]:
+                self.caps[i], self.cap_speed[i], self.cap_wait[i] = self.bars[i], 0.0, self.CAP_WAIT
+            elif self.cap_wait[i] > 0:
+                self.cap_wait[i] -= dt
+            else:
+                self.cap_speed[i] += self.CAP_FALL * dt
+                self.caps[i] = max(self.bars[i], self.caps[i] - self.cap_speed[i] * dt, 0.0)
 
     def enter(self):
         try:
@@ -249,18 +271,15 @@ class Rta(Page):
             pass
         except OSError:
             return False
-        if now - self.shown < 1 / 10:               # each picture costs about 25 ms to draw on the GameShell
+        if now - self.shown < self.EVERY - 0.002:
             return False
-        self.shown = now
+        dt, self.shown = min(now - self.shown, 0.1), now
         playing = self.playlist.state == "play"
         if not playing and not any(self.bars) and not any(self.caps) and self.playlist.time == getattr(self, "drawn", None):
             return False                            # nothing moves: no picture
         self.drawn = self.playlist.time
         b = spectrum.bands(spectrum.samples(self.data)) if playing else [0.0] * spectrum.COUNT
-        for i in range(self.BARS):
-            new = b[min(len(b) - 1, i * len(b) // self.BARS)] * 121
-            self.bars[i] = max(new, self.bars[i] - 6, 0.0)
-            self.caps[i] = max(self.bars[i], self.caps[i] - 1.5, 0.0)
+        self.move([b[min(len(b) - 1, i * len(b) // self.BARS)] * 121 for i in range(self.BARS)], dt)
         self.scroll += 1
         return True
 
