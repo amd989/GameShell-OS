@@ -219,4 +219,4 @@ Pictures: `tinycloud-off`, `tinycloud-on`.
 
 ## Not in this plan
 
-Stage 4b: Indie Games, Utils (DinguxCommander, Bean), Warehouse, Cave Story, ChocoDM, PICO-8, TIC-80, Love2D, the rest of Home. Stage 5: the public package source. Stage 6: D.E.O.T. extras.
+Stage 4b: Indie Games, Utils (DinguxCommander, Bean), Warehouse, Cave Story, ChocoDM, PICO-8, TIC-80, Love2D, the rest of Home, sound over HDMI, and a smooth launcher on HDMI (owner, 2026-12-15: the menu lags on a 1280x720 TV because `display.put` scales every picture 3x on the CPU; keep the pixel look, let the display engine scale a 320x240 plane, else scale only what changed; pick 1280x720 by name instead of the connector's first mode). Stage 5: the public package source. Stage 6: D.E.O.T. extras.

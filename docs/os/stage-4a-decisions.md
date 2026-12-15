@@ -36,6 +36,7 @@ before building are in the [plan](../superpowers/plans/2026-12-15-stage-4a-sound
 - The menu now comes after 10.3 to 11.9 s (stage 3: 9.4 to 10.4), within the limit of 12.
 - UAE+ (Amiga, without a Kickstart) once did not end within 10 s; ten more times it ended in under a second.
 - Switching between screen and TV still needs a restart; unplugging the TV leaves the GameShell without a picture until then.
+- The menu on a TV lags (owner, 2026-12-15): every picture is scaled 3x on the CPU. Stage 4b lets the display engine scale it, pixel look kept.
 - From the final review, not fixed now:
   - An off of TinyCloud that is cut short (power gone) may leave AirPlay on until the next off.
   - Without Wi-Fi the TinyCloud page shows no key, also when TinyCloud is on (the cable address works).

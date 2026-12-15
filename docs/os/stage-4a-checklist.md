@@ -32,4 +32,4 @@ For the owner, about 15 minutes. Only what needs ears, eyes or another device.
 
 ## Not in this half
 
-Sound over HDMI moved to stage 4b. The menu on a TV already works.
+Sound over HDMI moved to stage 4b. The menu on a TV shows, but lags (you saw it): making it smooth is in stage 4b too.
