@@ -16,6 +16,7 @@ class Runs(list):
 
     async def __call__(self, *cmd, input=None):
         self.append((cmd, input))
+        await asyncio.sleep(0)                      # a program takes time: other work goes on meanwhile, as on the GameShell
         units = [c for c in cmd if c.endswith((".service", ".socket"))]
         if "enable" in cmd or "disable" in cmd:
             (self.enabled.update if "enable" in cmd else self.enabled.difference_update)(units)
@@ -206,3 +207,20 @@ def test_an_ssh_link_for_a_key_file_is_not_tinyclouds(tc):
     (tc.root / "home/cpi/.ssh/authorized_keys").write_text("ssh-ed25519 AAAA me\n")
     do(tc.apply())
     assert tc.run == []
+
+
+def test_a_switch_during_the_start_waits_for_it(tc):
+    """Turned off while the helper's start still turned it on: both ran interleaved and AirPlay and passwords stayed on
+    (seen on the GameShell, 2026-12-15). One change at a time; the last word counts."""
+    tc.state.set("tinycloud", True)
+
+    async def both():
+        start = asyncio.ensure_future(tc.apply())
+        await asyncio.sleep(0)
+        await tc.tinycloud(False)
+        await start
+    do(both())
+    assert not dropin(tc).exists() and not {"gs-samba.service", "avahi-daemon.service"} & tc.run.active
+    assert tc.run.ran("systemctl", "--user", "-M", "cpi@", "stop", "gs-airplay.service")
+    last_start = max(i for i, (c, _) in enumerate(tc.run) if "start" in c)
+    assert last_start < max(i for i, (c, _) in enumerate(tc.run) if "stop" in c)

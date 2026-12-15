@@ -47,6 +47,7 @@ def _address():
 class TinyCloud:
     def __init__(self, state, run=_run, root=Path("/"), address=_address, name=socket.gethostname):
         self.state, self.run, self.root, self.address, self.name, self.tell = state, run, root, address, name, lambda e: None
+        self.busy = asyncio.Lock()                  # one change at a time: the start's apply and a switch ran interleaved
 
     @property
     def _keyfile(self):
@@ -76,19 +77,21 @@ class TinyCloud:
     @command("tinycloud", to=Bool)
     async def tinycloud(self, to=None):
         if to is not None:
-            self.state.set("tinycloud", to)
-            if not await self.apply():
-                self.state.set("tinycloud", False)
-                await self.apply()
-                raise Refused("TinyCloud could not be turned on.")
+            async with self.busy:
+                self.state.set("tinycloud", to)
+                if not await self._apply():
+                    self.state.set("tinycloud", False)
+                    await self._apply()
+                    raise Refused("TinyCloud could not be turned on.")
         return self._now()
 
     @command("tinycloud-new-key")
     async def new_key(self):
         if not self.state.get("tinycloud", False):
             raise Refused("TinyCloud is off.")
-        if not await self._passwords(self._key(new=True)):
-            raise Refused("The new key could not be set.")
+        async with self.busy:
+            if not await self._passwords(self._key(new=True)):
+                raise Refused("The new key could not be set.")
         return self._now()
 
     async def _passwords(self, key):
@@ -108,6 +111,10 @@ class TinyCloud:
     async def apply(self):
         """Makes the system what the switch says. Also at every start of the helper: an off may have been cut short.
         False: the passwords could not be set."""
+        async with self.busy:
+            return await self._apply()
+
+    async def _apply(self):
         dropin = self.root / "etc/ssh/sshd_config.d/00-tinycloud.conf"
         if self.state.get("tinycloud", False):
             if not await self._passwords(self._key()):
