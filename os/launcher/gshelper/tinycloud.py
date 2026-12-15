@@ -86,7 +86,7 @@ class TinyCloud:
 
     async def _passwords(self, key):
         """True when both took it."""
-        for folder, mode in (("var/lib/gameshell/samba", 0o700), ("run/gs-samba", 0o755)):      # Samba makes neither itself
+        for folder, mode in (("var/lib/gameshell/samba/private", 0o700), ("run/gs-samba", 0o755)):      # Samba makes neither itself
             (self.root / folder).mkdir(parents=True, exist_ok=True)
             os.chmod(self.root / folder, mode)
         a = (await self.run("chpasswd", input=("cpi:%s\n" % key).encode()))[0]

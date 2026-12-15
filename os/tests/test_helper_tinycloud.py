@@ -119,7 +119,8 @@ def test_settings_of_the_services():
     for share, path in (("games", "/data/games"), ("music", "/data/music")):
         part = smb.split("[%s]" % share)[1].split("\n[")[0]
         assert re.search(r"path = %s" % path, part) and "valid users = cpi" in part and "read only = no" in part and "force user = cpi" in part
-    assert "map to guest = never" in smb and "private dir = /var/lib/gameshell/samba" in smb
+    assert "map to guest = never" in smb and "private dir = /var/lib/gameshell/samba/private" in smb
+    assert "state directory = /var/lib/gameshell/samba\n" in smb        # smbd makes the state folder 0755: not where the passwords are
     unit = (SRC / "launcher/files/usr/lib/systemd/system/gs-samba.service").read_text()
     assert "/usr/share/gameshell/smb.conf" in unit and "--foreground" in unit
     air = (SRC / "launcher/files/usr/lib/systemd/user/gs-airplay.service").read_text()
@@ -140,7 +141,8 @@ def test_ssh_can_start_on_a_card_without_a_key_file(tc):
 
 def test_samba_has_its_folders_before_the_first_password(tc):
     do(tc.tinycloud(True))
-    assert (tc.root / "var/lib/gameshell/samba").is_dir() and (tc.root / "var/lib/gameshell/samba").stat().st_mode & 0o777 == 0o700
+    private = tc.root / "var/lib/gameshell/samba/private"
+    assert private.is_dir() and private.stat().st_mode & 0o777 == 0o700 and (tc.root / "run/gs-samba").is_dir()
 
 
 def test_a_key_that_cannot_be_set_is_not_shown(tc):
