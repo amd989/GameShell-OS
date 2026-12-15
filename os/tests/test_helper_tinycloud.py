@@ -125,6 +125,6 @@ def test_settings_of_the_services():
     air = (SRC / "launcher/files/usr/lib/systemd/user/gs-airplay.service").read_text()
     assert "shairport-sync" in air and "-o alsa" in air and "default" in air
     post = (SRC / "launcher/postinst").read_text()
-    assert "mask smbd.service nmbd.service" in post and "disable --now shairport-sync.service" in post
+    assert "mask --now smbd.service nmbd.service" in post       # masking alone leaves the one that runs and "disable --now shairport-sync.service" in post
     control = (SRC / "launcher/build.sh").read_text()
     assert re.search(r"Depends:.*samba.*shairport-sync", control)          # our apt settings install no recommendations
