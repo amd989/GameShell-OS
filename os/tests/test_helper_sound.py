@@ -200,4 +200,5 @@ def test_a_headset_switched_off_is_noticed_within_seconds(radio):
     supervision timeout, 20 s unless told otherwise, and the speaker took over after almost 30 s (owner, 2026-12-15).
     5 s, as Android sets it: 8000 slots of 0.625 ms."""
     radio.feed([headset()])
-    assert ("hcitool", "cmd", "0x02", "0x000e", "0x0b", "0x00", "0x40", "0x1f") in radio.run
+    # hcitool lst sends Write Link Supervision Timeout (OGF 0x03, OCF 0x0037); the chip refused a hand-made 0x02/0x000e
+    assert ("hcitool", "lst", "41:42:33:58:11:B0", "8000") in radio.run

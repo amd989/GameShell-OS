@@ -134,8 +134,9 @@ class Sound:
             lo, hi = "0x%02x" % (h & 0xff), "0x%02x" % (h >> 8)
             await self.run("hcitool", "cmd", "0x3f", "0x057", lo, hi, "0xff")
             # a headset that is switched off says nothing: the link ends after the supervision timeout, 20 s unless
-            # told otherwise (the speaker took over after almost 30 s). 5 s as Android: 8000 slots of 0.625 ms
-            await self.run("hcitool", "cmd", "0x02", "0x000e", lo, hi, "0x40", "0x1f")
+            # told otherwise (the speaker took over after almost 30 s). 5 s as Android: 8000 slots of 0.625 ms. Only
+            # the side that made the connection may set it: when the headset called the GameShell, its own value stays
+            await self.run("hcitool", "lst", address, "8000")
 
     def _changed(self):
         self._radio()
