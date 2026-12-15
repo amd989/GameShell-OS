@@ -27,3 +27,27 @@ wiki; doukutsu-rs; chocolate-doom `src/i_video.c`; nesbox/TIC-80 README and CMak
 opentyrian/opentyrian; Debian's opentyrian copyright file; HurricanGame/Hurrican readmes; pleft/GSP; RobLoach's ChaiLove
 games; libretro/libretro-2048; mad-ned.itch.io; the clockworkpi.com post on No.909; lexaloffle's PICO-8 0.2.7 devlog;
 qa.debian.org/madison.php.
+
+## 0.5's menu folders and start commands
+
+From github.com/clockworkpi/Menu at `db8d06d` (a copy for testing only, never committed: `.superpowers/reference/menu-0.5`,
+294 MB). On 0.5 these folders were copied to `/home/cpi/apps/Menu`; the start scripts run in their own folder.
+
+| Folder | Start command |
+| --- | --- |
+| `21_Indie Games/02_Planet-Busters` | `./planet_busters` |
+| `21_Indie Games/34_OpenTyrian` | `cd OpenTyrian; ./opentyrian .` |
+| `21_Indie Games/35_No.909` | `love no-909.love` |
+| `21_Indie Games/39_FloppyBird` | `retroarch -L /home/cpi/apps/emulators/chailove_libretro.so FloppyBird.chailove` |
+| `21_Indie Games/40_NyanCat` | `retroarch -L /home/cpi/apps/emulators/chailove_libretro.so ChaiLove-NyanCat/main.chai` |
+| `21_Indie Games/41_2048` | `retroarch -L 2048_libretro.so` |
+| `21_Indie Games/45_Hurrican` | `./hurrican -L` (data in `data/`, `lang/`) |
+| `21_Indie Games/GSPLauncher` | nwjs 0.27.6 on `/home/cpi/games/GSP` |
+| `51_TIC-80` | `./tic80pro ~/games/TIC-80/ -fullscreen -surf` |
+| `53_Love2D` | `action.config`: `ROM=/home/cpi/games/Love2D`, `EXT=love`, `LAUNCHER=love` |
+| `60_Utils/01_DinguxCommander` | `./DinguxCommander` (with `res/`) |
+| `60_Utils/02_Bean` | `./bean` (with `bean.cfg`, `bean.db`, `beans/`, `fonts/`, `icons/`, `skins/`) |
+
+From the launcher's own `Menu/GameShell`: `31_CaveStory.sh`, `32_ChocoDM` (`action.config`: `ROM=/home/cpi/games/ChocoDM`,
+`EXT=wad`, `LAUNCHER=chocolate-doom -iwad`), `50_PICO-8` (`PICO-8.sh` runs `games/PICO-8/pico-8/pico8_dyn`). FreeDM is
+not in either; the spec places it between Cave Story and ChocoDM.
