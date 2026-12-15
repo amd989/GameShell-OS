@@ -33,25 +33,27 @@ def shown(file):
     return (parts[1] if len(parts) > 1 else parts[0]).strip()
 
 
-def _icon(folder, name):
+def _icon(folder, name, inner=""):
+    """The entry's own picture, or the skin's. Entries of a folder have theirs in that folder of the skin, as on 0.5
+    ("Menu/GameShell/21_Indie Games/2048.png")."""
     own = folder / (name + ".png")
-    return str(own) if own.is_file() else "Menu/GameShell/%s.png" % name
+    return str(own) if own.is_file() else "Menu/GameShell/%s%s.png" % (inner, name)
 
 
-def _entry(p, ours):
+def _entry(p, ours, inner=""):
     if p.is_dir():
         name = shown(p.name)
         if not name:
             return None
         if (p / "action.config").is_file():
-            return MenuEntry(p.name, name, "emulator", p, _icon(p, name)) if emulator(p) else None
+            return MenuEntry(p.name, name, "emulator", p, _icon(p, name, inner)) if emulator(p) else None
         program = p / (name + ".sh")
         if program.is_file():
-            return MenuEntry(p.name, name, "program", program, _icon(p, name))
-        return MenuEntry(p.name, name, "folder", p, _icon(p, name), ours)
+            return MenuEntry(p.name, name, "program", program, _icon(p, name, inner))
+        return MenuEntry(p.name, name, "folder", p, _icon(p, name, inner), ours)
     name = shown(p.stem)
     kind = {".sh": "program", ".page": "page" if ours else None, ".app": "app" if ours else None}.get(p.suffix.lower())
-    return MenuEntry(p.name, name, kind, p, _icon(p.parent, name)) if name and kind and p.is_file() else None
+    return MenuEntry(p.name, name, kind, p, _icon(p.parent, name, inner)) if name and kind and p.is_file() else None
 
 
 def inside(e, users):
@@ -65,8 +67,9 @@ def _place(e):
     return (e.order if number else "98_" + e.order).casefold()
 
 
-def read(folders):
-    """All entries in their order. The first folder is ours when it holds pages; its entries win."""
+def read(folders, inner=""):
+    """All entries in their order. The first folder is ours when it holds pages; its entries win. inner: the folder's
+    place in the skin, for example "21_Indie Games/" (see inside)."""
     found = {}
     for n, folder in enumerate(folders):
         try:
@@ -75,7 +78,7 @@ def read(folders):
             continue
         for f in files:
             try:
-                e = _entry(folder / f, ours=n == 0)
+                e = _entry(folder / f, ours=n == 0, inner=inner)
             except (OSError, ValueError):
                 continue
             if e:

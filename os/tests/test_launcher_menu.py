@@ -145,3 +145,46 @@ def test_a_players_folder_alone_holds_no_apps(folders):
     put(folders[1] / "70_Mine/01_X.app", "2048\n"), put(folders[1] / "70_Mine/02_Y.sh")
     mine = next(e for e in menu.read(folders) if e.name == "Mine")
     assert [e.name for e in menu.read(menu.inside(mine, folders[1]))] == ["Y"]
+
+
+# ---- stage 4b: Home as on 0.5
+OURS = SRC / "launcher/files/usr/share/gameshell/menu"
+SKIN = SRC / "launcher/files/usr/share/gameshell/skins/default"
+
+
+def test_home_is_in_05s_order():
+    assert [e.name for e in menu.read([OURS])] == ["Settings", "Retro Games", "Indie Games", "RetroArch", "Cave Story", "FreeDM",
+                                                   "ChocoDM", "PICO-8", "TIC-80", "Love2D", "Utils", "Reload UI", "Music Player",
+                                                   "TinyCloud", "PowerOFF"]
+
+
+def test_indie_games_and_utils_in_05s_order():
+    home = {e.name: e for e in menu.read([OURS])}
+    assert [e.name for e in menu.read([home["Indie Games"].path])] == ["Planet-Busters", "OpenTyrian", "No.909", "FloppyBird",
+                                                                        "NyanCat", "2048", "Hurrican", "GSPLauncher"]
+    assert [e.name for e in menu.read([home["Utils"].path])] == ["DinguxCommander", "Bean"]
+    assert all(e.kind == "app" for name in ("Indie Games", "Utils") for e in menu.read([home[name].path]))
+
+
+def test_chocodm_and_love2d_are_05s_lists():
+    home = {e.name: e for e in menu.read([OURS])}
+    choco, love = menu.emulator(home["ChocoDM"].path), menu.emulator(home["Love2D"].path)
+    assert (choco.folder, choco.types, choco.run) == ("ChocoDM", ("wad",), "own:chocolate-doom -iwad")
+    assert (love.folder, love.types, love.run) == ("Love2D", ("love",), "own:love")
+
+
+def test_entries_in_a_folder_have_their_icons_in_its_folder_of_the_skin(folders):
+    """As 0.5's skin has them: Menu/GameShell/21_Indie Games/2048.png."""
+    put(folders[0] / "21_Indie Games/41_2048.app", "2048\n")
+    indie = next(e for e in menu.read(folders) if e.name == "Indie Games")
+    assert [e.icon for e in menu.read(menu.inside(indie, folders[1]), indie.path.name + "/")] == ["Menu/GameShell/21_Indie Games/2048.png"]
+
+
+def test_every_entry_of_ours_has_an_icon():
+    def walk(folder, inner=""):
+        for e in menu.read([folder], inner):
+            yield e
+            if e.kind == "folder":
+                yield from walk(e.path, e.path.name + "/")
+    lacking = [e.name for e in walk(OURS) if not (e.icon.startswith("/") or (SKIN / e.icon).is_file())]
+    assert lacking == []

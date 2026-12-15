@@ -31,15 +31,15 @@ def page(name):
 
 class Menu(IconPage):
     """Home, and the folders in it."""
-    def __init__(self, title, folders):
+    def __init__(self, title, folders, inner=""):
         self.folders = folders
-        super().__init__(title, [Entry(e.name, e.icon, lambda e=e: self._open(e)) for e in menu.read(folders)])
+        super().__init__(title, [Entry(e.name, e.icon, lambda e=e: self._open(e)) for e in menu.read(folders, inner)])
 
     def _open(self, e):
         if e.kind == "page":
             page(e.path.read_text().strip()).open(self.app)
         elif e.kind == "folder":
-            self.app.push(Menu(e.name, menu.inside(e, self.app.users_menu)))
+            self.app.push(Menu(e.name, menu.inside(e, self.app.users_menu), e.path.name + "/"))
         elif e.kind == "app":
             row = apps.APPS.get(e.path.read_text().strip())
             if row is None:

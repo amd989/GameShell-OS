@@ -353,3 +353,20 @@ def test_picture_of_the_volume(home):
 
 def test_picture_in_japanese(tmp_path):
     picture("home-japanese", make(tmp_path, home_page(), "01_日本語.ini"))
+
+
+def test_pictures_of_05s_home(tmp_path):
+    """Stage 4b: Home with all of 0.5's entries, and the insides of Indie Games and Utils."""
+    from conftest import SRC
+    from gslauncher.main import Menu
+    ours = SRC / "launcher/files/usr/share/gameshell/menu"
+    app = make(tmp_path, Menu("GameShell", [ours, tmp_path / "home/apps/Menu"]))
+    app.press(RIGHT)
+    assert app.page.entries[app.page.at].name == "Indie Games"
+    picture("home-indie-games", app)
+    app.press(A)
+    assert app.page.title == "Indie Games"
+    picture("indie-games", app)
+    app.press(B, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, A)
+    assert app.page.title == "Utils"
+    picture("utils", app)
