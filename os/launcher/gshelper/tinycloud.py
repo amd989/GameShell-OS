@@ -14,7 +14,14 @@ from gshelper.server import Bool, Refused, command
 log = logging.getLogger("helper")
 ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"         # no 0/o, 1/l/i: it is read off a small screen
 USB = "192.168.10.1"
+# Started and stopped, never enabled: each enable or disable made systemd read all its settings again, about 5 s on the
+# GameShell, and the helper starts TinyCloud at every start of the GameShell anyway (apply).
 SYSTEM_UNITS = ("ssh.service", "gs-samba.service", "avahi-daemon.service", "avahi-daemon.socket")       # the socket would wake it again
+OLD_LINKS = {"etc/systemd/system/multi-user.target.wants/gs-samba.service": "gs-samba.service",        # 0.3.0 to 0.3.8 enabled them
+             "etc/systemd/system/multi-user.target.wants/avahi-daemon.service": "avahi-daemon.service",
+             "etc/systemd/system/sockets.target.wants/avahi-daemon.socket": "avahi-daemon.socket",
+             "etc/systemd/system/multi-user.target.wants/ssh.service": "ssh.service"}
+AIRPLAY_LINK = "home/cpi/.config/systemd/user/default.target.wants/gs-airplay.service"
 SAMBA = ("smbpasswd", "-c", "/usr/share/gameshell/smb.conf")
 
 
@@ -93,11 +100,10 @@ class TinyCloud:
         b = (await self.run(*SAMBA, "-s", "-a", "cpi", input=("%s\n%s\n" % (key, key)).encode()))[0]
         return a == 0 and b == 0
 
-    def _is_off(self, dropin):
-        """Nothing of TinyCloud is switched on: then the start of the helper has nothing to do beside the launcher."""
-        links = ["etc/systemd/system/multi-user.target.wants/gs-samba.service", "etc/systemd/system/multi-user.target.wants/avahi-daemon.service",
-                 "etc/systemd/system/sockets.target.wants/avahi-daemon.socket", "home/cpi/.config/systemd/user/default.target.wants/gs-airplay.service"]
-        return not dropin.exists() and not any((self.root / l).is_symlink() or (self.root / l).exists() for l in links)
+    def _running(self):
+        """What of TinyCloud runs now, beside SSH (which a key file may need): systemd marks each unit that runs."""
+        system = [u for u in SYSTEM_UNITS[1:] if os.path.lexists(self.root / "run/systemd/units" / ("invocation:" + u))]
+        return system, os.path.lexists(self.root / "run/user/1000/systemd/units/invocation:gs-airplay.service")
 
     async def apply(self):
         """Makes the system what the switch says. Also at every start of the helper: an off may have been cut short.
@@ -108,20 +114,27 @@ class TinyCloud:
                 return False
             await self.run("ssh-keygen", "-A")       # a card without ssh-key.txt has no host keys: the image has none
             dropin.write_text("# TinyCloud is on: cpi may log in with the key shown on its page\nPasswordAuthentication yes\n")
-            await self.run("systemctl", "enable", "--now", *SYSTEM_UNITS)
+            await self.run("systemctl", "start", *SYSTEM_UNITS[:3])
             await self.run("systemctl", "reload-or-restart", "ssh.service")
-            await self.run("systemctl", "--user", "-M", "cpi@", "enable", "--now", "gs-airplay.service")
+            await self.run("systemctl", "--user", "-M", "cpi@", "start", "gs-airplay.service")
             return True
-        else:
-            if self._is_off(dropin):
-                return True
-            dropin.unlink(missing_ok=True)
-            await self.run("usermod", "-L", "cpi")
-            await self.run(*SAMBA, "-x", "cpi")
-            await self.run("systemctl", "--user", "-M", "cpi@", "disable", "--now", "gs-airplay.service")
-            keys = self.root / "home/cpi/.ssh/authorized_keys"
-            off = [u for u in SYSTEM_UNITS if u != "ssh.service" or not (keys.exists() and keys.read_text().strip())]
-            await self.run("systemctl", "disable", "--now", *off)
-            if "ssh.service" not in off:
-                await self.run("systemctl", "reload-or-restart", "ssh.service")
+        links = [u for l, u in OLD_LINKS.items() if os.path.lexists(self.root / l)]
+        airplay_link = os.path.lexists(self.root / AIRPLAY_LINK)
+        system, airplay = self._running()
+        if not dropin.exists() and not links and not airplay_link and not system and not airplay:
+            return True                             # nothing of it: the start of the GameShell costs nothing more
+        dropin.unlink(missing_ok=True)
+        await self.run("usermod", "-L", "cpi")
+        await self.run(*SAMBA, "-x", "cpi")
+        await self.run("systemctl", "--user", "-M", "cpi@", "stop", "gs-airplay.service")
+        if airplay_link:
+            await self.run("systemctl", "--user", "-M", "cpi@", "disable", "gs-airplay.service")
+        keys = self.root / "home/cpi/.ssh/authorized_keys"
+        key_file = keys.exists() and keys.read_text().strip()
+        off = [u for u in SYSTEM_UNITS if u != "ssh.service" or not key_file]
+        await self.run("systemctl", "stop", *off)
+        if [u for u in links if u in off]:
+            await self.run("systemctl", "disable", *[u for u in links if u in off])     # once, from an older version
+        if key_file:
+            await self.run("systemctl", "reload-or-restart", "ssh.service")
         return True

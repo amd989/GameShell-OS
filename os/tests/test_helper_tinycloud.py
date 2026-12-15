@@ -12,15 +12,17 @@ class Runs(list):
     """Instead of programs. Records (command, what went to its input)."""
     def __init__(self):
         super().__init__()
-        self.enabled = set()
+        self.enabled, self.active = set(), set()
 
     async def __call__(self, *cmd, input=None):
         self.append((cmd, input))
-        if cmd[:2] == ("systemctl", "is-enabled"):
-            return (0 if cmd[-1] in self.enabled else 1), ""
+        units = [c for c in cmd if c.endswith((".service", ".socket"))]
         if "enable" in cmd or "disable" in cmd:
-            units = [c for c in cmd if c.endswith(".service")]
             (self.enabled.update if "enable" in cmd else self.enabled.difference_update)(units)
+        if "start" in cmd or ("enable" in cmd and "--now" in cmd):
+            self.active.update(units)
+        if "stop" in cmd or ("disable" in cmd and "--now" in cmd):
+            self.active.difference_update(units)
         return 0, ""
 
     def ran(self, *start):
@@ -63,7 +65,8 @@ def test_on_starts_ssh_passwords_samba_and_airplay(tc):
     assert ("chpasswd",) in [c for c, _ in tc.run] and ("cpi:%s\n" % key).encode() in [i for _, i in tc.run]
     assert any(c[0] == "smbpasswd" and "-a" in c for c, _ in tc.run) and ("%s\n%s\n" % (key, key)).encode() in [i for _, i in tc.run]
     assert re.search(r"^PasswordAuthentication yes$", dropin(tc).read_text(), re.M)
-    assert {"ssh.service", "gs-samba.service", "avahi-daemon.service"} <= tc.run.enabled and tc.run.ran("systemctl", "--user", "-M", "cpi@")
+    assert {"ssh.service", "gs-samba.service", "avahi-daemon.service"} <= tc.run.active
+    assert tc.run.ran("systemctl", "--user", "-M", "cpi@", "start", "gs-airplay.service")
     assert all(isinstance(a, str) for c, _ in tc.run for a in c) and not any(c[0] in ("sh", "bash") for c, _ in tc.run)    # no shell
 
 
@@ -72,14 +75,15 @@ def test_off_stops_them_and_refuses_passwords_again(tc):
     tc.run.clear()
     assert do(tc.tinycloud(False))["on"] is False
     assert not dropin(tc).exists() and tc.run.ran("usermod", "-L", "cpi") and any(c[0] == "smbpasswd" and "-x" in c for c, _ in tc.run)
-    assert not {"gs-samba.service", "avahi-daemon.service", "ssh.service"} & tc.run.enabled
+    assert not {"gs-samba.service", "avahi-daemon.service", "avahi-daemon.socket", "ssh.service"} & tc.run.active
+    assert tc.run.ran("systemctl", "--user", "-M", "cpi@", "stop", "gs-airplay.service")
 
 
 def test_ssh_key_file_works_whatever_the_switch_says(tc):
     (tc.root / "home/cpi/.ssh/authorized_keys").write_text("ssh-ed25519 AAAA me\n")
-    tc.run.enabled.add("ssh.service")
+    tc.run.active.add("ssh.service")                    # started by gs-setup at every start
     do(tc.tinycloud(True)), do(tc.tinycloud(False))
-    assert "ssh.service" in tc.run.enabled
+    assert "ssh.service" in tc.run.active
 
 
 def test_state_after_a_restart_is_what_the_page_says(tc):
@@ -87,11 +91,11 @@ def test_state_after_a_restart_is_what_the_page_says(tc):
     do(tc.tinycloud(True))
     tc.state.set("tinycloud", False)                # as if the off had been cut short after saving
     do(tc.apply())
-    assert not dropin(tc).exists() and "gs-samba.service" not in tc.run.enabled
+    assert not dropin(tc).exists() and "gs-samba.service" not in tc.run.active
     tc.state.set("tinycloud", True)
     dropin(tc).unlink(missing_ok=True)
     do(tc.apply())
-    assert dropin(tc).exists() and "gs-samba.service" in tc.run.enabled
+    assert dropin(tc).exists() and "gs-samba.service" in tc.run.active
 
 
 def test_new_key_replaces_the_old_everywhere(tc):
@@ -139,7 +143,7 @@ def test_ssh_can_start_on_a_card_without_a_key_file(tc):
     do(tc.tinycloud(True))
     cmds = [c for c, _ in tc.run]
     keygen = cmds.index(("ssh-keygen", "-A"))
-    assert keygen < next(i for i, c in enumerate(cmds) if c[:3] == ("systemctl", "enable", "--now"))
+    assert keygen < next(i for i, c in enumerate(cmds) if c[:2] == ("systemctl", "start"))
 
 
 def test_samba_has_its_folders_before_the_first_password(tc):
@@ -150,11 +154,11 @@ def test_samba_has_its_folders_before_the_first_password(tc):
 
 def test_a_key_that_cannot_be_set_is_not_shown(tc):
     from gshelper.server import Refused
-    async def broken(*cmd, input=None):
-        tc.run.append((cmd, input))
-        return (1, "no") if cmd[0] in ("chpasswd", "smbpasswd") else (0, "")
-    tc.run = type(tc.run)()
-    tc.run.__class__.__call__ = lambda self, *cmd, input=None: broken(*cmd, input=input)
+    class Broken(Runs):                             # its own class: setting Runs.__call__ broke every later test
+        async def __call__(self, *cmd, input=None):
+            self.append((cmd, input))
+            return (1, "no") if cmd[0] in ("chpasswd", "smbpasswd") else (0, "")
+    tc.run = Broken()
     with pytest.raises(Refused):
         do(tc.tinycloud(True))
     assert tc.state.get("tinycloud", True) is False and not dropin(tc).exists()
@@ -164,3 +168,30 @@ def test_nothing_to_do_at_the_start_when_it_is_off(tc):
     """At every start the helper checks; on a card where it was never on, that must cost nothing beside the launcher."""
     do(tc.apply())
     assert tc.run == []
+
+
+def test_switching_reloads_nothing(tc):
+    """Each enable or disable made systemd read all its settings again, about 5 s on the GameShell: off took 12 s
+    (owner, 2026-12-15). The helper starts TinyCloud at every start of the GameShell anyway."""
+    do(tc.tinycloud(True)), do(tc.tinycloud(False))
+    assert not [c for c, _ in tc.run if {"enable", "disable", "daemon-reload"} & set(c)]
+
+
+def test_links_of_an_older_version_go_with_the_first_off(tc):
+    """0.3.0 to 0.3.8 enabled the services: a card that had TinyCloud on would start them at boot even when off."""
+    wants = tc.root / "etc/systemd/system/multi-user.target.wants"
+    wants.mkdir(parents=True)
+    (wants / "gs-samba.service").symlink_to("/usr/lib/systemd/system/gs-samba.service")
+    tc.state.set("tinycloud", True)
+    do(tc.tinycloud(False))
+    assert [c for c, _ in tc.run if "disable" in c and "gs-samba.service" in c]
+
+
+def test_a_start_with_it_off_stops_what_still_runs(tc):
+    """A helper started again while Samba runs (an off cut short): it is stopped, without a list of links to go by."""
+    units = tc.root / "run/systemd/units"
+    units.mkdir(parents=True)
+    (units / "invocation:gs-samba.service").symlink_to("0123")
+    tc.run.active.add("gs-samba.service")
+    do(tc.apply())
+    assert "gs-samba.service" not in tc.run.active
