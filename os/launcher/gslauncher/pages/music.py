@@ -191,6 +191,9 @@ class Library(ListPage):
     def key(self, name):
         if name == "x":
             self.mpd.ask(["update"])                # 0.5 only read the list again; new music came only with a restart
+            # reading until MPD says otherwise: with nothing new it is done before its status is asked, and music it
+            # found by itself (auto_update) is only shown when the list is read again
+            self.note, self.app.dirty = "Reading the music...", True
             self.mpd.ask(["status"], self._reading)
         elif name == "left":
             self.app.back()

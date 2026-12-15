@@ -103,8 +103,12 @@ class Mpd:
     def _stop(self, _):
         self.state = "stop"
 
+    instant = False                                     # nothing new to read: done before anyone asks
+
     def _update(self, _):
         self.updates += 1
+        if self.instant:
+            return [("updating_db", "1")]
         self.reading = True
 
         def done():

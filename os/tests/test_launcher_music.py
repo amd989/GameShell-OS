@@ -166,6 +166,19 @@ def test_scan_shows_new_music_after_one_press(app, mpd):
     settle(app, lambda: "New song.mp3" in labels(app))
 
 
+
+def test_scan_shows_music_that_mpd_found_by_itself(app, mpd):
+    """auto_update: MPD reads music copied over Windows sharing by itself, after the Library has read its list. X then
+    has nothing to read and MPD is done before its status is asked (owner, 2026-12-15: MP3s copied, not shown)."""
+    open_list(app)
+    app.press(RIGHT)
+    settle(app, lambda: app.page.rows)
+    mpd.library.update({"Copied song.mp3": "Copied"})          # found by MPD itself
+    mpd.instant = True
+    app.press(X)
+    settle(app, lambda: "Copied song.mp3" in labels(app))
+
+
 def test_reading_the_music_is_said(app, mpd):
     mpd.reading = True
     open_list(app)
