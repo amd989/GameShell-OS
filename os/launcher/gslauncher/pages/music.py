@@ -1,0 +1,254 @@
+"""Music Player: Play List, Music Library and the RTA, as on ClockworkOS 0.5 (docs/os/classic-apps.md, section 1).
+MPD plays; these pages only ask it things. Music goes on when they are left, also during a game."""
+import os
+import time
+from pathlib import Path
+
+from gslauncher.mpd import Mpd, records
+from gslauncher.page import BACK, HEIGHT, ICONS, OK, WIDTH, ListPage, Page, Row
+from gslauncher import spectrum
+
+SOCKET, FIFO = Path("/run/user/1000/mpd.socket"), Path("/run/user/1000/mpd.fifo")
+POLL = 0.85
+SYS = ICONS % "sys"
+GONE = "The music player is not running."
+
+
+def client(app):
+    if getattr(app, "mpd", None) is None:
+        app.mpd = Mpd(SOCKET)
+    return app.mpd
+
+
+def name(entry):
+    return entry.get("Title") or os.path.basename(entry.get("file", "")) or "NoName"
+
+
+class Playlist(ListPage):
+    title, label_x, nap = "Play List", 7, POLL
+    hints = {"nav": "Nav", "y": "Remove", "x": "RTA", "b": "Back", "a": "Play/Pause"}
+    empty = "my favorite music"
+
+    def __init__(self):
+        super().__init__()
+        self.ready, self.state, self.song, self.done, self.version, self.looked = False, "stop", None, 0.0, None, 0.0
+        self.time = (0, 0)
+
+    def enter(self):
+        self.mpd = client(self.app)
+        self.version = None                         # read the list again: the Library may have added to it
+        self._look()
+
+    def _look(self):
+        self.looked = self.app.now
+        self.mpd.ask(["status"], self._status)
+
+    def tick(self, now):
+        self.mpd.pump()
+        if now - self.looked >= POLL:
+            self._look()
+        return False
+
+    def _status(self, pairs):
+        self.app.dirty = True
+        if pairs is None:
+            self.rows, self.empty, self.ready = [], GONE, True
+            return
+        s = dict(pairs)
+        self.empty, self.state = "my favorite music", s.get("state", "stop")
+        self.song = int(s["song"]) if "song" in s and self.state != "stop" else None
+        try:
+            elapsed, total = float(s.get("elapsed", 0)), float(s.get("duration", 0))
+        except ValueError:
+            elapsed = total = 0.0
+        self.done, self.time = (elapsed / total if total else 0.0), (elapsed, total)
+        if s.get("playlist") != self.version:
+            self.version = s.get("playlist")
+            self.mpd.ask(["playlistinfo"], self._list)
+        else:
+            self._mark()
+
+    def _list(self, pairs):
+        if pairs is None:
+            return
+        self.set_rows([Row(name(e), raw=True, data=e) for e in records(pairs) if "file" in e])
+        self._mark()
+
+    def _mark(self):
+        for i, r in enumerate(self.rows):
+            r.active = i == self.song
+        self.ready, self.app.dirty = True, True
+
+    @property
+    def playing(self):
+        return self.rows[self.song].label if self.song is not None and self.song < len(self.rows) else ""
+
+    def key(self, name):
+        if not self.mpd.there and name in ("a", "start", "x", "y", "right"):
+            return                                  # nothing to play, show or browse
+        if name in OK:
+            if self.rows:
+                at = self.at
+                if self.song == at and self.state in ("play", "pause"):
+                    self.mpd.ask(["pause"], lambda _: self._look())
+                else:
+                    self.mpd.ask(["play", str(at)], lambda _: self._look())
+        elif name == "y":
+            if self.rows:
+                self.mpd.ask(["delete", str(self.at)], lambda _: self._look())
+        elif name == "x":
+            self.app.push(Rta(self))
+        elif name == "right":
+            self.app.push(Library())
+        elif name == "left":
+            pass
+        else:
+            super().key(name)
+
+    def draw_row(self, c, r, y):
+        middle = y + (self.row_height - 1 - c.measure(r.label, *self.label_font)[1]) / 2
+        c.text((self.label_x, middle), r.label, *self.label_font, "Text", width=(305 if self.long else 316) - self.label_x, strong=r.active)
+        if r.active and self.done > 0:
+            c.box((0, y + 28, int(WIDTH * min(1.0, self.done)), 2), "Active")
+
+    def draw_empty(self, c):
+        if self.empty != "my favorite music":
+            return super().draw_empty(c)
+        c.icon(ICONS % "heart", (WIDTH / 2, HEIGHT / 2), center=True)
+        c.text((WIDTH / 2, HEIGHT / 2 + 41), c.lang.tr(self.empty), "varela", 18, "Disabled", align="center")
+
+
+class Library(ListPage):
+    title, label_x = "Music Library", 22
+    hints = {"nav": "Nav", "x": "Scan", "b": "Back", "a": "Add to Playlist"}
+
+    def __init__(self):
+        super().__init__()
+        self.path, self.queued, self.ready = [], set(), False
+
+    def enter(self):
+        self.mpd = client(self.app)
+        self._look()
+
+    def _look(self, choose=None):
+        self.mpd.ask(["playlistinfo"], self._queued)
+        self.mpd.ask(["lsinfo", "/".join(self.path) or "/"], lambda pairs: self._list(pairs, choose))
+
+    def tick(self, now):
+        self.mpd.pump()
+        return False
+
+    def _queued(self, pairs):
+        self.queued = {e["file"] for e in records(pairs) if "file" in e} if pairs else set()
+        for r in self.rows:
+            r.active = isinstance(r.data, dict) and r.data.get("file") in self.queued
+
+    def _list(self, pairs, choose):
+        self.ready, self.app.dirty = True, True
+        if pairs is None:
+            self.empty = GONE if not self.mpd.there else self.empty
+            return
+        entries = records(pairs)
+        folders = sorted((e for e in entries if "directory" in e), key=lambda e: e["directory"].casefold())
+        files = sorted((e for e in entries if "file" in e), key=lambda e: e["file"].casefold())
+        rows = [Row("[..]", raw=True, do=self._up)] if self.path else []
+        rows += [Row(os.path.basename(e["directory"]), icon=(SYS, 0), raw=True, data=e, do=lambda e=e: self._into(e["directory"])) for e in folders]
+        rows += [Row(os.path.basename(e["file"]), icon=(SYS, 1), raw=True, data=e, active=e["file"] in self.queued, do=lambda e=e: self._add(e["file"])) for e in files]
+        self.empty = "Copy music to the folder music on the GAMES drive, then press X." if not rows else ""
+        self.set_rows(rows, same=lambda r: choose is not None and isinstance(r.data, dict) and r.data.get("directory") == choose)
+        if choose is None:
+            self.choose(0)
+
+    def _into(self, folder):
+        self.path = folder.split("/")
+        self._look()
+
+    def _up(self):
+        left = "/".join(self.path)
+        self.path = self.path[:-1]
+        self._look(left)
+
+    def _add(self, file):
+        self.mpd.ask(["add", file], lambda _: self.mpd.ask(["playlistinfo"], self._queued))
+
+    def key(self, name):
+        if name == "x":
+            self.mpd.ask(["update"])                # 0.5 only read the list again; new music came only with a restart
+            self._look()
+        elif name == "left":
+            self.app.back()
+        elif name in ("right", "y"):
+            pass
+        else:
+            super().key(name)
+
+    def draw_row(self, c, r, y):
+        if r.icon:
+            c.icon(r.icon[0], (12, y + self.row_height / 2), r.icon[1], (18, 18), center=True)
+        middle = y + (self.row_height - 1 - c.measure(r.label, *self.label_font)[1]) / 2
+        c.text((self.label_x, middle), r.label, *self.label_font, "Text", width=(305 if self.long else 316) - self.label_x, strong=r.active)
+
+
+class Rta(Page):
+    """GameShell RTA: what the music looks like, from MPD's raw output."""
+    title, hints, nap = "GameShell RTA", {"nav": "Nav", "b": "Back"}, 0.05
+    BARS = 26
+
+    def __init__(self, playlist):
+        self.playlist, self.fd, self.data = playlist, None, b""
+        self.bars, self.caps, self.shown, self.scroll = [0.0] * self.BARS, [0.0] * self.BARS, 0.0, 0
+
+    def enter(self):
+        try:
+            self.fd = os.open(FIFO, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError:
+            self.fd = None
+
+    def leave(self):
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+    def key(self, name):
+        if name in BACK:
+            self.app.back()
+
+    def tick(self, now):
+        self.playlist.tick(now)                     # time and title
+        if self.fd is None:
+            return False
+        try:
+            while chunk := os.read(self.fd, 65536):
+                self.data = (self.data + chunk)[-4 * spectrum.SIZE:]
+        except BlockingIOError:
+            pass
+        except OSError:
+            return False
+        if now - self.shown < 1 / 10:               # each picture costs about 25 ms to draw on the GameShell
+            return False
+        self.shown = now
+        b = spectrum.bands(spectrum.samples(self.data)) if self.playlist.state == "play" else [0.0] * spectrum.COUNT
+        for i in range(self.BARS):
+            new = b[min(len(b) - 1, i * len(b) // self.BARS)] * 121
+            self.bars[i] = max(new, self.bars[i] - 6)
+            self.caps[i] = max(self.bars[i], self.caps[i] - 1.5)
+        self.scroll += 1
+        return True
+
+    def draw(self, c):
+        c.surface.fill(c.theme.color("Black"))
+        for i, (v, cap) in enumerate(zip(self.bars, self.caps)):
+            x = 6 + 12 * i
+            c.box((x, int(121 - v), 10, int(v) + 2), "White")
+            c.box((x, int(121 - cap), 10, 2), "White")
+        c.icon(ICONS % "tape", (43, 159), center=True)
+        elapsed, total = self.playlist.time
+        clock = lambda s: "%02d:%02d" % divmod(int(s), 60) if s <= 3600 else "%d:%02d:%02d" % (s // 3600, s % 3600 // 60, s % 60)
+        c.text((90, 140), c.lang.tr("Time:"), "veramono", 12, "White")
+        c.text((135, 140), "%s-%s" % (clock(elapsed), clock(total)), "veramono", 12, "White")
+        c.text((90, 167), c.lang.tr("Title:"), "veramono", 12, "White")
+        c.text((135, 165), self.playlist.playing or c.lang.tr("Untitled"), "cjk", 12, "White", width=180)
+
+
+def open(app):
+    app.push(Playlist())

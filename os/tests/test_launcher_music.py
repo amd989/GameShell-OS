@@ -1,0 +1,156 @@
+"""The Music Player: Play List, Music Library, GameShell RTA. Look and keys: docs/os/classic-apps.md, section 1."""
+import time
+
+import pytest
+
+from launcher_kit import A, B, DOWN, LEFT, MENU, RIGHT, UP, X, Y, make, picture
+from pretend_mpd import Mpd as Pretend
+from gslauncher.page import Entry, IconPage
+from gslauncher.pages import music
+
+
+@pytest.fixture
+def mpd(tmp_path):
+    p = Pretend(tmp_path / "mpd.socket", {"Album/01 Intro.mp3": "Intro", "Album/02 Song with a much longer name than fits.flac": None,
+                                          "Other/Ünïcödé ソング.ogg": "ソング", "single.mp3": "Single"})
+    yield p
+    p.close()
+
+
+@pytest.fixture
+def app(tmp_path, mpd, monkeypatch):
+    monkeypatch.setattr(music, "SOCKET", tmp_path / "mpd.socket")
+    return make(tmp_path, IconPage("GameShell", [Entry("Settings"), Entry("Retro Games")]))
+
+
+def settle(app, true=lambda: True):
+    for _ in range(100):
+        app.run_once([], app.now + 0.1)
+        if true():
+            return
+        time.sleep(0.01)
+    raise AssertionError("it did not happen")
+
+
+def labels(app):
+    return [r.label for r in app.page.rows]
+
+
+def open_list(app):
+    music.open(app)
+    settle(app, lambda: app.page.ready)
+
+
+def test_empty_play_list(app):
+    open_list(app)
+    assert app.page.title == "Play List" and labels(app) == [] and app.page.empty == "my favorite music"
+    picture("music-empty", app)
+
+
+def test_library_lists_folders_and_music_files(app):
+    open_list(app)
+    app.press(RIGHT)
+    settle(app, lambda: app.page.rows)
+    assert app.page.title == "Music Library" and labels(app) == ["Album", "Other", "single.mp3"]
+    app.press(A)
+    settle(app, lambda: labels(app)[0] == "[..]")
+    assert labels(app) == ["[..]", "01 Intro.mp3", "02 Song with a much longer name than fits.flac"]
+    picture("music-library", app)
+    app.press(A)
+    settle(app, lambda: labels(app)[0] == "Album")
+
+
+def test_add_play_remove(app, mpd):
+    open_list(app)
+    app.press(RIGHT)
+    settle(app, lambda: app.page.rows)
+    app.press(A)
+    settle(app, lambda: labels(app)[0] == "[..]")
+    app.press(DOWN, A, DOWN, A)
+    settle(app, lambda: len(mpd.queue) == 2 and [r.active for r in app.page.rows] == [False, True, True])        # bold: already in the Play List
+    app.press(B)
+    settle(app, lambda: len(app.page.rows) == 2)
+    assert labels(app) == ["Intro", "02 Song with a much longer name than fits.flac"]           # as 0.5: the file name when there is no title
+    app.press(A)
+    settle(app, lambda: mpd.state == "play" and mpd.song == 0)
+    mpd.elapsed = 100
+    settle(app, lambda: app.page.rows[0].active and app.page.done == 0.5)
+    picture("music-playlist", app)
+    app.press(A)
+    settle(app, lambda: mpd.state == "pause")
+    app.press(DOWN, A)
+    settle(app, lambda: mpd.state == "play" and mpd.song == 1)
+    app.press(Y)
+    settle(app, lambda: len(mpd.queue) == 1 and len(app.page.rows) == 1)
+
+
+def test_music_goes_on_when_the_page_is_left(app, mpd):
+    """0.5 stopped it with B; the design says it plays on while the player browses."""
+    mpd.queue, mpd.song, mpd.state = ["single.mp3"], 0, "play"
+    open_list(app)
+    app.press(B)
+    settle(app)
+    assert app.page is app.home and mpd.state == "play" and "stop" not in mpd.heard
+
+
+def test_music_goes_on_during_a_game(app, mpd):
+    mpd.queue, mpd.song, mpd.state = ["single.mp3"], 0, "play"
+    open_list(app)
+    app.press(B)
+    from gsgames.play import Outcome
+    app.play(lambda: Outcome(True, ""))
+    assert mpd.state == "play" and "pause" not in mpd.heard
+
+
+def test_scan_looks_for_new_music(app, mpd):
+    open_list(app)
+    app.press(RIGHT)
+    settle(app, lambda: app.page.rows)
+    app.press(X)
+    settle(app, lambda: mpd.updates == 1)
+
+
+def test_spectrum_page(app, mpd, tmp_path, monkeypatch):
+    import os, struct
+    fifo = tmp_path / "mpd.fifo"
+    os.mkfifo(fifo)
+    monkeypatch.setattr(music, "FIFO", fifo)
+    mpd.queue, mpd.song, mpd.state, mpd.elapsed = ["single.mp3"], 0, "play", 65
+    open_list(app)
+    app.press(X)
+    assert app.page.title == "GameShell RTA" and app.page.nap <= 0.05
+    w = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+    import math
+    os.write(w, b"".join(struct.pack("<hh", v, v) for v in (int(9000 * math.sin(i / 3)) for i in range(2048))))
+    settle(app, lambda: max(app.page.bars) > 0)
+    picture("music-playing", app)
+    os.close(w)
+    app.press(B)
+    assert app.page.title == "Play List" and app.page.ready
+
+
+def test_mpd_not_there(app, mpd):
+    mpd.close()
+    open_list(app)
+    assert app.page.empty == "The music player is not running." and labels(app) == []
+    app.press(A, X, Y, RIGHT)
+    assert app.page.title in ("Play List", "Music Library")
+
+
+def test_no_music_yet(app, mpd):
+    mpd.library.clear()
+    open_list(app)
+    app.press(RIGHT)
+    settle(app, lambda: app.page.ready)
+    assert "music" in app.page.empty and "GAMES" in app.page.empty
+
+
+def test_5000_files_open_quickly(app, mpd):
+    mpd.library.update({"Big/%04d song.mp3" % i: None for i in range(5000)})
+    open_list(app)
+    app.press(RIGHT)
+    settle(app, lambda: app.page.rows)
+    app.press(DOWN, A)
+    start = time.monotonic()
+    settle(app, lambda: len(app.page.rows) == 5001)
+    assert time.monotonic() - start < 2.0                       # a PC; the limit on the GameShell is checked there
