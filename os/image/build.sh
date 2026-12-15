@@ -20,7 +20,8 @@ rm -rf $R $W $B; mkdir -p $W $B $C/debs
 # ours and U-Boot, read from Windows' disk first: once the disk cache fills the machine's memory, reading from there can fail
 cp -r /out/uboot /tmp/; ls /tmp/uboot/boot.scr /tmp/uboot/u-boot-sunxi-with-spl.bin >/dev/null
 mkdir -p /tmp/p; cp /out/packages/gs-base_${BASE_VERSION}_all.deb /out/packages/gs-games_${GAMES_VERSION}_all.deb /out/packages/gs-launcher_${LAUNCHER_VERSION}_all.deb \
-	/out/packages/gs-emu-*.deb /out/packages/gs-kernel-${REL}_${V}_armhf.deb /out/packages/gs-kernel_${V}_armhf.deb /tmp/p/
+	/out/packages/gs-emu-*.deb /out/packages/gs-apps_${APPS_VERSION}_all.deb /out/packages/gs-app-*.deb \
+	/out/packages/gs-kernel-${REL}_${V}_armhf.deb /out/packages/gs-kernel_${V}_armhf.deb /tmp/p/
 OURS=$(ls /tmp/p/*.deb)
 EMULATORS=$(dpkg-deb -f /tmp/p/gs-games_${GAMES_VERSION}_all.deb Recommends | tr -d ,)		# may be removed by the player, so no package insists on them
 PKGS="systemd-sysv,udev,dbus,kmod,libpam-systemd,wpasupplicant,rfkill,iproute2,procps,less,nano,ca-certificates,\

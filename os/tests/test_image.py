@@ -128,6 +128,14 @@ def test_all_emulators_are_there(root):
     assert "retroarch" in ls(root, "/usr/bin")
 
 
+def test_the_programs_of_home_are_there(root):
+    """Stage 4b: gs-apps brings Debian's programs and ours."""
+    assert "chocolate-doom" in ls(root, "/usr/games") and "love" in ls(root, "/usr/games")
+    assert "freedm.wad" in ls(root, "/usr/share/games/doom")
+    assert {"cage", "cog"} <= set(ls(root, "/usr/bin"))
+    assert "2048_libretro.so" in ls(root, "/usr/lib/arm-linux-gnueabihf/libretro")
+
+
 def test_our_emulators_can_be_brought_back(root):
     """Their packages have no public address yet."""
     there = [n for n in ls(root, "/var/lib/gameshell/packages") if n.endswith(".deb")]

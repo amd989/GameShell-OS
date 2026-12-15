@@ -11,8 +11,10 @@ from gsgames.systems import ENTRIES
 
 pytestmark = pytest.mark.skipif(not shutil.which("qemu-arm"), reason="runs in the emulators' container")
 COLUMNS = ("name", "part", "url", "commit", "license", "share", "texts", "out")
-ROWS = [dict(zip(COLUMNS, l.split("\t"))) for l in (SRC / "emulators/sources.tsv").read_text().splitlines() if l[0] != "#"]
+ROWS = [dict(zip(COLUMNS, l.split("\t")), kind=kind) for list_, kind in (("sources.tsv", "gs-emu"), ("apps.tsv", "gs-app"))
+        for l in (SRC / "emulators" / list_).read_text().splitlines() if l[0] != "#"]
 NAMES = list(dict.fromkeys(r["name"] for r in ROWS))
+KIND = {r["name"]: r["kind"] for r in ROWS}         # programs that are not emulators are gs-app- packages
 # BIOS files that may be passed on: a free one for Game Boy Advance, and Sinclair's with Amstrad's permission
 FREE = re.compile(r"(^|/)(open_gba_bios\.bin|fuse/roms/[\w.+-]+\.rom)$")
 
@@ -24,7 +26,7 @@ def name(request):
 
 @pytest.fixture(scope="module")
 def package(name, tmp_path_factory):
-    found = list((OUT / "packages").glob("gs-emu-%s_*.deb" % name))
+    found = list((OUT / "packages").glob("%s-%s_*.deb" % (KIND[name], name)))
     if not found:
         pytest.skip("not built yet: os/build.sh emulators " + name)
     d = tmp_path_factory.mktemp(name)
@@ -96,7 +98,7 @@ def test_license_page_is_complete(name):
 
 def test_every_source_is_pinned():
     for r in ROWS:
-        assert re.fullmatch(r"[0-9a-f]{40}", r["commit"]) and r["share"] in ("freely", "free of charge only") and len(r) == 8
+        assert re.fullmatch(r"[0-9a-f]{40}", r["commit"]) and r["share"] in ("freely", "free of charge only") and len(r) == 9
 
 
 # ---- really playing, on this PC: the ARM RetroArch of the image, with our emulators, without screen and sound

@@ -139,3 +139,28 @@ def running(pid):
     except OSError:
         return False
     return state != "Z"
+
+
+# ---- how they are built and packed (Task 4)
+from conftest import SRC
+
+
+def names(list_):
+    return {l.split("\t")[0] for l in (SRC / "emulators" / list_).read_text().splitlines() if l and l[0] != "#"}
+
+
+def test_apps_are_not_emulators():
+    """Programs of Home are gs-app- packages: the games package and Settings > RetroArch cores leave them out."""
+    assert names("apps.tsv") and not names("apps.tsv") & names("sources.tsv")
+    games = (SRC / "games/build.sh").read_text()
+    assert "apps.tsv" not in games and "gs-app-" not in games
+
+
+def test_gs_apps_brings_every_app_and_debians_programs():
+    build = (SRC / "apps/build.sh").read_text()
+    depends = next(l for l in build.splitlines() if l.startswith("Depends:"))
+    for program in ("chocolate-doom", "freedm", "love", "retroarch", "cage", "xwayland", "cog"):
+        assert program in depends
+    assert "gs-app-%s" in build and "emulators/apps.tsv" in build
+    image = (SRC / "image/build.sh").read_text()
+    assert "gs-apps_${APPS_VERSION}_all.deb" in image and "gs-app-*.deb" in image

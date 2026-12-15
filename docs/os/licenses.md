@@ -31,11 +31,22 @@ Debian's own packages are used for RetroArch, mGBA, Nestopia and Gambatte.
 | | https://github.com/mupen64plus/mupen64plus-input-sdl | `f2ca3839415d45a547f79d21177dfe15a0ce6d8c` | GPL-2.0 | freely |
 | uae4arm | https://github.com/Chips-fr/uae4arm-rpi | `fc1cb90afd6b5c6d9bb933d111c4c99c90f37688` | GPL-2.0 (UAE) | freely, without `capsimg`, which is not free |
 
+## Programs of Home
+
+The programs of Home that are not emulators are packages `gs-app-<name>`, made the same way, with the same rules.
+Debian's own packages are used for Chocolate Doom, FreeDM, LÖVE, cage and cog. Game data that may not be passed on
+(Cave Story's, Tyrian's) is not on the card: the player downloads it from its own site, or copies it.
+
+| Package | Source | Commit | License | May be passed on |
+| --- | --- | --- | --- | --- |
+| 2048 | https://github.com/libretro/libretro-2048 | `39333f7b13dc4daea7c151d9c38d22b961246343` | Unlicense | freely |
+
 # The launcher's pictures, fonts and translations
 
 | What | From | License |
 | --- | --- | --- |
 | `skins/default/Menu`, `sys.py`, `wallpaper` | [clockworkpi/launcher](https://github.com/clockworkpi/launcher), commit `e15f615`, `skin/default` and `sys.py/gameshell/wallpaper`. From `about_bg.png` only the drawing at the right; the company logo and test marks are left out | GPL-3.0 |
+| `skins/default/Menu/GameShell/21_Indie Games/{OpenTyrian,FloppyBird,GSPLauncher}.png`, `60_Utils/*.png` | ours, drawn in the style of 0.5's icons (its ring) | GPL-3.0 |
 | `langs/*.ini` | the same, `sys.py/langs`. Sentences below "new, please check" are ours | GPL-3.0 |
 | `skins/default/truetype/VarelaRound-Regular.ttf` | [Varela Round](https://github.com/alefalefalef/Varela-Round-Hebrew/), by Joe Prince and Avraham Cornfeld | SIL Open Font License 1.1, `LICENSES/OFL-1.1.txt` |
 | Bitstream Vera Mono, Noto Sans CJK | Debian's packages `ttf-bitstream-vera`, `fonts-noto-cjk` | Bitstream Vera license, SIL Open Font License 1.1 |
