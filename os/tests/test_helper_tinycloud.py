@@ -195,3 +195,14 @@ def test_a_start_with_it_off_stops_what_still_runs(tc):
     tc.run.active.add("gs-samba.service")
     do(tc.apply())
     assert "gs-samba.service" not in tc.run.active
+
+
+def test_an_ssh_link_for_a_key_file_is_not_tinyclouds(tc):
+    """Older versions left ssh.service enabled when a key file was there (the owner's GameShell): that is the key
+    file's SSH, and a start with TinyCloud off still has nothing to do."""
+    wants = tc.root / "etc/systemd/system/multi-user.target.wants"
+    wants.mkdir(parents=True)
+    (wants / "ssh.service").symlink_to("/usr/lib/systemd/system/ssh.service")
+    (tc.root / "home/cpi/.ssh/authorized_keys").write_text("ssh-ed25519 AAAA me\n")
+    do(tc.apply())
+    assert tc.run == []

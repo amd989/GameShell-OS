@@ -19,8 +19,8 @@ USB = "192.168.10.1"
 SYSTEM_UNITS = ("ssh.service", "gs-samba.service", "avahi-daemon.service", "avahi-daemon.socket")       # the socket would wake it again
 OLD_LINKS = {"etc/systemd/system/multi-user.target.wants/gs-samba.service": "gs-samba.service",        # 0.3.0 to 0.3.8 enabled them
              "etc/systemd/system/multi-user.target.wants/avahi-daemon.service": "avahi-daemon.service",
-             "etc/systemd/system/sockets.target.wants/avahi-daemon.socket": "avahi-daemon.socket",
-             "etc/systemd/system/multi-user.target.wants/ssh.service": "ssh.service"}
+             "etc/systemd/system/sockets.target.wants/avahi-daemon.socket": "avahi-daemon.socket"}
+# not ssh.service: an off left it enabled only for a key file, and that SSH is not TinyCloud's
 AIRPLAY_LINK = "home/cpi/.config/systemd/user/default.target.wants/gs-airplay.service"
 SAMBA = ("smbpasswd", "-c", "/usr/share/gameshell/smb.conf")
 
