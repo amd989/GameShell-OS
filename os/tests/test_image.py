@@ -143,10 +143,21 @@ def test_one_font_for_japanese_chinese_and_korean(root):
     assert set(ls(root, "/usr/share/fonts/opentype/noto")) - {".", ".."} == {"NotoSansCJK-Regular.ttc"}
 
 
-def test_no_sound_server(root):
-    """One in between swallowed the sound in stage 1. /etc/asound.conf is the only one who decides."""
-    assert [p for p in ("pipewire", "pulseaudio", "wireplumber") if p in ls(root, "/usr/bin")] == []
-    assert "hw:0,0" in cat(root, "/etc/asound.conf")
+def test_one_sound_server_for_cpi(root):
+    """Stage 4a: PipeWire for everything, as cpi from the start; no PulseAudio beside it."""
+    assert {"pipewire", "wireplumber", "mpd"} <= set(ls(root, "/usr/bin")) and "pulseaudio" not in ls(root, "/usr/bin")
+    assert "type pipewire" in cat(root, "/etc/asound.conf")
+    assert "cpi" in ls(root, "/var/lib/systemd/linger")
+    assert {"pipewire.service", "mpd.service"} <= set(ls(root, "/etc/systemd/user/default.target.wants")) and "pipewire.socket" in ls(root, "/etc/systemd/user/sockets.target.wants")
+    assert "filter-chain.service" not in ls(root, "/etc/systemd/user/default.target.wants")
+
+
+def test_tinycloud_is_off_on_a_new_card(root):
+    """Nothing listens for passwords, Windows or AirPlay until the player switches it on."""
+    on = ls(root, "/etc/systemd/system/multi-user.target.wants")
+    assert not {"smbd.service", "nmbd.service", "gs-samba.service", "shairport-sync.service", "avahi-daemon.service", "mpd.service"} & set(on)
+    assert "00-tinycloud.conf" not in ls(root, "/etc/ssh/sshd_config.d")
+    assert "/dev/null" in debugfs(root, "stat /etc/systemd/system/smbd.service") or "smbd.service" in ls(root, "/etc/systemd/system")
 
 
 def test_licenses_and_our_changes_are_on_the_card(root):

@@ -14,7 +14,7 @@ from gshelper.server import Bool, Refused, command
 log = logging.getLogger("helper")
 ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"         # no 0/o, 1/l/i: it is read off a small screen
 USB = "192.168.10.1"
-SYSTEM_UNITS = ("ssh.service", "gs-samba.service", "avahi-daemon.service")
+SYSTEM_UNITS = ("ssh.service", "gs-samba.service", "avahi-daemon.service", "avahi-daemon.socket")       # the socket would wake it again
 SAMBA = ("smbpasswd", "-c", "/usr/share/gameshell/smb.conf")
 
 

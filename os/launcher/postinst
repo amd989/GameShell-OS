@@ -8,8 +8,9 @@ if [ "$1" = configure ]; then
 	systemctl --global enable pipewire.socket pipewire.service wireplumber.service mpd.service >/dev/null 2>&1 || true
 	systemctl disable --now mpd.service mpd.socket >/dev/null 2>&1 || true	# Debian's MPD for the whole system: ours runs as cpi
 	# TinyCloud starts its own Samba and AirPlay, only while it is on; the helper switches them at its start
+	systemctl disable --now smbd.service nmbd.service samba-ad-dc.service >/dev/null 2>&1 || true
 	systemctl mask --now smbd.service nmbd.service samba-ad-dc.service >/dev/null 2>&1 || true
-	systemctl disable --now shairport-sync.service >/dev/null 2>&1 || true
+	systemctl disable --now shairport-sync.service avahi-daemon.service avahi-daemon.socket >/dev/null 2>&1 || true	# the helper switches them on with TinyCloud
 	systemctl reenable gs-helper.service gs-launcher.service gs-usb-network.service >/dev/null 2>&1 || true
 	if [ -d "$DPKG_ROOT/run/systemd/system" ]; then
 		systemctl daemon-reload
