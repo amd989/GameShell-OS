@@ -1,0 +1,2250 @@
+[
+ {
+  "id": 30,
+  "type": "PipeWire:Interface:Node",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x",
+   "m"
+  ],
+  "info": {
+   "max-input-ports": 0,
+   "max-output-ports": 0,
+   "change-mask": [
+    "input-ports",
+    "output-ports",
+    "state",
+    "props",
+    "params"
+   ],
+   "n-input-ports": 0,
+   "n-output-ports": 0,
+   "state": "suspended",
+   "error": null,
+   "props": {
+    "clock.id": "monotonic",
+    "clock.name": "clock.system.monotonic",
+    "clock.quantum-limit": 8192,
+    "factory.id": 11,
+    "factory.name": "support.node.driver",
+    "node.driver": true,
+    "node.group": "pipewire.dummy",
+    "node.loop.name": "data-loop.0",
+    "node.name": "Dummy-Driver",
+    "node.sync-group": "sync.dummy",
+    "object.id": 30,
+    "object.serial": 30,
+    "priority.driver": 200000
+   },
+   "params": {}
+  }
+ },
+ {
+  "id": 31,
+  "type": "PipeWire:Interface:Node",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x",
+   "m"
+  ],
+  "info": {
+   "max-input-ports": 0,
+   "max-output-ports": 0,
+   "change-mask": [
+    "input-ports",
+    "output-ports",
+    "state",
+    "props",
+    "params"
+   ],
+   "n-input-ports": 0,
+   "n-output-ports": 0,
+   "state": "suspended",
+   "error": null,
+   "props": {
+    "clock.id": "monotonic",
+    "clock.name": "clock.system.monotonic",
+    "clock.quantum-limit": 8192,
+    "factory.id": 11,
+    "factory.name": "support.node.driver",
+    "node.driver": true,
+    "node.freewheel": true,
+    "node.group": "pipewire.freewheel",
+    "node.loop.name": "data-loop.0",
+    "node.name": "Freewheel-Driver",
+    "node.sync-group": "sync.dummy",
+    "object.id": 31,
+    "object.serial": 31,
+    "priority.driver": 190000
+   },
+   "params": {}
+  }
+ },
+ {
+  "id": 32,
+  "type": "PipeWire:Interface:Metadata",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x"
+  ],
+  "props": {
+   "metadata.name": "settings",
+   "object.serial": 32
+  },
+  "metadata": [
+   {
+    "subject": 0,
+    "key": "log.level",
+    "type": "",
+    "value": 2
+   },
+   {
+    "subject": 0,
+    "key": "clock.rate",
+    "type": "",
+    "value": 48000
+   },
+   {
+    "subject": 0,
+    "key": "clock.allowed-rates",
+    "type": "",
+    "value": "[ 44100, 48000 ]"
+   },
+   {
+    "subject": 0,
+    "key": "clock.quantum",
+    "type": "",
+    "value": 1024
+   },
+   {
+    "subject": 0,
+    "key": "clock.min-quantum",
+    "type": "",
+    "value": 32
+   },
+   {
+    "subject": 0,
+    "key": "clock.max-quantum",
+    "type": "",
+    "value": 2048
+   },
+   {
+    "subject": 0,
+    "key": "clock.force-quantum",
+    "type": "",
+    "value": 0
+   },
+   {
+    "subject": 0,
+    "key": "clock.force-rate",
+    "type": "",
+    "value": 0
+   }
+  ]
+ },
+ {
+  "id": 34,
+  "type": "PipeWire:Interface:Metadata",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x"
+  ],
+  "props": {
+   "client.id": 33,
+   "factory.id": 7,
+   "metadata.name": "schema-sm-settings",
+   "module.id": 6,
+   "object.serial": 34
+  },
+  "metadata": [
+   {
+    "subject": 0,
+    "key": "bluetooth.use-persistent-storage",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to use persistent BT storage or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "bluetooth.autoswitch-to-headset-profile",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to autoswitch to BT headset profile or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "device.restore-profile",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to restore device profile or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "device.restore-routes",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to restore device routes or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "device.routes.default-sink-volume",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "The default volume for sink devices",
+     "type": "float",
+     "default": 0.064,
+     "min": 0.0,
+     "max": 1.0
+    }
+   },
+   {
+    "subject": 0,
+    "key": "device.routes.default-source-volume",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "The default volume for source devices",
+     "type": "float",
+     "default": 1.0,
+     "min": 0.0,
+     "max": 1.0
+    }
+   },
+   {
+    "subject": 0,
+    "key": "linking.role-based.duck-level",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "The volume level to apply when ducking (= reducing volume for a higher priority stream to be audible) in the role-based linking policy",
+     "type": "float",
+     "default": 0.3,
+     "min": 0.0,
+     "max": 1.0
+    }
+   },
+   {
+    "subject": 0,
+    "key": "linking.allow-moving-streams",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to allow metadata to move streams at runtime or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "linking.follow-default-target",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to allow streams follow the default device or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "monitor.camera-discovery-timeout",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "The camera discovery timeout in milliseconds",
+     "type": "int",
+     "default": 1000,
+     "min": 0,
+     "max": 60000
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.features.audio.no-dsp",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to never convert audio to F32 format or not",
+     "type": "bool",
+     "default": false
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.features.audio.monitor-ports",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to enable monitor ports on audio nodes or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.features.audio.control-port",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to enable control ports on audio nodes or not",
+     "type": "bool",
+     "default": false
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.restore-props",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to restore properties on stream nodes or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.restore-target",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to restore target on stream nodes or not",
+     "type": "bool",
+     "default": true
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.default-playback-volume",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "The default volume for playback nodes",
+     "type": "float",
+     "default": 1.0,
+     "min": 0.0,
+     "max": 1.0
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.default-capture-volume",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "The default volume for capture nodes",
+     "type": "float",
+     "default": 1.0,
+     "min": 0.0,
+     "max": 1.0
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.default-media-role",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "A media.role to assign on streams that have none specified",
+     "type": "string",
+     "default": "null"
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.filter.forward-format",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to forward format on filter nodes or not",
+     "type": "bool",
+     "default": false
+    }
+   },
+   {
+    "subject": 0,
+    "key": "node.restore-default-targets",
+    "type": "Spa:String:JSON",
+    "value": {
+     "description": "Whether to restore default targets or not",
+     "type": "bool",
+     "default": true
+    }
+   }
+  ]
+ },
+ {
+  "id": 36,
+  "type": "PipeWire:Interface:Metadata",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x"
+  ],
+  "props": {
+   "client.id": 33,
+   "factory.id": 7,
+   "metadata.name": "sm-settings",
+   "module.id": 6,
+   "object.serial": 36
+  },
+  "metadata": [
+   {
+    "subject": 0,
+    "key": "bluetooth.use-persistent-storage",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "bluetooth.autoswitch-to-headset-profile",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "device.restore-profile",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "device.restore-routes",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "device.routes.default-sink-volume",
+    "type": "Spa:String:JSON",
+    "value": 0.064
+   },
+   {
+    "subject": 0,
+    "key": "device.routes.default-source-volume",
+    "type": "Spa:String:JSON",
+    "value": 1.0
+   },
+   {
+    "subject": 0,
+    "key": "linking.role-based.duck-level",
+    "type": "Spa:String:JSON",
+    "value": 0.3
+   },
+   {
+    "subject": 0,
+    "key": "linking.allow-moving-streams",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "linking.follow-default-target",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "monitor.camera-discovery-timeout",
+    "type": "Spa:String:JSON",
+    "value": 1000
+   },
+   {
+    "subject": 0,
+    "key": "node.features.audio.no-dsp",
+    "type": "Spa:String:JSON",
+    "value": false
+   },
+   {
+    "subject": 0,
+    "key": "node.features.audio.monitor-ports",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "node.features.audio.control-port",
+    "type": "Spa:String:JSON",
+    "value": false
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.restore-props",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.restore-target",
+    "type": "Spa:String:JSON",
+    "value": true
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.default-playback-volume",
+    "type": "Spa:String:JSON",
+    "value": 1.0
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.default-capture-volume",
+    "type": "Spa:String:JSON",
+    "value": 1.0
+   },
+   {
+    "subject": 0,
+    "key": "node.stream.default-media-role",
+    "type": "Spa:String:JSON",
+    "value": "null"
+   },
+   {
+    "subject": 0,
+    "key": "node.filter.forward-format",
+    "type": "Spa:String:JSON",
+    "value": false
+   },
+   {
+    "subject": 0,
+    "key": "node.restore-default-targets",
+    "type": "Spa:String:JSON",
+    "value": true
+   }
+  ]
+ },
+ {
+  "id": 38,
+  "type": "PipeWire:Interface:Metadata",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x"
+  ],
+  "props": {
+   "client.id": 33,
+   "factory.id": 7,
+   "metadata.name": "default",
+   "module.id": 6,
+   "object.serial": 38
+  },
+  "metadata": [
+   {
+    "subject": 0,
+    "key": "default.audio.sink",
+    "type": "Spa:String:JSON",
+    "value": {
+     "name": "alsa_output.platform-sound.playback.0.0"
+    }
+   },
+   {
+    "subject": 0,
+    "key": "default.audio.source",
+    "type": "Spa:String:JSON",
+    "value": {
+     "name": "alsa_input.platform-sound.capture.0.0"
+    }
+   }
+  ]
+ },
+ {
+  "id": 42,
+  "type": "PipeWire:Interface:Device",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x",
+   "m"
+  ],
+  "info": {
+   "change-mask": [
+    "props",
+    "params"
+   ],
+   "props": {
+    "api.acp.auto-port": false,
+    "api.acp.auto-profile": false,
+    "api.alsa.card": 0,
+    "api.alsa.card.components": "",
+    "api.alsa.card.driver": "simple-card",
+    "api.alsa.card.id": "sun8ia33audio",
+    "api.alsa.card.longname": "sun8i-a33-audio",
+    "api.alsa.card.mixername": "",
+    "api.alsa.card.name": "sun8i-a33-audio",
+    "api.alsa.path": "hw:0",
+    "api.alsa.split-enable": true,
+    "api.alsa.use-acp": false,
+    "api.dbus.ReserveDevice1": "Audio0",
+    "api.dbus.ReserveDevice1.Priority": -20,
+    "client.id": 41,
+    "device.api": "alsa:pcm",
+    "device.bus-path": "platform-sound",
+    "device.description": "Built-in Audio",
+    "device.enum.api": "udev",
+    "device.form-factor": "internal",
+    "device.icon-name": "audio-card-analog",
+    "device.name": "alsa_card.platform-sound",
+    "device.nick": "sun8i-a33-audio",
+    "device.plugged.usec": 9255885,
+    "device.profile": "pro-audio",
+    "device.subsystem": "sound",
+    "device.sysfs.path": "/devices/platform/sound/sound/card0",
+    "factory.id": 15,
+    "media.class": "Audio/Device",
+    "object.id": 42,
+    "object.path": "alsa:pcm:sun8ia33audio",
+    "object.serial": 42,
+    "spa.object.id": 2
+   },
+   "params": {
+    "EnumProfile": [
+     {
+      "index": 0,
+      "name": "off",
+      "description": "Off"
+     },
+     {
+      "index": 1,
+      "name": "on",
+      "description": "On",
+      "classes": []
+     }
+    ],
+    "Profile": [
+     {
+      "index": 1,
+      "name": "on",
+      "description": "On",
+      "classes": [
+       [
+        "Audio/Source",
+        1
+       ],
+       [
+        "Audio/Sink",
+        1
+       ]
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": 43,
+  "type": "PipeWire:Interface:Node",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x",
+   "m"
+  ],
+  "info": {
+   "max-input-ports": 1,
+   "max-output-ports": 1,
+   "change-mask": [
+    "input-ports",
+    "output-ports",
+    "state",
+    "props",
+    "params"
+   ],
+   "n-input-ports": 1,
+   "n-output-ports": 1,
+   "state": "suspended",
+   "error": null,
+   "props": {
+    "api.bluez5.role": "server",
+    "api.glib.mainloop": true,
+    "client.id": 41,
+    "clock.quantum-limit": 8192,
+    "device.api": "bluez5",
+    "factory.id": 14,
+    "factory.name": "api.bluez5.midi.node",
+    "media.class": "Midi/Bridge",
+    "node.description": "BLE MIDI 1",
+    "node.loop.name": "data-loop.0",
+    "node.name": "bluez_midi.server",
+    "object.id": 43,
+    "object.serial": 43
+   },
+   "params": {
+    "PropInfo": [
+     {
+      "id": "latencyOffsetNsec",
+      "description": "Latency offset (ns)",
+      "type": {
+       "default": 0,
+       "min": -9223372036854775808,
+       "max": 9223372036854775807
+      }
+     },
+     {
+      "id": "deviceName",
+      "description": "Device name",
+      "type": "BLE MIDI 1"
+     }
+    ],
+    "Props": [
+     {
+      "latencyOffsetNsec": 0,
+      "deviceName": "BLE MIDI 1"
+     }
+    ],
+    "IO": []
+   }
+  }
+ },
+ {
+  "id": 46,
+  "type": "PipeWire:Interface:Node",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x",
+   "m"
+  ],
+  "info": {
+   "max-input-ports": 65,
+   "max-output-ports": 0,
+   "change-mask": [
+    "input-ports",
+    "output-ports",
+    "state",
+    "props",
+    "params"
+   ],
+   "n-input-ports": 2,
+   "n-output-ports": 2,
+   "state": "suspended",
+   "error": null,
+   "props": {
+    "api.alsa.card.components": "",
+    "api.alsa.card.driver": "simple-card",
+    "api.alsa.card.id": "sun8ia33audio",
+    "api.alsa.card.longname": "sun8i-a33-audio",
+    "api.alsa.card.mixername": "",
+    "api.alsa.card.name": "sun8i-a33-audio",
+    "api.alsa.path": "hw:0,0",
+    "api.alsa.pcm.card": 0,
+    "api.alsa.pcm.class": "generic",
+    "api.alsa.pcm.device": 0,
+    "api.alsa.pcm.id": "1c22c00.dai-sun8i-codec-aif1 sun8i-codec-aif1-0",
+    "api.alsa.pcm.name": "1c22c00.dai-sun8i-codec-aif1 sun8i-codec-aif1-0",
+    "api.alsa.pcm.stream": "playback",
+    "api.alsa.pcm.subclass": "generic-mix",
+    "api.alsa.pcm.subdevice": 0,
+    "api.alsa.pcm.subname": "subdevice #0",
+    "api.alsa.pcm.sync-id": "00000000:00000000:00000000:00000000",
+    "audio.channels": 64,
+    "client.id": 41,
+    "clock.quantum-limit": 8192,
+    "device.api": "alsa",
+    "device.id": 42,
+    "factory.id": 19,
+    "factory.name": "api.alsa.pcm.sink",
+    "library.name": "audioconvert/libspa-audioconvert",
+    "media.class": "Audio/Sink",
+    "node.description": "Built-in Audio",
+    "node.driver": true,
+    "node.loop.name": "data-loop.0",
+    "node.name": "alsa_output.platform-sound.playback.0.0",
+    "node.nick": "1c22c00.dai-sun8i-codec-aif1 sun8i-codec-aif1-0",
+    "node.pause-on-idle": false,
+    "object.id": 46,
+    "object.path": "alsa:pcm:sun8ia33audio:0:playback",
+    "object.serial": 46,
+    "port.group": "stream.0",
+    "priority.driver": 1000,
+    "priority.session": 1000
+   },
+   "params": {
+    "EnumFormat": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "raw",
+      "format": {
+       "default": "S24_32LE",
+       "alt1": "S24_32LE",
+       "alt2": "S16LE"
+      },
+      "rate": {
+       "default": 48000,
+       "min": 8000,
+       "max": 192000
+      },
+      "channels": {
+       "default": 2,
+       "min": 64,
+       "max": 2
+      }
+     }
+    ],
+    "PropInfo": [
+     {
+      "id": "volume",
+      "description": "Volume",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      }
+     },
+     {
+      "id": "mute",
+      "description": "Mute",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      }
+     },
+     {
+      "id": "channelVolumes",
+      "description": "Channel Volumes",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "container": "Array"
+     },
+     {
+      "id": "channelMap",
+      "description": "Channel Map",
+      "type": "",
+      "container": "Array"
+     },
+     {
+      "id": "monitorMute",
+      "description": "Monitor Mute",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      }
+     },
+     {
+      "id": "monitorVolumes",
+      "description": "Monitor Volumes",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "container": "Array"
+     },
+     {
+      "id": "softMute",
+      "description": "Soft Mute",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      }
+     },
+     {
+      "id": "softVolumes",
+      "description": "Soft Volumes",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "container": "Array"
+     },
+     {
+      "name": "monitor.channel-volumes",
+      "description": "Monitor channel volume",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.disable",
+      "description": "Disable Channel mixing",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.min-volume",
+      "description": "Minimum volume level",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.max-volume",
+      "description": "Maximum volume level",
+      "type": {
+       "default": 10.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.normalize",
+      "description": "Normalize Volumes",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.mix-lfe",
+      "description": "Mix LFE into channels",
+      "type": {
+       "default": true,
+       "alt1": true,
+       "alt2": false
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.upmix",
+      "description": "Enable upmixing",
+      "type": {
+       "default": true,
+       "alt1": true,
+       "alt2": false
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.lfe-cutoff",
+      "description": "LFE cutoff frequency",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 1000.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.fc-cutoff",
+      "description": "FC cutoff frequency (Hz)",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 48000.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.rear-delay",
+      "description": "Rear channels delay (ms)",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 1000.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.stereo-widen",
+      "description": "Stereo widen",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.hilbert-taps",
+      "description": "Taps for phase shift of rear",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 255
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.upmix-method",
+      "description": "Upmix method to use",
+      "type": "none",
+      "params": true,
+      "labels": [
+       "none",
+       "Disabled",
+       "simple",
+       "Simple upmixing",
+       "psd",
+       "Passive Surround Decoding"
+      ]
+     },
+     {
+      "id": "rate",
+      "description": "Rate scaler",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      }
+     },
+     {
+      "id": "quality",
+      "name": "resample.quality",
+      "description": "Resample Quality",
+      "type": {
+       "default": 4,
+       "min": 0,
+       "max": 14
+      },
+      "params": true
+     },
+     {
+      "name": "resample.disable",
+      "description": "Disable Resampling",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "dither.noise",
+      "description": "Add noise bits",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 16
+      },
+      "params": true
+     },
+     {
+      "name": "dither.method",
+      "description": "The dithering method",
+      "type": "none",
+      "params": true,
+      "labels": [
+       "none",
+       "Disabled",
+       "rectangular",
+       "Rectangular dithering",
+       "triangular",
+       "Triangular dithering",
+       "triangular-hf",
+       "Sloped Triangular dithering",
+       "wannamaker3",
+       "Wannamaker 3 dithering",
+       "shaped5",
+       "Lipshitz 5 dithering"
+      ]
+     },
+     {
+      "name": "debug.wav-path",
+      "description": "Path to WAV file",
+      "type": "",
+      "params": true
+     },
+     {
+      "name": "channelmix.lock-volumes",
+      "description": "Disable volume updates",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "audioconvert.filter-graph.disable",
+      "description": "Disable Filter graph updates",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "audioconvert.filter-graph",
+      "description": "A filter graph to load",
+      "type": "",
+      "params": true
+     },
+     {
+      "id": "device",
+      "name": "api.alsa.path",
+      "description": "The ALSA device",
+      "type": "hw:0,0"
+     },
+     {
+      "id": "deviceName",
+      "description": "The ALSA device name",
+      "type": ""
+     },
+     {
+      "id": "cardName",
+      "description": "The ALSA card name",
+      "type": ""
+     },
+     {
+      "id": "latencyOffsetNsec",
+      "description": "Latency offset (ns)",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 2000000000
+      }
+     },
+     {
+      "name": "audio.channels",
+      "description": "Audio Channels",
+      "type": 64,
+      "params": true
+     },
+     {
+      "name": "audio.rate",
+      "description": "Audio Rate",
+      "type": 0,
+      "params": true
+     },
+     {
+      "name": "audio.format",
+      "description": "Audio Format",
+      "type": "UNKNOWN",
+      "params": true
+     },
+     {
+      "name": "audio.position",
+      "description": "Audio Position",
+      "type": "[  ]",
+      "params": true
+     },
+     {
+      "name": "audio.allowed-rates",
+      "description": "Audio Allowed Rates",
+      "type": "[  ]",
+      "params": true
+     },
+     {
+      "name": "api.alsa.period-size",
+      "description": "Period Size",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 8192
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.period-num",
+      "description": "Number of Periods",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 1024
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.headroom",
+      "description": "Headroom",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 8192
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.start-delay",
+      "description": "Start Delay",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 8192
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.disable-mmap",
+      "description": "Disable MMAP",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.disable-batch",
+      "description": "Disable Batch",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.disable-tsched",
+      "description": "Disable timer based scheduling",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.use-chmap",
+      "description": "Use the driver channelmap",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.multi-rate",
+      "description": "Support multiple rates",
+      "type": {
+       "default": true,
+       "alt1": true,
+       "alt2": false
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.htimestamp",
+      "description": "Use hires timestamps",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "latency.internal.rate",
+      "description": "Internal latency in samples",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 65536
+      },
+      "params": true
+     },
+     {
+      "name": "latency.internal.ns",
+      "description": "Internal latency in nanoseconds",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 2000000000
+      },
+      "params": true
+     },
+     {
+      "name": "clock.name",
+      "description": "The name of the clock",
+      "type": "api.alsa.p-0",
+      "params": true
+     },
+     {
+      "name": "api.alsa.htimestamp.max-errors",
+      "description": "Max errors before disabling htimestamp",
+      "type": {
+       "default": 64,
+       "min": 0,
+       "max": 2147483647
+      },
+      "params": true
+     }
+    ],
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [],
+      "channelMap": [],
+      "softMute": false,
+      "softVolumes": [],
+      "monitorMute": false,
+      "monitorVolumes": [],
+      "params": [
+       "monitor.channel-volumes",
+       false,
+       "channelmix.disable",
+       false,
+       "channelmix.min-volume",
+       0.0,
+       "channelmix.max-volume",
+       10.0,
+       "channelmix.normalize",
+       false,
+       "channelmix.mix-lfe",
+       true,
+       "channelmix.upmix",
+       true,
+       "channelmix.lfe-cutoff",
+       0.0,
+       "channelmix.fc-cutoff",
+       0.0,
+       "channelmix.rear-delay",
+       0.0,
+       "channelmix.stereo-widen",
+       0.0,
+       "channelmix.hilbert-taps",
+       0,
+       "channelmix.upmix-method",
+       "none",
+       "resample.quality",
+       4,
+       "resample.disable",
+       false,
+       "dither.noise",
+       0,
+       "dither.method",
+       "none",
+       "debug.wav-path",
+       "",
+       "channelmix.lock-volumes",
+       false,
+       "audioconvert.filter-graph.disable",
+       false,
+       "audioconvert.filter-graph",
+       ""
+      ]
+     },
+     {
+      "device": "hw:0,0",
+      "deviceName": "",
+      "cardName": "",
+      "latencyOffsetNsec": 0,
+      "params": [
+       "audio.channels",
+       64,
+       "audio.rate",
+       0,
+       "audio.format",
+       "UNKNOWN",
+       "audio.position",
+       "[  ]",
+       "audio.allowed-rates",
+       "[  ]",
+       "api.alsa.period-size",
+       0,
+       "api.alsa.period-num",
+       0,
+       "api.alsa.headroom",
+       0,
+       "api.alsa.start-delay",
+       0,
+       "api.alsa.disable-mmap",
+       false,
+       "api.alsa.disable-batch",
+       false,
+       "api.alsa.disable-tsched",
+       false,
+       "api.alsa.use-chmap",
+       false,
+       "api.alsa.multi-rate",
+       true,
+       "api.alsa.htimestamp",
+       false,
+       "api.alsa.htimestamp.max-errors",
+       64,
+       "latency.internal.rate",
+       0,
+       "latency.internal.ns",
+       0,
+       "clock.name",
+       "api.alsa.p-0"
+      ]
+     }
+    ],
+    "Format": [],
+    "EnumPortConfig": [
+     {
+      "direction": "Input",
+      "mode": {
+       "default": "none",
+       "alt1": "none",
+       "alt2": "dsp",
+       "alt3": "convert"
+      },
+      "monitor": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "control": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      }
+     }
+    ],
+    "PortConfig": [
+     {
+      "direction": "Input",
+      "mode": "dsp",
+      "monitor": true,
+      "control": false,
+      "format": {
+       "mediaType": "audio",
+       "mediaSubtype": "raw",
+       "format": "F32P",
+       "channels": 2,
+       "position": [
+        "FL",
+        "FR"
+       ]
+      }
+     }
+    ],
+    "Latency": [
+     {
+      "direction": "Input",
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     },
+     {
+      "direction": "Output",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     }
+    ],
+    "ProcessLatency": [
+     {
+      "quantum": 0.0,
+      "rate": 0,
+      "ns": 0
+     }
+    ],
+    "Tag": []
+   }
+  }
+ },
+ {
+  "id": 47,
+  "type": "PipeWire:Interface:Node",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x",
+   "m"
+  ],
+  "info": {
+   "max-input-ports": 0,
+   "max-output-ports": 65,
+   "change-mask": [
+    "input-ports",
+    "output-ports",
+    "state",
+    "props",
+    "params"
+   ],
+   "n-input-ports": 0,
+   "n-output-ports": 2,
+   "state": "suspended",
+   "error": null,
+   "props": {
+    "api.alsa.card.components": "",
+    "api.alsa.card.driver": "simple-card",
+    "api.alsa.card.id": "sun8ia33audio",
+    "api.alsa.card.longname": "sun8i-a33-audio",
+    "api.alsa.card.mixername": "",
+    "api.alsa.card.name": "sun8i-a33-audio",
+    "api.alsa.path": "hw:0,0",
+    "api.alsa.pcm.card": 0,
+    "api.alsa.pcm.class": "generic",
+    "api.alsa.pcm.device": 0,
+    "api.alsa.pcm.id": "1c22c00.dai-sun8i-codec-aif1 sun8i-codec-aif1-0",
+    "api.alsa.pcm.name": "1c22c00.dai-sun8i-codec-aif1 sun8i-codec-aif1-0",
+    "api.alsa.pcm.stream": "capture",
+    "api.alsa.pcm.subclass": "generic-mix",
+    "api.alsa.pcm.subdevice": 0,
+    "api.alsa.pcm.subname": "subdevice #0",
+    "api.alsa.pcm.sync-id": "00000000:00000000:00000000:00000000",
+    "audio.channels": 64,
+    "client.id": 41,
+    "clock.quantum-limit": 8192,
+    "device.api": "alsa",
+    "device.id": 42,
+    "factory.id": 19,
+    "factory.name": "api.alsa.pcm.source",
+    "library.name": "audioconvert/libspa-audioconvert",
+    "media.class": "Audio/Source",
+    "node.description": "Built-in Audio",
+    "node.driver": true,
+    "node.loop.name": "data-loop.0",
+    "node.name": "alsa_input.platform-sound.capture.0.0",
+    "node.nick": "1c22c00.dai-sun8i-codec-aif1 sun8i-codec-aif1-0",
+    "node.pause-on-idle": false,
+    "object.id": 47,
+    "object.path": "alsa:pcm:sun8ia33audio:0:capture",
+    "object.serial": 47,
+    "port.group": "stream.0",
+    "priority.driver": 2000,
+    "priority.session": 2000
+   },
+   "params": {
+    "EnumFormat": [
+     {
+      "mediaType": "audio",
+      "mediaSubtype": "raw",
+      "format": {
+       "default": "S24_32LE",
+       "alt1": "S24_32LE",
+       "alt2": "S16LE"
+      },
+      "rate": {
+       "default": 48000,
+       "min": 8000,
+       "max": 192000
+      },
+      "channels": {
+       "default": 2,
+       "min": 64,
+       "max": 2
+      }
+     }
+    ],
+    "PropInfo": [
+     {
+      "id": "volume",
+      "description": "Volume",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      }
+     },
+     {
+      "id": "mute",
+      "description": "Mute",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      }
+     },
+     {
+      "id": "channelVolumes",
+      "description": "Channel Volumes",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "container": "Array"
+     },
+     {
+      "id": "channelMap",
+      "description": "Channel Map",
+      "type": "",
+      "container": "Array"
+     },
+     {
+      "id": "monitorMute",
+      "description": "Monitor Mute",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      }
+     },
+     {
+      "id": "monitorVolumes",
+      "description": "Monitor Volumes",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "container": "Array"
+     },
+     {
+      "id": "softMute",
+      "description": "Soft Mute",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      }
+     },
+     {
+      "id": "softVolumes",
+      "description": "Soft Volumes",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "container": "Array"
+     },
+     {
+      "name": "monitor.channel-volumes",
+      "description": "Monitor channel volume",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.disable",
+      "description": "Disable Channel mixing",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.min-volume",
+      "description": "Minimum volume level",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.max-volume",
+      "description": "Maximum volume level",
+      "type": {
+       "default": 10.0,
+       "min": 0.0,
+       "max": 10.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.normalize",
+      "description": "Normalize Volumes",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.mix-lfe",
+      "description": "Mix LFE into channels",
+      "type": {
+       "default": true,
+       "alt1": true,
+       "alt2": false
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.upmix",
+      "description": "Enable upmixing",
+      "type": {
+       "default": true,
+       "alt1": true,
+       "alt2": false
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.lfe-cutoff",
+      "description": "LFE cutoff frequency",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 1000.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.fc-cutoff",
+      "description": "FC cutoff frequency (Hz)",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 48000.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.rear-delay",
+      "description": "Rear channels delay (ms)",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 1000.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.stereo-widen",
+      "description": "Stereo widen",
+      "type": {
+       "default": 0.0,
+       "min": 0.0,
+       "max": 1.0
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.hilbert-taps",
+      "description": "Taps for phase shift of rear",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 255
+      },
+      "params": true
+     },
+     {
+      "name": "channelmix.upmix-method",
+      "description": "Upmix method to use",
+      "type": "none",
+      "params": true,
+      "labels": [
+       "none",
+       "Disabled",
+       "simple",
+       "Simple upmixing",
+       "psd",
+       "Passive Surround Decoding"
+      ]
+     },
+     {
+      "id": "rate",
+      "description": "Rate scaler",
+      "type": {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 10.0
+      }
+     },
+     {
+      "id": "quality",
+      "name": "resample.quality",
+      "description": "Resample Quality",
+      "type": {
+       "default": 4,
+       "min": 0,
+       "max": 14
+      },
+      "params": true
+     },
+     {
+      "name": "resample.disable",
+      "description": "Disable Resampling",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "dither.noise",
+      "description": "Add noise bits",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 16
+      },
+      "params": true
+     },
+     {
+      "name": "dither.method",
+      "description": "The dithering method",
+      "type": "none",
+      "params": true,
+      "labels": [
+       "none",
+       "Disabled",
+       "rectangular",
+       "Rectangular dithering",
+       "triangular",
+       "Triangular dithering",
+       "triangular-hf",
+       "Sloped Triangular dithering",
+       "wannamaker3",
+       "Wannamaker 3 dithering",
+       "shaped5",
+       "Lipshitz 5 dithering"
+      ]
+     },
+     {
+      "name": "debug.wav-path",
+      "description": "Path to WAV file",
+      "type": "",
+      "params": true
+     },
+     {
+      "name": "channelmix.lock-volumes",
+      "description": "Disable volume updates",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "audioconvert.filter-graph.disable",
+      "description": "Disable Filter graph updates",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "audioconvert.filter-graph",
+      "description": "A filter graph to load",
+      "type": "",
+      "params": true
+     },
+     {
+      "id": "device",
+      "name": "api.alsa.path",
+      "description": "The ALSA device",
+      "type": "hw:0,0"
+     },
+     {
+      "id": "deviceName",
+      "description": "The ALSA device name",
+      "type": ""
+     },
+     {
+      "id": "cardName",
+      "description": "The ALSA card name",
+      "type": ""
+     },
+     {
+      "id": "latencyOffsetNsec",
+      "description": "Latency offset (ns)",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 2000000000
+      }
+     },
+     {
+      "name": "audio.channels",
+      "description": "Audio Channels",
+      "type": 64,
+      "params": true
+     },
+     {
+      "name": "audio.rate",
+      "description": "Audio Rate",
+      "type": 0,
+      "params": true
+     },
+     {
+      "name": "audio.format",
+      "description": "Audio Format",
+      "type": "UNKNOWN",
+      "params": true
+     },
+     {
+      "name": "audio.position",
+      "description": "Audio Position",
+      "type": "[  ]",
+      "params": true
+     },
+     {
+      "name": "audio.allowed-rates",
+      "description": "Audio Allowed Rates",
+      "type": "[  ]",
+      "params": true
+     },
+     {
+      "name": "api.alsa.period-size",
+      "description": "Period Size",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 8192
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.period-num",
+      "description": "Number of Periods",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 1024
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.headroom",
+      "description": "Headroom",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 8192
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.start-delay",
+      "description": "Start Delay",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 8192
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.disable-mmap",
+      "description": "Disable MMAP",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.disable-batch",
+      "description": "Disable Batch",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.disable-tsched",
+      "description": "Disable timer based scheduling",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.use-chmap",
+      "description": "Use the driver channelmap",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.multi-rate",
+      "description": "Support multiple rates",
+      "type": {
+       "default": true,
+       "alt1": true,
+       "alt2": false
+      },
+      "params": true
+     },
+     {
+      "name": "api.alsa.htimestamp",
+      "description": "Use hires timestamps",
+      "type": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "params": true
+     },
+     {
+      "name": "latency.internal.rate",
+      "description": "Internal latency in samples",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 65536
+      },
+      "params": true
+     },
+     {
+      "name": "latency.internal.ns",
+      "description": "Internal latency in nanoseconds",
+      "type": {
+       "default": 0,
+       "min": 0,
+       "max": 2000000000
+      },
+      "params": true
+     },
+     {
+      "name": "clock.name",
+      "description": "The name of the clock",
+      "type": "api.alsa.c-0",
+      "params": true
+     },
+     {
+      "name": "api.alsa.htimestamp.max-errors",
+      "description": "Max errors before disabling htimestamp",
+      "type": {
+       "default": 64,
+       "min": 0,
+       "max": 2147483647
+      },
+      "params": true
+     }
+    ],
+    "Props": [
+     {
+      "volume": 1.0,
+      "mute": false,
+      "channelVolumes": [],
+      "channelMap": [],
+      "softMute": false,
+      "softVolumes": [],
+      "monitorMute": false,
+      "monitorVolumes": [],
+      "params": [
+       "monitor.channel-volumes",
+       false,
+       "channelmix.disable",
+       false,
+       "channelmix.min-volume",
+       0.0,
+       "channelmix.max-volume",
+       10.0,
+       "channelmix.normalize",
+       false,
+       "channelmix.mix-lfe",
+       true,
+       "channelmix.upmix",
+       true,
+       "channelmix.lfe-cutoff",
+       0.0,
+       "channelmix.fc-cutoff",
+       0.0,
+       "channelmix.rear-delay",
+       0.0,
+       "channelmix.stereo-widen",
+       0.0,
+       "channelmix.hilbert-taps",
+       0,
+       "channelmix.upmix-method",
+       "none",
+       "resample.quality",
+       4,
+       "resample.disable",
+       false,
+       "dither.noise",
+       0,
+       "dither.method",
+       "none",
+       "debug.wav-path",
+       "",
+       "channelmix.lock-volumes",
+       false,
+       "audioconvert.filter-graph.disable",
+       false,
+       "audioconvert.filter-graph",
+       ""
+      ]
+     },
+     {
+      "device": "hw:0,0",
+      "deviceName": "",
+      "cardName": "",
+      "latencyOffsetNsec": 0,
+      "params": [
+       "audio.channels",
+       64,
+       "audio.rate",
+       0,
+       "audio.format",
+       "UNKNOWN",
+       "audio.position",
+       "[  ]",
+       "audio.allowed-rates",
+       "[  ]",
+       "api.alsa.period-size",
+       0,
+       "api.alsa.period-num",
+       0,
+       "api.alsa.headroom",
+       0,
+       "api.alsa.start-delay",
+       0,
+       "api.alsa.disable-mmap",
+       false,
+       "api.alsa.disable-batch",
+       false,
+       "api.alsa.disable-tsched",
+       false,
+       "api.alsa.use-chmap",
+       false,
+       "api.alsa.multi-rate",
+       true,
+       "api.alsa.htimestamp",
+       false,
+       "api.alsa.htimestamp.max-errors",
+       64,
+       "latency.internal.rate",
+       0,
+       "latency.internal.ns",
+       0,
+       "clock.name",
+       "api.alsa.c-0"
+      ]
+     }
+    ],
+    "Format": [],
+    "EnumPortConfig": [
+     {
+      "direction": "Output",
+      "mode": {
+       "default": "none",
+       "alt1": "none",
+       "alt2": "dsp",
+       "alt3": "convert"
+      },
+      "monitor": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      },
+      "control": {
+       "default": false,
+       "alt1": false,
+       "alt2": true
+      }
+     }
+    ],
+    "PortConfig": [
+     {
+      "direction": "Output",
+      "mode": "dsp",
+      "monitor": true,
+      "control": false,
+      "format": {
+       "mediaType": "audio",
+       "mediaSubtype": "raw",
+       "format": "F32P",
+       "channels": 2,
+       "position": [
+        "FL",
+        "FR"
+       ]
+      }
+     }
+    ],
+    "Latency": [
+     {
+      "direction": "Input",
+      "minQuantum": 0.0,
+      "maxQuantum": 0.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     },
+     {
+      "direction": "Output",
+      "minQuantum": 1.0,
+      "maxQuantum": 1.0,
+      "minRate": 0,
+      "maxRate": 0,
+      "minNs": 0,
+      "maxNs": 0
+     }
+    ],
+    "ProcessLatency": [
+     {
+      "quantum": 0.0,
+      "rate": 0,
+      "ns": 0
+     }
+    ],
+    "Tag": []
+   }
+  }
+ },
+ {
+  "id": 48,
+  "type": "PipeWire:Interface:Device",
+  "version": 3,
+  "permissions": [
+   "r",
+   "w",
+   "x",
+   "m"
+  ],
+  "info": {
+   "change-mask": [
+    "props",
+    "params"
+   ],
+   "props": {
+    "api.v4l2.cap.bus_info": "platform:cedrus",
+    "api.v4l2.cap.capabilities": 84208000,
+    "api.v4l2.cap.card": "cedrus",
+    "api.v4l2.cap.device-caps": 4208000,
+    "api.v4l2.cap.driver": "cedrus",
+    "api.v4l2.cap.version": "6.18.67",
+    "api.v4l2.path": "/dev/video0",
+    "client.id": 41,
+    "device.api": "v4l2",
+    "device.bus-path": "platform-1c0e000.video-codec",
+    "device.capabilities": ":",
+    "device.description": "cedrus",
+    "device.devids": "[ 20736 ]",
+    "device.enum.api": "udev",
+    "device.name": "v4l2_device.platform-1c0e000.video-codec",
+    "device.plugged.usec": 9506329,
+    "device.product.name": "cedrus",
+    "device.subsystem": "video4linux",
+    "device.sysfs.path": "/devices/platform/soc/1c0e000.video-codec/video4linux/video0",
+    "factory.id": 15,
+    "media.class": "Video/Device",
+    "object.id": 48,
+    "object.path": "v4l2:/dev/video0",
+    "object.serial": 48
+   },
+   "params": {}
+  }
+ }
+]

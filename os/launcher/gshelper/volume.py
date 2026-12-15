@@ -31,6 +31,7 @@ class Volume:
 
     def __init__(self, state, mixer=_amixer, keypads=keypads, plugged=_plugged):
         self.state, self.mixer, self.keypads, self.plugged, self.tell = state, mixer, keypads, plugged, lambda e: None
+        self.sound = None                                               # gshelper.sound: when an output other than the chip plays
         kept = state.get("volume", -1)
         self.level = kept if 0 <= kept <= 9 else level(self._percent())
         if kept == self.level:
@@ -48,10 +49,17 @@ class Volume:
 
     @property
     def percent(self):
-        return MIDDLE[self.level]
+        return MIDDLE[self.sound.active()["level"] if self.sound else self.level]
+
+    def _other(self):
+        return self.sound is not None and self.sound.handles()
 
     @command("volume", to=Int(0, 9), step=Int(-1, 1))
     def volume(self, to=None, step=0):
+        if self._other():
+            now = self.sound.active()["level"]
+            new = max(0, min(9, (now if to is None else to) + step))
+            return self.sound.set(new) if to is not None or step else now
         new = max(0, min(9, (self.level if to is None else to) + step))
         if to is not None or step:
             old, self.level = self.level, new
@@ -78,7 +86,7 @@ class Volume:
             self.volume(step=step)
         except Refused:
             return
-        self.tell({"event": "volume", "value": self.level})
+        self.tell({"event": "volume", "value": self.sound.active()["level"] if self._other() else self.level})
 
     async def run(self):
         """Reads along on the keypad. It can be unplugged, and it can come later than this program."""

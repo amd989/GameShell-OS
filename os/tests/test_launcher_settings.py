@@ -60,6 +60,31 @@ def test_sound(app):
     assert asked(app, "headphones")[-1] == {"to": False}
 
 
+def test_sound_shows_and_chooses_the_output(app):
+    outs = [{"id": 46, "name": "Speaker", "kind": "chip", "active": True, "level": 6}, {"id": 90, "name": "KAKAO FRIENDS", "kind": "bluetooth", "active": False, "level": 4}]
+    app.helper.answers.update(volume={"ok": True, "value": 6}, headphones={"ok": True, "value": False}, outputs={"ok": True, "value": outs})
+    sound.open(app)
+    assert [o["name"] for o in app.page.outputs] == ["Speaker", "KAKAO FRIENDS"] and app.page.at == 0
+    picture("sound-outputs", app)
+    app.press(DOWN)
+    assert asked(app, "output")[-1] == {"to": 90}
+    outs[0]["active"], outs[1]["active"] = False, True
+    app.helper.waiting = [{"event": "output", "id": 90, "kind": "bluetooth", "name": "KAKAO FRIENDS", "level": 4}]
+    app.wait(0.1)
+    assert app.page.value == 4 and app.page.at == 1 and app.page.hints.get("a") is None             # "Wired headphones only" is for the chip
+    picture("sound-bluetooth-active", app)
+    app.press(UP)
+    assert asked(app, "output")[-1] == {"to": 46}
+
+
+def test_sound_with_one_output_shows_no_list(app):
+    app.helper.answers.update(volume={"ok": True, "value": 6}, headphones={"ok": True, "value": False},
+                              outputs={"ok": True, "value": [{"id": 46, "name": "Speaker", "kind": "chip", "active": True, "level": 6}]})
+    sound.open(app)
+    app.press(DOWN, UP)
+    assert not asked(app, "output") and app.page.hints["a"] == "Headphones"
+
+
 def test_sound_says_what_a_bluetooth_headset_does(app):
     """The owner switched "Headphones only" on for one, and the switch is for wired ones."""
     head = {"address": "AA:BB:CC:00:00:02", "name": "Headset", "paired": True, "connected": False, "sound": True, "icon": ""}

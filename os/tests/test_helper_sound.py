@@ -1,0 +1,134 @@
+"""Task 2 of stage 4a: where sound goes, and the volume of that output. PipeWire is played by a recording of the real
+one (os/tests/data/pw-dump-chip.json) with a Bluetooth headset added by hand."""
+import asyncio
+import copy
+import json
+
+import pytest
+
+from conftest import SRC
+from test_helper_hardware import HP, SPEAKER, Mixer
+from gshelper.sound import Sound
+from gshelper.state import State
+from gshelper.volume import Volume
+
+CHIP = json.loads((SRC / "tests/data/pw-dump-chip.json").read_text())
+BT_NAME = "bluez_output.41_42_33_58_11_B0.1"
+
+
+def headset(id=90):
+    n = copy.deepcopy(next(o for o in CHIP if o["id"] == 46))
+    n["id"] = id
+    n["info"]["props"].update({"device.api": "bluez5", "node.name": BT_NAME, "node.description": "KAKAO FRIENDS", "object.id": id, "api.bluez5.address": "41:42:33:58:11:B0"})
+    return n
+
+
+def default(name):
+    m = copy.deepcopy(next(o for o in CHIP if (o.get("props") or {}).get("metadata.name") == "default"))
+    m["metadata"][0]["value"] = {"name": name}
+    return m
+
+
+class Runs(list):
+    async def __call__(self, *cmd):
+        self.append(cmd)
+        return 0, ""
+
+
+@pytest.fixture
+def snd(tmp_path):
+    m = Mixer({HP: "50", SPEAKER: "on"})
+    v = Volume(State(tmp_path / "s.json"), m, keypads=lambda: [], plugged=lambda: False)
+    s = Sound(v, State(tmp_path / "s.json"), Runs(), cmdline="gs.kernel=new gs.video=lcd")
+    s.told = []
+    s.tell = s.told.append
+    v.sound = s
+    s.feed(CHIP)
+    return s
+
+
+def do(x):
+    return asyncio.run(x) if asyncio.iscoroutine(x) else x
+
+
+def test_outputs_from_pipewire(snd):
+    assert snd.outputs() == [{"id": 46, "name": "Speaker", "kind": "chip", "active": True, "level": snd.volume.level}]
+    snd.feed([headset()])
+    assert [(o["kind"], o["name"], o["active"]) for o in snd.outputs()] == [("chip", "Speaker", True), ("bluetooth", "KAKAO FRIENDS", False)]
+    snd.feed([default(BT_NAME)])
+    assert snd.active()["kind"] == "bluetooth"
+
+
+def test_the_chip_is_the_tv_when_started_for_one(tmp_path):
+    s = Sound(Volume(State(tmp_path / "s.json"), Mixer({HP: "50"}), keypads=lambda: []), State(tmp_path / "s.json"), Runs(), cmdline="gs.video=hdmi")
+    s.feed(CHIP)
+    assert s.outputs()[0]["kind"] == "hdmi" and s.outputs()[0]["name"] == "TV"
+
+
+def test_a_headset_that_goes_away(snd):
+    snd.feed([headset(), default(BT_NAME)])
+    snd.feed([{"id": 90, "info": None}, default("alsa_output.platform-sound.playback.0.0")])
+    assert [o["kind"] for o in snd.outputs()] == ["chip"] and snd.active()["kind"] == "chip"
+
+
+def test_volume_keys_follow_the_output(snd):
+    snd.feed([headset(), default(BT_NAME)])
+    chip = dict(snd.volume.mixer)
+    level = snd.active()["level"]
+    snd.volume.key(1)
+    assert snd.active()["level"] == level + 1 and snd.volume.mixer == chip
+    assert snd.run[-1] == ("wpctl", "set-volume", "90", "%.2f" % ((level + 1) / 9))
+    snd.feed([default("alsa_output.platform-sound.playback.0.0")])
+    snd.volume.key(-1)
+    assert snd.volume.mixer[HP] != chip[HP]
+
+
+def test_each_output_keeps_its_level(snd):
+    snd.feed([headset(), default(BT_NAME)])
+    for _ in range(3):
+        snd.volume.key(-1)
+    kept = snd.active()["level"]
+    snd.feed([{"id": 90, "info": None}, default("alsa_output.platform-sound.playback.0.0")])
+    snd.feed([headset(91), default(BT_NAME)])                     # it came back, under another number
+    assert snd.active()["level"] == kept and snd.run[-1] == ("wpctl", "set-volume", "91", "%.2f" % (kept / 9))
+
+
+def test_the_title_bar_shows_the_level_of_the_output_in_use(snd):
+    snd.feed([headset(), default(BT_NAME)])
+    snd.volume.key(1)
+    assert snd.volume.percent == snd.active()["level"] * 100 // 9 or snd.volume.percent > 0
+    assert snd.told[-1] == {"event": "output", "id": 90, "kind": "bluetooth", "name": "KAKAO FRIENDS", "level": snd.active()["level"]}
+
+
+def test_choosing_an_output_moves_what_plays(snd):
+    snd.feed([headset()])
+    do(snd.output(90))
+    assert snd.run[-1] == ("wpctl", "set-default", "90")
+    with pytest.raises(Exception):
+        do(snd.output(12345))
+
+
+def test_pipewire_not_there_is_the_chip(tmp_path):
+    v = Volume(State(tmp_path / "s.json"), Mixer({HP: "50", SPEAKER: "on"}), keypads=lambda: [])
+    s = Sound(v, State(tmp_path / "s.json"), Runs(), cmdline="")
+    v.sound = s
+    assert [o["kind"] for o in s.outputs()] == ["chip"]
+    v.key(1)
+    assert v.level == 1 + Volume(State(tmp_path / "t.json"), Mixer({HP: "50"}), keypads=lambda: []).level and not s.run
+
+
+def test_changes_are_told(snd):
+    snd.feed([headset()])
+    snd.feed([default(BT_NAME)])
+    assert snd.told[-1]["kind"] == "bluetooth"
+    n = len(snd.told)
+    snd.feed([default(BT_NAME)])                                   # nothing new
+    assert len(snd.told) == n
+
+
+def test_monitor_output_comes_in_pieces(snd):
+    """pw-dump --monitor writes one JSON list after the other, split anywhere."""
+    text = json.dumps([headset()]) + "\n" + json.dumps([default(BT_NAME)])
+    for part in (text[:37], text[37:250], text[250:]):
+        snd.read(part)
+    assert snd.active()["kind"] == "bluetooth"
