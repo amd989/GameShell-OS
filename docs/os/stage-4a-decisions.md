@@ -36,6 +36,15 @@ before building are in the [plan](../superpowers/plans/2026-12-15-stage-4a-sound
 - The menu now comes after 10.3 to 11.9 s (stage 3: 9.4 to 10.4), within the limit of 12.
 - UAE+ (Amiga, without a Kickstart) once did not end within 10 s; ten more times it ended in under a second.
 - Switching between screen and TV still needs a restart; unplugging the TV leaves the GameShell without a picture until then.
+- From the final review, not fixed now:
+  - An off of TinyCloud that is cut short (power gone) may leave AirPlay on until the next off.
+  - Without Wi-Fi the TinyCloud page shows no key, also when TinyCloud is on (the cable address works).
+  - The key is cpi's password, and cpi may use sudo: 8 characters (about 40 bits); 12 would cost nothing.
+  - Choosing the Speaker by hand stays chosen: a headset that connects later does not take over.
+  - Quick presses of the volume keys on a headset may land out of order.
+  - A GameShell updated from 0.2 has no sound server until it starts again once.
+  - gs-games sends sound to PipeWire's ALSA part but does not depend on it (gs-launcher does).
+  - When TinyCloud cannot be put right at the helper's start, nothing shows it.
 
 ## Not tried
 

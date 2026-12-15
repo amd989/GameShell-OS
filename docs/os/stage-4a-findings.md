@@ -26,3 +26,17 @@ Owner's GameShell, December 2026. Kernel gs13.
 | Avahi ran on a new card | Debian switches it on | It waits for TinyCloud |
 | The launcher could not start for some minutes | A quick install without apt left a new dependency (MPD) out | Installed with apt |
 | No picture after the TV was unplugged | The GameShell had started for the TV | Known since stage 1: a restart picks the screen |
+
+## What the final review found, and the fixes
+
+| What | Now |
+| --- | --- |
+| On a card without an SSH key file, SSH had no host keys, so TinyCloud's SSH could not start | TinyCloud makes the host keys before it starts SSH |
+| The first "Turn on" could show a key that Windows sharing did not take: Samba's folders did not exist | The folders are made first; when the key cannot be set, TinyCloud stays off and says so |
+| Samba's password file sat in a folder that smbd opens to everyone at each start (the file itself was 0600) | Its own folder, 0700, as on Debian (seen on the device) |
+| The helper did TinyCloud's work at every start, also when it was off | Nothing to do when nothing of it is on |
+| A PipeWire that hangs would have hung every game | Games use PipeWire only when it answers within a second (0.17 s on the device), else the chip |
+| The first volume press on a headset jumped to the GameShell's level | The keys go on from the headset's own level |
+| A new album needed two presses of X in the Library | One press; "Reading the music..." while MPD reads |
+| The Sound page said "TV" while sound on the TV comes in 4b, and hid "Wired headphones only" | It says "Speaker" |
+| The RTA page drew 10 pictures a second also with the music stopped | It rests when nothing plays |
