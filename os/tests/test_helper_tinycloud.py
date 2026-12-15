@@ -121,6 +121,9 @@ def test_settings_of_the_services():
         assert re.search(r"path = %s" % path, part) and "valid users = cpi" in part and "read only = no" in part and "force user = cpi" in part
     assert "map to guest = never" in smb and "private dir = /var/lib/gameshell/samba/private" in smb
     assert "state directory = /var/lib/gameshell/samba\n" in smb        # smbd makes the state folder 0755: not where the passwords are
+    # /run is empty after every start, and Debian's own Samba (switched off) is what made /run/samba: everything of ours
+    # under /run lies in the unit's RuntimeDirectory. Without it smbd stopped at "Failed to create pipe directory".
+    assert "ncalrpc dir = /run/gs-samba/ncalrpc" in smb and "/run/samba" not in smb
     unit = (SRC / "launcher/files/usr/lib/systemd/system/gs-samba.service").read_text()
     assert "/usr/share/gameshell/smb.conf" in unit and "--foreground" in unit
     air = (SRC / "launcher/files/usr/lib/systemd/user/gs-airplay.service").read_text()
