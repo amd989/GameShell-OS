@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
+from gsgames.fetch import Fetch
+
 NO_GAMES = "The games part of the card is not there."
 COPY = "Copy %s from your 0.5 card into games/%s on the GAMES drive."
 
@@ -20,7 +22,7 @@ class App:
     cage: str = ""                      # "": straight on the screen; "wayland" or "x11" (Xwayland) inside cage
     env: Mapping = field(default_factory=dict)
     home: str = ""                      # where it runs, and may write; empty: the folder its files were found in
-    fetch: object = None                # a download the player may ask for (gsgames.fetch.Fetch)
+    fetch: Fetch | None = None          # a download the player may ask for
     fallback: str = ""                  # "cage": started again inside cage when it ends at once with an error
 
 

@@ -1,0 +1,88 @@
+"""Stage 4b: Home's programs in the launcher: started, or what is missing said, or their data offered for download."""
+import hashlib
+import time
+
+import pytest
+
+from conftest import SRC
+from launcher_kit import A, B, make, picture
+from test_fetch import ZIP, Server
+from gsgames import apps, play
+from gsgames.apps import App
+from gsgames.fetch import Fetch
+from gslauncher import main
+from gslauncher.pages import fetch as page
+
+
+@pytest.fixture
+def served():
+    s = Server(ZIP, slow=0.002)
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch, served):
+    data = tmp_path / "data"
+    (data / "games").mkdir(parents=True)
+    ours = tmp_path / "menu"
+    ours.mkdir()
+    (ours / "31_Cave Story.app").write_text("cavestory\n")
+    row = App("cavestory", "Cave Story", ("nxengine-evo",), needs=("data/Arms.pbm",), folder="nxengine/cavestory",
+              copy="games/nxengine/cavestory", fetch=Fetch(served.url, hashlib.sha256(ZIP).hexdigest(), len(ZIP),
+                                                         "games/nxengine/cavestory", 1, "cavestory.org"))
+    monkeypatch.setitem(apps.APPS, "cavestory", row)
+    monkeypatch.setattr(main, "DATA", data)
+    started = []
+    monkeypatch.setattr(play, "run_app", lambda r, d=None, h=None: started.append(r.id) or play.Outcome(True, ""))
+    app = make(tmp_path, main.Menu("GameShell", [ours, tmp_path / "users"]))
+    app.started, app.data = started, data
+    return app
+
+
+def settle(app, true, seconds=5):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        app.run_once([], app.now + 0.1)
+        if true():
+            return
+        time.sleep(0.02)
+    raise AssertionError("it did not happen")
+
+
+def test_the_page_asks_then_downloads_then_starts(world):
+    world.press(A)
+    assert isinstance(world.page, page.Fetch)
+    assert world.page.question == "Cave Story's game files are not here. Download them from cavestory.org (about 1 MB)?"
+    picture("fetch-question", world)
+    world.press(A)
+    settle(world, lambda: world.started == ["cavestory"])
+    assert (world.data / "games/nxengine/cavestory/data/Arms.pbm").is_file()
+    assert not isinstance(world.page, page.Fetch)
+
+
+def test_b_stops_the_download_and_nothing_stays(world, monkeypatch):
+    world.press(A, A, wait=0.01)
+    world.press(B, wait=0.01)
+    settle(world, lambda: not isinstance(world.page, page.Fetch))
+    assert world.started == [] and not (world.data / "games/nxengine").exists()
+
+
+def test_without_wifi_the_page_says_what_to_copy(world):
+    world.status.wifi = 0
+    world.press(A)
+    assert world.page.question == apps.missing(apps.APPS["cavestory"], world.data)
+    assert world.page.hints.get("a") is None
+
+
+def test_files_already_there_start_at_once(world):
+    (world.data / "games/nxengine/cavestory/data").mkdir(parents=True)
+    (world.data / "games/nxengine/cavestory/data/Arms.pbm").write_text("")
+    world.press(A)
+    assert world.started == ["cavestory"]
+
+
+def test_a_row_without_download_says_what_to_copy(world, monkeypatch):
+    monkeypatch.setitem(apps.APPS, "cavestory", App("cavestory", "Bean", ("bean",), needs=("bean",), folder="Bean", copy="apps/Menu/60_Utils/02_Bean"))
+    world.press(A)
+    assert world.message == apps.missing(apps.APPS["cavestory"], world.data) and world.started == []

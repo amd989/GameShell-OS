@@ -51,3 +51,12 @@ From github.com/clockworkpi/Menu at `db8d06d` (a copy for testing only, never co
 From the launcher's own `Menu/GameShell`: `31_CaveStory.sh`, `32_ChocoDM` (`action.config`: `ROM=/home/cpi/games/ChocoDM`,
 `EXT=wad`, `LAUNCHER=chocolate-doom -iwad`), `50_PICO-8` (`PICO-8.sh` runs `games/PICO-8/pico-8/pico8_dyn`). FreeDM is
 not in either; the spec places it between Cave Story and ChocoDM.
+
+## Game data downloaded on the player's A
+
+Fetched once on the PC on 2026-12-15 to fix the checksums (not committed).
+
+| For | Address | Size | SHA-256 | Inside | Unpacked into |
+| --- | --- | --- | --- | --- | --- |
+| Cave Story | `https://www.cavestory.org/downloads/cavestoryen.zip` (forwards to cavestory.one) | 1136575 | `aa87fa30bee9b4980640c7e104791354e0f1f6411ee0d45a70af70046aa0685f` | `CaveStory/` with `Doukutsu.exe`, `Config.dat`, `data/` | `games/nxengine/cavestory` (first folder dropped) |
+| OpenTyrian | `https://camanis.net/tyrian/tyrian21.zip` (forwards to www.camanis.net) | 4754048 | `7790d09a2a3addcd33c66ef063d5900eb81cc9c342f4807eb8356364dd1d9277` | `tyrian21/` with `tyrian1.lvl` and the rest | `games/OpenTyrian` (first folder dropped) |

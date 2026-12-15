@@ -41,11 +41,16 @@ class Menu(IconPage):
         elif e.kind == "folder":
             self.app.push(Menu(e.name, menu.inside(e, self.app.users_menu), e.path.name + "/"))
         elif e.kind == "app":
-            row = apps.APPS.get(e.path.read_text().strip())
+            row, data = apps.APPS.get(e.path.read_text().strip()), DATA
+            lacking = row and apps.missing(row, data)
             if row is None:
                 self.app.say("%s is not there any more." % e.name)
+            elif lacking and row.fetch and data.is_dir():
+                page("fetch").open(self.app, row, data)
+            elif lacking:
+                self.app.say(lacking)
             else:
-                self.app.play(lambda: play.run_app(row, DATA))
+                self.app.play(lambda: play.run_app(row, data))
         elif e.kind == "emulator":
             page("games").open(self.app, menu.emulator(e.path))
         else:
