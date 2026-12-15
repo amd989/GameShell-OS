@@ -19,9 +19,10 @@ RETRO = "20_Retro Games"
 class MenuEntry:
     order: str                          # the file's name, by which entries are sorted
     name: str
-    kind: str                           # "page", "program", "emulator", "folder"
+    kind: str                           # "page", "app", "program", "emulator", "folder"
     path: Path
     icon: str                           # a place in a skin, or a file
+    ours: bool = False                  # in our menu folder: may hold pages and apps
 
 
 def shown(file):
@@ -47,10 +48,16 @@ def _entry(p, ours):
         program = p / (name + ".sh")
         if program.is_file():
             return MenuEntry(p.name, name, "program", program, _icon(p, name))
-        return MenuEntry(p.name, name, "folder", p, _icon(p, name))
+        return MenuEntry(p.name, name, "folder", p, _icon(p, name), ours)
     name = shown(p.stem)
-    kind = {".sh": "program", ".page": "page" if ours else None}.get(p.suffix.lower())
+    kind = {".sh": "program", ".page": "page" if ours else None, ".app": "app" if ours else None}.get(p.suffix.lower())
     return MenuEntry(p.name, name, kind, p, _icon(p.parent, name)) if name and kind and p.is_file() else None
+
+
+def inside(e, users):
+    """The folders a folder entry shows: one of ours holds pages and apps, and takes the player's folder of the same
+    name too (their 0.5 "21_Indie Games"); one of the player's holds only programs, lists and folders."""
+    return [e.path, Path(users) / e.path.name] if e.ours else [Path("/nowhere"), e.path]
 
 
 def _place(e):

@@ -122,3 +122,26 @@ def test_a_launcher_that_hangs_at_every_start_gives_way_to_the_list():
     unit = (SRC / "launcher/files/usr/lib/systemd/system/gs-launcher.service").read_text()
     n = lambda name: int(re.search(r"^%s=(\d+)$" % name, unit, re.M)[1])
     assert n("StartLimitBurst") * (n("TimeoutStartSec") + n("RestartSec") + 5) < n("StartLimitIntervalSec") and "OnFailure=gs-list.service" in unit
+
+
+def test_app_files_are_entries_of_ours_only(folders):
+    put(folders[0] / "31_Cave Story.app", "cavestory\n")
+    put(folders[1] / "32_Mine.app", "cavestory\n")
+    found = {e.name: e for e in menu.read(folders)}
+    assert found["Cave Story"].kind == "app" and found["Cave Story"].path == folders[0] / "31_Cave Story.app"
+    assert "Mine" not in found
+
+
+def test_our_folders_hold_apps_and_take_the_players_folder_of_the_same_name(folders):
+    """Indie Games is ours, with .app entries; a player's own 21_Indie Games from 0.5 (Planet-Busters.sh) joins it."""
+    put(folders[0] / "21_Indie Games/41_2048.app", "2048\n")
+    put(folders[1] / "21_Indie Games/02_Planet-Busters/Planet-Busters.sh")
+    indie = next(e for e in menu.read(folders) if e.name == "Indie Games")
+    inside = menu.read(menu.inside(indie, folders[1]))
+    assert [(e.name, e.kind) for e in inside] == [("Planet-Busters", "program"), ("2048", "app")]
+
+
+def test_a_players_folder_alone_holds_no_apps(folders):
+    put(folders[1] / "70_Mine/01_X.app", "2048\n"), put(folders[1] / "70_Mine/02_Y.sh")
+    mine = next(e for e in menu.read(folders) if e.name == "Mine")
+    assert [e.name for e in menu.read(menu.inside(mine, folders[1]))] == ["Y"]

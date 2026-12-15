@@ -18,7 +18,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from gsgames import saves, settings, standalone
+from gsgames import apps, saves, settings, standalone
 from gsgames.standalone import CannotStart
 from gsgames.systems import emulator, ending, entry
 
@@ -43,6 +43,7 @@ class Command:
     cwd: Path
     env: dict
     temp: Path | None = None            # to be removed after the game
+    group: bool = False                 # in a process group of its own, ended as a whole (cage and its program)
 
 
 @dataclass(frozen=True)
@@ -178,9 +179,10 @@ def held():
 
 class Menu(threading.Thread):
     """Ends a game when MENU is held: asks once, and does not ask again."""
-    def __init__(self, process):
+    def __init__(self, process, group=False):
         super().__init__(daemon=True)
         self.process, self.pressed, self.asked, self.killed, self.over = process, False, False, False, threading.Event()
+        self.group = group
         self.fds = []
         for k in keypads():
             try:
@@ -202,10 +204,19 @@ class Menu(threading.Thread):
                         self.pressed, since = True, time.monotonic() if value else None
             if since and not self.asked and time.monotonic() - since >= HOLD:
                 self.asked = time.monotonic()
-                self.process.terminate()
+                self._signal(signal.SIGTERM)
             if self.asked and not self.killed and time.monotonic() - self.asked >= HOLD:
                 self.killed = True
-                self.process.kill()
+                self._signal(signal.SIGKILL)
+
+    def _signal(self, number):
+        try:
+            if self.group:
+                os.killpg(self.process.pid, number)
+            else:
+                self.process.send_signal(number)
+        except ProcessLookupError:
+            pass
 
     def end(self):
         self.over.set()
@@ -231,11 +242,13 @@ def _run(c):
     try:
         with open(LOG, "wb") as log:
             t = time.monotonic()
-            p = subprocess.Popen(c.argv, cwd=c.cwd, env=c.env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-            menu = Menu(p)
+            p = subprocess.Popen(c.argv, cwd=c.cwd, env=c.env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=c.group)
+            menu = Menu(p, c.group)
             menu.start()
             p.wait()
             seconds = time.monotonic() - t
+            if c.group and menu.asked:          # what the program started (in cage) goes with it
+                menu._signal(signal.SIGKILL)
             menu.end()
     finally:
         signal.signal(signal.SIGTERM, before)
@@ -280,6 +293,38 @@ def run_program(path, name):
         return Outcome(True, "%s did not react and was stopped." % name)
     if code and not menu.asked and not menu.pressed:
         return Outcome(False, ("%s did not run. %s" % (name, _reason())).strip())
+    return Outcome(True, "")
+
+
+def _fill(text, found, data, home):
+    return text.format(found=found, games=data / "games", data=data, home=home)
+
+
+def app_command(app, data, home):
+    """The Command of a row of gsgames.apps, its files already found."""
+    found = apps.where(app, data) if app.needs else None
+    argv = [_fill(a, found, data, home) for a in app.run]
+    if app.cage:
+        argv = ["cage", "--", *argv]
+    cwd = Path(_fill(app.home, found, data, home)) if app.home else (found or home)
+    cwd.mkdir(parents=True, exist_ok=True)
+    return Command(argv, cwd, {**_environment(), **app.env}, group=True)
+
+
+def run_app(app, data=Path("/data"), home=None):
+    """A program of Home, watched like a game: holding MENU ends it and all it started."""
+    home = home or Path.home()
+    lacking = apps.missing(app, data)
+    if lacking:
+        return Outcome(False, lacking)
+    try:
+        code, seconds, menu = _run(app_command(app, data, home))
+    except OSError as x:
+        return Outcome(False, "%s could not be started: %s" % (app.name, x.strerror))
+    if menu.killed:
+        return Outcome(True, "%s did not react and was stopped." % app.name)
+    if code and not menu.asked and not menu.pressed:
+        return Outcome(False, ("%s did not run. %s" % (app.name, _reason())).strip())
     return Outcome(True, "")
 
 

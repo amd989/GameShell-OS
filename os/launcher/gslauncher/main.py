@@ -5,7 +5,7 @@ import re
 import signal
 from pathlib import Path
 
-from gsgames import play
+from gsgames import apps, play
 from gshelper.state import State
 from gslauncher import menu
 from gslauncher.alive import Alive
@@ -39,7 +39,13 @@ class Menu(IconPage):
         if e.kind == "page":
             page(e.path.read_text().strip()).open(self.app)
         elif e.kind == "folder":
-            self.app.push(Menu(e.name, [Path("/nowhere"), e.path]))
+            self.app.push(Menu(e.name, menu.inside(e, self.app.users_menu)))
+        elif e.kind == "app":
+            row = apps.APPS.get(e.path.read_text().strip())
+            if row is None:
+                self.app.say("%s is not there any more." % e.name)
+            else:
+                self.app.play(lambda: play.run_app(row, DATA))
         elif e.kind == "emulator":
             page("games").open(self.app, menu.emulator(e.path))
         else:
