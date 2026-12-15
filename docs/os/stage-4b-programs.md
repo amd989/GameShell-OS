@@ -1,0 +1,29 @@
+# Stage 4b: the programs behind 0.5's Home entries
+
+Research of 2026-12-15, for `docs/superpowers/specs/2026-12-15-stage-4b-home-entries-design.md`. What 0.5 ran comes
+from github.com/clockworkpi/Menu at `db8d06d` (its `.sh` and `action.config` files). Pins are candidates for the plan.
+
+| Program | What 0.5 ran | Source and candidate pin | Code license | Data license | Build and display | Debian 13 armhf |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cave Story | `retroarch -L nxengine_libretro.so ~/games/nxengine/cavestory/data` | nxengine/nxengine-evo `decfe24` (tag v2.6.5-1); libretro/nxengine-libretro `fd1c068` | GPL-3.0 | Pixel's freeware: the Readme says only "(C) Studio Pixel 2004" and "This program is freeware"; no permission to redistribute. RetroPie, Batocera, doukutsu-rs have players download it from cavestory.org | evo: cmake, SDL2, SDL2_mixer, SDL2_image, png, jpeg; draws on KMS; has a 320x240 mode | No |
+| FreeDM, ChocoDM | Chocolate Doom with a WAD | Debian | GPL-2+ | Freedoom: BSD-3-Clause | SDL2. `fullscreen=1` with width and height 0 takes the KMS mode; `aspect_ratio_correct=1` gives 320x240; `force_software_renderer=1` if lima's GLES2 misbehaves. FreeDM: `-iwad freedm.wad` | chocolate-doom 3.1.0, freedm 0.13.0 |
+| PICO-8 | `SDL_VIDEODRIVER=x11 ./pico8_dyn -splore -draw_rect 32,0,256,240` | Paid; current 0.2.7, `pico-8_0.2.7_raspi.zip` | Proprietary | Proprietary | `pico8_dyn` uses the system SDL2: try `SDL_VIDEODRIVER=kmsdrm` (reports mixed) | No |
+| TIC-80 | `./tic80pro ~/games/TIC-80/ -fullscreen -surf` | nesbox/TIC-80 tag v1.4.1 | MIT | Demo carts MIT | Releases default to sokol (needs X11): build with `-DBUILD_SDL=On -DBUILD_SOKOL=Off`; `-DBUILD_PRO=On` is allowed by the README. Surf browses local folders offline | No |
+| Love2D | `love <file>.love` | Debian | zlib | | 11.5 prefers desktop GL on KMSDRM (partial GL 2.1 on lima): set `LOVE_GRAPHICS_USE_OPENGLES=1` | love 11.5-2 |
+| DinguxCommander | Its own SDL 1.2 build | od-contrib/commander `a6ef30e` | MIT | Humanity icons (GPL); the Fiery_Turk.ttf font has no license; FreeSans and DroidSans also included | cmake, `USE_SDL2=ON` | No |
+| Bean | `./bean`, a closed interpreter ("bean 0.382") running `.bean` scripts | github.com/nmodnation/BeanShell is gone (404) | None given | | | No |
+| Planet-Busters | A one-file PyInstaller build with old pygame | mad-ned.itch.io/planet-busters; no source | None | None | Runs inside `cage` with Xwayland (stage 1) | No |
+| OpenTyrian | `./opentyrian .`, SDL 1.2 | opentyrian/opentyrian tag v2.1.20260913 (`26e40a2`) | GPL-2.0+ | Tyrian 2.1 data: Epic's `license.doc` forbids copying; Jason Emery's note allows playing and "share it with friends"; Debian calls it not redistributable | make, SDL2 | Only in contrib (`opentyrian 2.1.20221123-2`) |
+| No.909 | `love no-909.love` | initory.itch.io/no-909; no source | None | None | LÖVE | No |
+| FloppyBird | RetroArch with the ChaiLove core | RobLoach/ChaiLove-FloppyBird `04f2f85`; core libretro/libretro-chailove `16b533f` (MIT) | GPL-3.0 | No credits; sprites look like Flappy Bird's | ChaiLove core | No |
+| NyanCat | RetroArch with the ChaiLove core | RobLoach/ChaiLove-NyanCat (0.5: fork `508cb81`) | GPL-3.0 | `nyan.wav` is the Nyan Cat song; the cat is Chris Torres's | ChaiLove core | No |
+| 2048 | `retroarch -L 2048_libretro.so` | libretro/libretro-2048 `39333f7` | Unlicense | None needed | make; RetroArch | No |
+| Hurrican | `./hurrican -L`, SDL 1.2 + GLES2 | HurricanGame/Hurrican `0d91d1f` | MIT (original files) | Eiswuxe: "do with it whatever you find appropriate (as long as you don't charge any money for it)"; the older readme asks for written permission to put it on any medium | cmake, SDL2, SDL2_image, SDL2_mixer, libepoxy, `-DRENDERER=GLES2` | No |
+| GSPLauncher | nwjs 0.27.6 on `~/games/GSP` | pleft/GSP `beb880a` | MIT | Breakout, Defender, Invaders: Phaser examples (check); GYATM: jam game (check); Infinite Mario: Nintendo's sprites and sounds; Pacman: Namco's | `cog` inside `cage` (stage 1) | No (cog 0.18.4 and cage 0.2.0 are) |
+
+Sources: github.com/clockworkpi/Menu; libretro/nxengine-libretro `datafiles/Readme.txt`; nxengine/nxengine-evo and its
+wiki; doukutsu-rs; chocolate-doom `src/i_video.c`; nesbox/TIC-80 README and CMakeLists; love2d/love 11.5
+`src/modules/window/sdl/Window.cpp`; od-contrib/commander; forum.clockworkpi.com/t/beanshell-just-another-launcher-for-gameshell/3549;
+opentyrian/opentyrian; Debian's opentyrian copyright file; HurricanGame/Hurrican readmes; pleft/GSP; RobLoach's ChaiLove
+games; libretro/libretro-2048; mad-ned.itch.io; the clockworkpi.com post on No.909; lexaloffle's PICO-8 0.2.7 devlog;
+qa.debian.org/madison.php.
