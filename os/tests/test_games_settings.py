@@ -105,7 +105,7 @@ def test_empty_settings_after_a_power_cut_are_replaced(tmp_path):
 def test_one_place_decides_about_sound():
     conf = (SRC / "games/files/etc/asound.conf").read_text()
     r = subprocess.run(["grep", "-c", "^pcm.!default", "-"], input=conf, capture_output=True, text=True)
-    assert r.stdout.strip() == "1" and "hw:0,0" in conf
+    assert r.stdout.strip() == "1" and "type pipewire" in conf
 
 
 def test_volume_keys_belong_to_the_helper(tmp_path):

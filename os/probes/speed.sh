@@ -12,7 +12,7 @@ video_fullscreen = "true"
 video_vsync = "true"
 video_smooth = "true"
 audio_driver = "alsathread"
-audio_device = "default"
+audio_device = "${AUDIO:-default}"
 audio_latency = "${LATENCY:-64}"
 audio_out_rate = "48000"
 audio_resampler = "nearest"
@@ -46,7 +46,7 @@ now() { date +%s%N; }
 run() {		# settings, frames, core, game -> "milliseconds code"
 	a=$(now)
 	if [ "$NEW" ]; then
-		systemd-run --wait --unit=ra-speed --collect --quiet -p User=cpi -p TTYPath=/dev/tty1 -p RuntimeMaxSec=${MAX:-150} \
+		systemd-run --wait --unit=ra-speed --collect --quiet -p User=cpi -E PIPEWIRE_RUNTIME_DIR=/run/user/1000 -p TTYPath=/dev/tty1 -p RuntimeMaxSec=${MAX:-150} \
 			-p StandardOutput=file:$T/last.txt -p StandardError=file:$T/last.txt \
 			retroarch --verbose --config $T/$1.cfg --max-frames=$2 -L "$3" "$4"
 	else

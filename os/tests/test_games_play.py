@@ -70,7 +70,7 @@ def test_saves_and_layout_reach_retroarch(dev):
 def test_programs_draw_and_sound_without_a_desktop(dev):
     dev.retroarch("open(OUT, 'w').write(' '.join(os.environ.get(k, '-') for k in ('SDL_VIDEODRIVER', 'SDL_RENDER_DRIVER', 'SDL_AUDIODRIVER', 'AUDIODEV', 'XDG_RUNTIME_DIR')))")
     dev.play("MGBA", "MGBA/a.gba")
-    assert dev.out.read_text().startswith("kmsdrm opengles2 alsa default /")
+    assert dev.out.read_text().startswith("kmsdrm opengles2 alsa plughw:0,0 /")           # no PipeWire here: straight to the chip
 
 
 def test_retroarch_alone(dev):

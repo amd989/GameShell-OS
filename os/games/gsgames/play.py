@@ -5,6 +5,7 @@ once, and gives up without saving when it is told twice. So nothing is ever pass
 """
 import fcntl
 import os
+import socket
 import re
 import select
 import shlex
@@ -82,10 +83,24 @@ def _coleco(bios):
     return bios / "bluemsx"
 
 
+def sound_env(runtime=Path("/run/user/1000")):
+    """Where a game's sound goes: PipeWire, if it is there and answers, else straight to the chip. The launcher has a
+    runtime folder of its own, so PipeWire's has to be named."""
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(0.2)
+    try:
+        s.connect(str(runtime / "pipewire-0"))
+        return {"PIPEWIRE_RUNTIME_DIR": str(runtime), "AUDIODEV": "default", "SDL_AUDIODRIVER": "alsa"}
+    except OSError:
+        return {"AUDIODEV": "plughw:0,0", "SDL_AUDIODRIVER": "alsa"}
+    finally:
+        s.close()
+
+
 def _environment():
     env = {"XDG_RUNTIME_DIR": "/run/user/%d" % os.getuid(), **os.environ,
            # SDL's own choice is the 3D chip's "opengl", which stays black on the bare screen while it counts 60 frames
-           "SDL_VIDEODRIVER": "kmsdrm", "SDL_RENDER_DRIVER": "opengles2", "SDL_AUDIODRIVER": "alsa", "AUDIODEV": "default"}
+           "SDL_VIDEODRIVER": "kmsdrm", "SDL_RENDER_DRIVER": "opengles2", **sound_env()}
     return {k: v for k, v in env.items() if k not in ("NOTIFY_SOCKET", "WATCHDOG_USEC", "WATCHDOG_PID")}     # between the launcher and systemd
 
 
@@ -115,9 +130,10 @@ def command(e, game, home, data):
     mine = settings.user_config(home, TEMPLATE)
     one = home / ".config/gameshell/run.cfg"
     one.parent.mkdir(parents=True, exist_ok=True)
-    one.write_text(settings.run_config(target, target, bios, settings.layout(home)))
+    env = _environment()
+    one.write_text(settings.run_config(target, target, bios, settings.layout(home), env["AUDIODEV"]))
     argv = [RETROARCH, "--verbose", "--config", str(mine), "--appendconfig", str(one)]
-    return Command(argv + (["-L", str(core), str(game)] if e else ["--menu"]), home, _environment())
+    return Command(argv + (["-L", str(core), str(game)] if e else ["--menu"]), home, env)
 
 
 # ---- during
