@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** draft, for the owner's review. The owner left every choice in it to the builder ("dive in with your picks", 2026-12-15); those are marked **Call**.
+**Status:** approved by the owner on 2026-12-15 ("Yes, build it here"). Built inline, with one independent review at the end. The owner left every choice in it to the builder ("dive in with your picks", 2026-12-15); those are marked **Call**.
 
 **Goal:** Sound plays wherever the player wants it (speaker, wired headphones, a Bluetooth headset, a TV over HDMI) and moves there by itself; the Music Player and TinyCloud of 0.5 come back.
 
