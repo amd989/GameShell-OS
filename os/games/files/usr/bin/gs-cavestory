@@ -6,6 +6,12 @@
 NX=${GS_NXENGINE:-/usr/lib/gameshell/nxengine-evo}
 cd "$1" || exit 1
 [ -f data/stage.dat ] || "$NX/nxextract" || exit 1
+# Its size when the player has chosen none: entry 9 of its list, "1280x720" (3x), on a TV, else entry 1, 320x240.
+# The TV has no 320x240 mode, and its 320x240 went into a corner of a 640x480 one.
+case " $(cat "${GS_CMDLINE:-/proc/cmdline}" 2>/dev/null) " in
+	*" gs.video=hdmi "*) export GS_NXENGINE_RESOLUTION=9 ;;
+	*) export GS_NXENGINE_RESOLUTION=1 ;;
+esac
 export XDG_DATA_HOME="$HOME/.local/share/gameshell-cavestory"
 mkdir -p "$XDG_DATA_HOME" && ln -sfn "$PWD" "$XDG_DATA_HOME/nxengine" || exit 1
 exec "$NX/nxengine-evo"

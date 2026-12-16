@@ -311,6 +311,18 @@ def test_cave_story_is_extracted_once_and_found_by_the_engine(tmp_path):
     assert first.stdout.strip() == str(game)
 
 
+@pytest.mark.parametrize("screen, size", [("gs.video=hdmi", "9"), ("gs.video=lcd", "1"), ("", "1")])
+def test_cave_story_starts_at_the_size_of_the_screen(tmp_path, screen, size):
+    # On a TV (1280x720) its 320x240 went into a corner of a 640x480 mode; entry 9 is its own "1280x720", 3x
+    game = tmp_path / "games/nxengine/cavestory"
+    put(game / "Doukutsu.exe"); put(game / "data/stage.dat")
+    put(tmp_path / "nx/nxengine-evo", "#!/bin/sh\necho \"$GS_NXENGINE_RESOLUTION\"\n")
+    put(tmp_path / "cmdline", "console=ttyS0 quiet %s\n" % screen)
+    env = dict(os.environ, GS_NXENGINE=str(tmp_path / "nx"), HOME=str(tmp_path / "home"), GS_CMDLINE=str(tmp_path / "cmdline"))
+    r = subprocess.run([str(SRC / "games/files/usr/bin/gs-cavestory"), str(game)], env=env, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == size
+
+
 def test_cave_story_of_05_needs_no_extracting(tmp_path):
     game = tmp_path / "games/nxengine/cavestory"
     put(game / "Doukutsu.exe"); put(game / "data/stage.dat")
