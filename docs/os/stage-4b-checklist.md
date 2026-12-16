@@ -14,7 +14,7 @@ inventory or map, START menus, L and R (Lightkey only) the rare ones. Holding ME
 | Cave Story: it showed the game the first time after the download? (Once in the round it stayed black; never again since) | |
 | FreeDM: play a minute. A fires, B opens doors, X strafes, Y runs, L/R change weapon, SELECT the map | |
 | TIC-80: Surf opens; a cartridge from the list downloads and plays | |
-| OpenTyrian: in December it asks "Activate Christmas?": START answers. Play a minute: A fires, B changes the fire mode, X/Y the sidekicks | |
+| OpenTyrian: A answers "Activate Christmas?" (December) and chooses in the menus, B goes back. Play a minute: A fires, SELECT changes the fire mode, X/Y the sidekicks, B the game menu | |
 | 2048: the arrows move the tiles | |
 | Hurrican: play a minute. A jumps, B shoots, X lightning, Y grenade, L smart bomb | |
 | DinguxCommander: A opens, B goes up, X selects, Y the operations: copy a small file from one side to the other and delete it again | |

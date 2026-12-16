@@ -21,7 +21,7 @@ first.
 | DinguxCommander | (ships) | `/data` and `/home/cpi` side by side | (none) | 3.7 s | Yes |
 | Bean | Left out by the owner, see below | | | | |
 | Planet-Busters | Its copy sentence | Its start screen, then the first scene | Straight to the chip, not through PipeWire (as on stage 4a); for the owner's ears | 3.5 s | Yes |
-| OpenTyrian | Offers the download (camanis.net, about 5 MB); the bar | In December: "Activate Christmas?", START answers; then the intro | Yes, after the question | 3.5 to 3.7 s | Yes |
+| OpenTyrian | Offers the download (camanis.net, about 5 MB); the bar | In December: "Activate Christmas?", A answers; then the intro; A and B work its menus | Yes, after the question | 3.5 to 3.7 s | Yes |
 | No.909 | Its copy sentence | "Press Start" | Yes | 0.3 s | Yes |
 | FloppyBird | Its copy sentence | Title | Yes | 0.9 s | Yes |
 | NyanCat | Its copy sentence; found also as 0.5's folder one level down | The cat | Yes | 0.5 s | Yes |
@@ -40,7 +40,8 @@ Nothing was written under `/usr` while the five programs we build ran (Task 5's 
 | FreeDM and the ChocoDM list: "No such file or directory" | Chocolate Doom is in `/usr/games`, which systemd leaves out of the launcher's PATH | gs-play adds `/usr/games` to the PATH of what it starts |
 | DinguxCommander did not end while its menu was open; stopped after 6 s | Every window has its own loop; the end closed only the menu | The end is passed on to the window below |
 | DinguxCommander's disk information named `/dev/mmcblk0p3` | This card is `mmcblk1` | It asks about `/data` |
-| OpenTyrian stayed black and silent | Its default is a window of 640x400, which nothing shows on the bare screen; its sound starts only after the Christmas question nobody saw | First settings: the whole screen, no scaler. The question shows and START answers it |
+| OpenTyrian stayed black and silent | Its default is a window of 640x400, which nothing shows on the bare screen; its sound starts only after the Christmas question nobody saw | First settings: the whole screen, no scaler. The question shows |
+| OpenTyrian's menus answered only SELECT and START (the owner) | Its menus know only Enter and Escape; and the device still had the first build, as the key change came without a new package revision | A, B, X, Y become Enter, Escape and its sidekick keys where it reads them; its playing keys are in its first settings. On the device: A answers, chooses, B goes back |
 | Planet-Busters and Bean: black, then stopped after 6 s | The launcher has no login session, so cage's libseat waited 10 s for one, ignored the end, and gave up | cage takes the screen without a session (`LIBSEAT_BACKEND=noop`) |
 | Then Planet-Busters: "video system not initialized" | The launcher's `SDL_VIDEODRIVER=kmsdrm` reached the program inside cage, where it has to use X11 | Inside cage SDL chooses for itself |
 | Hurrican: "did not react and was stopped" | It reads no input during its loading screen (about 18 s after the intro, or after Escape skips the intro) | Unchanged: the stop after 6 s is the safety net for this |

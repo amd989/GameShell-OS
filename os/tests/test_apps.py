@@ -328,3 +328,13 @@ def test_opentyrian_starts_on_the_whole_screen(tmp_path, monkeypatch):
 def test_bean_is_left_out():
     # owner, 2026-12-16: "maybe we keep it out" (closed, gone upstream, and does not start on this Debian)
     assert "bean" not in apps.APPS and not list(MENU.rglob("*Bean*"))
+
+
+def test_opentyrian_fires_with_a(tmp_path, monkeypatch):
+    # The build turns A into Enter, B into Escape, X/Y into the sidekick keys: its menus know only Enter and Escape.
+    # Its saved keys win over its defaults, so the keys are in the first settings: A fire, SELECT change fire.
+    monkeypatch.setattr(apps, "SETTINGS", SRC / "games/files/usr/share/gameshell/apps")
+    apps.first_settings(apps.APPS["opentyrian"], tmp_path)
+    cfg = (tmp_path / ".config/opentyrian/opentyrian.cfg").read_text()
+    for key, name in (("fire", "Return"), ("change fire", "Space"), ("left sidekick", "Left Ctrl"), ("right sidekick", "Left Alt")):
+        assert "\titem '%s' '%s'\n" % (key, name) in cfg.split("section 'keyboard'\n")[1]

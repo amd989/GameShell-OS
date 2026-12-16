@@ -22,8 +22,12 @@ before building are in the [plan](../superpowers/plans/2026-12-15-stage-4b-home-
 5. The download offer of Cave Story and OpenTyrian appears only when the GAMES drive is there; otherwise the entry says
    the games part is missing. A download unpacks file by file over what is there, so a player's saves stay. *None.*
 6. **OpenTyrian** starts on the whole screen without a scaler (a settings file copied into the player's home once): its
-   own default, a 640x400 window, stayed black. In December it asks "Activate Christmas?"; that stays, START answers.
+   own default, a 640x400 window, stayed black. In December it asks "Activate Christmas?"; that stays.
    *A player who wanted the 2x scaler sets it in OpenTyrian's setup.*
+   Its menus know only Enter and Escape, so the build turns A into Enter, B into Escape and X/Y into its sidekick keys
+   where it reads the keypad; its playing keys come with the same settings file (A fires, SELECT changes the fire mode),
+   because saved keys win over its defaults (owner, 2026-12-16: its menus answered only SELECT and START). *START fires
+   too, and B in the game opens its game menu instead of changing the fire mode.*
 7. **Hurrican** reads no input during its loading screen (about 18 s). Holding MENU then ends it after 6 s with "did not
    react and was stopped"; at any other moment it ends at once. Left as is: that stop is the safety net for this.
    *6 s and that sentence, during that one screen.*
