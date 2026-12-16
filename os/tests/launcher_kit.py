@@ -47,10 +47,10 @@ class TestApp(App):
         self.run_once([], self.now + seconds)
 
 
-def make(tmp_path, page, language="00_English.ini", skin=None):
+def make(tmp_path, page, language="00_English.ini", skin=None, width=320):
     theme, lang = Theme(skin, DEFAULT), Lang(LANGS, language)
     (tmp_path / "home").mkdir(exist_ok=True), (tmp_path / "data/games").mkdir(parents=True, exist_ok=True)
-    app = TestApp(Canvas(theme, lang), theme, lang, Helper(), tmp_path / "home", tmp_path / "data", clock=lambda: 100.0)
+    app = TestApp(Canvas(theme, lang, width=width), theme, lang, Helper(), tmp_path / "home", tmp_path / "data", clock=lambda: 100.0)
     app.status.clock, app.status.battery, app.status.volume, app.status.wifi, app.status.bluetooth = "12:14", 70, 60, 80, True
     app.card = lambda: ""                               # it is there
     app.push(page)
@@ -68,7 +68,10 @@ def picture(name, app):
         return
     old = PICTURES / (name + ".png")
     assert old.exists(), "there is no approved picture %s yet" % name
-    wanted = pygame.Surface((320, 240), 0, new)
-    wanted.blit(pygame.image.load(str(old)), (0, 0))
+    approved = pygame.image.load(str(old))
+    assert approved.get_size() == new.get_size(), "%s is %dx%d, the approved one %dx%d" % (name, *new.get_size(), *approved.get_size())
+    wanted = pygame.Surface(new.get_size(), 0, new)
+    wanted.blit(approved, (0, 0))
+    every = new.get_width() * new.get_height()
     same = pygame.mask.from_threshold(new, (0, 0, 0), (25, 25, 25, 255), wanted).count()
-    assert 320 * 240 - same <= 384, "%s looks different in %d places" % (name, 320 * 240 - same)    # 0.5 %
+    assert every - same <= every // 200, "%s looks different in %d places" % (name, every - same)    # 0.5 %

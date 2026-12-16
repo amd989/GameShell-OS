@@ -183,6 +183,8 @@ def test_app_waits_only_when_nothing_moves(tmp_path):
     waits = []
 
     class Display:
+        width = 320
+
         def keys(self, wait, also=()):
             waits.append(wait)
             if len(waits) == 1:

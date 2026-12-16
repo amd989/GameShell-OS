@@ -7,8 +7,8 @@ import pygame
 
 ICONS = "sys.py/gameshell/icons/%s.png"
 OK, BACK = ("a", "start"), ("b", "menu")
-AREA = pygame.Rect(0, 25, 320, 195)                 # where a page draws; its own corner is 0, 0
-WIDTH, HEIGHT = AREA.size
+AREA = pygame.Rect(0, 25, 320, 195)                 # where a page draws on the GameShell; its own corner is 0, 0
+WIDTH, HEIGHT = AREA.size                           # on a TV a page is as high, and can be wider (canvas.area)
 SLIDE = 20 / 60                                     # seconds; the old launcher took twenty pictures for it
 
 
@@ -17,6 +17,7 @@ class Page:
     hints: dict = {"nav": "Nav", "b": "Back", "a": "Enter"}
     app: Any = None
     full = False                                    # True: the page covers the title bar and the footer
+    wide = False                                    # True: it draws as wide as its part; else 320 in the middle
     nap = 0.5                                       # seconds between two ticks when nothing happens
 
     def enter(self):
@@ -54,17 +55,26 @@ class Entry:
 
 class IconPage(Page):
     hints = {"nav": "Nav", "a": "Enter"}
+    wide = True
 
     def __init__(self, title, entries):
         self.title, self.entries = title, entries
         self.at = 1 if len(entries) > 1 else 0      # as in the old launcher
         self.old, self.since = None, None
 
-    def _scroll(self, at):
-        return 100 * max(0, min(at - 1, len(self.entries) - 3))
+    @staticmethod
+    def _slots(width):
+        """Icons in view: 3 on the GameShell, 4 on a wide TV."""
+        return max(1, width // 100)
 
-    def _x(self, i):
-        return {1: 160, 2: 110 + 100 * i}.get(len(self.entries), 60 + 100 * i)
+    def _scroll(self, at, width=WIDTH):
+        """The choice stays second when it can (in the middle of 3), the row stops at both ends."""
+        k = self._slots(width)
+        return 100 * max(0, min(at - (k - 1) // 2, len(self.entries) - k))
+
+    def _x(self, i, width=WIDTH):
+        shown = min(len(self.entries), self._slots(width))
+        return (width - 100 * (shown - 1)) / 2 + 100 * i
 
     @property
     def progress(self):
@@ -97,16 +107,16 @@ class IconPage(Page):
 
     def draw(self, c):
         c.surface.fill(c.theme.color("White"))
-        p = self.progress
-        scroll = self._scroll(self.at)
+        p, width = self.progress, c.width
+        scroll = self._scroll(self.at, width)
         if p < 1:
-            scroll = self._scroll(self.old) + (scroll - self._scroll(self.old)) * p
+            scroll = self._scroll(self.old, width) + (scroll - self._scroll(self.old, width)) * p
         for i, e in enumerate(self.entries):
             up = 20 if i == self.at and len(self.entries) > 1 else 0
             if p < 1:
                 up = 20 * p if i == self.at else 20 * (1 - p) if i == self.old else 0
-            x, y = self._x(i) - scroll, 97.5 - up
-            if not -60 < x < WIDTH + 60:
+            x, y = self._x(i, width) - scroll, 97.5 - up
+            if not -60 < x < width + 60:
                 continue
             icon = c.theme.icon(e.icon) if isinstance(e.icon, str) else e.icon
             if icon:
@@ -139,6 +149,8 @@ class Row:
 
 
 class ListPage(Page):
+    """Its right side keeps the GameShell's distances to the right edge, however wide the page is."""
+    wide = True
     row_height, label_x, scrollbar = 30, 10, "right"
     label_font, value_font = ("varela", 15), ("varela", 12)
     empty = ""                                      # what to say when there is nothing to show
@@ -188,35 +200,36 @@ class ListPage(Page):
         c.surface.fill(c.theme.color("White"))
         if not self.rows:
             return self.draw_empty(c)
-        left = 11 if self.scrollbar == "left" else 2
-        c.box((left, (self.at - self.top) * self.row_height + 1, (305 if self.long else 316) if left == 2 else 306, self.row_height - 3), "Front", 4)
+        left, w = 11 if self.scrollbar == "left" else 2, c.width
+        c.box((left, (self.at - self.top) * self.row_height + 1, (w - 15 if self.long else w - 4) if left == 2 else w - 14, self.row_height - 3), "Front", 4)
         for i, r in enumerate(self.rows[self.top:self.top + HEIGHT // self.row_height + 1]):
             y = i * self.row_height
             self.draw_row(c, r, y)
-            c.line((0, y + self.row_height - 1), (WIDTH, y + self.row_height - 1))
+            c.line((0, y + self.row_height - 1), (w, y + self.row_height - 1))
         if self.long:
             total = len(self.rows) * self.row_height
             h = max(6, HEIGHT * HEIGHT / total - 4)
-            x = 2 if self.scrollbar == "left" else 311
+            x = 2 if self.scrollbar == "left" else w - 9
             c.box((x, 2 + int((HEIGHT - 4 - h) * self.at / max(1, len(self.rows) - 1)), 7, h), "Front", 3)
 
     def draw_row(self, c, r, y):
-        color, right = "ReadOnlyText" if r.readonly else "Text", 308 if self.long and self.scrollbar == "right" else 315
+        w = c.width
+        color, right = "ReadOnlyText" if r.readonly else "Text", w - 12 if self.long and self.scrollbar == "right" else w - 5
         if r.icon:
             c.icon(r.icon[0], (12, y + self.row_height / 2), r.icon[1], (18, 18), center=True)
         if r.active:
-            c.icon(ICONS % "done", (290, y + self.row_height / 2 - 9), 0, (18, 18))
-            right = 285
+            c.icon(ICONS % "done", (w - 30, y + self.row_height / 2 - 9), 0, (18, 18))
+            right = w - 35
         middle = lambda font, text: y + (self.row_height - 1 - c.measure(text, *font)[1]) / 2
         if r.value:
             value = r.value if r.raw else c.lang.tr(r.value)
-            right = c.text((right, middle(self.value_font, value)), value, *self.value_font, color, align="right", width=190).left - 8
+            right = c.text((right, middle(self.value_font, value)), value, *self.value_font, color, align="right", width=w - 130).left - 8
         label = r.label if r.raw else c.lang.tr(r.label)
         c.text((self.label_x, middle(self.label_font, label)), label, *self.label_font, color, width=right - self.label_x, strong=r.active)
 
     def draw_empty(self, c):
-        lines = c.wrapped(c.lang.tr(self.empty), "varela", 16, 280) if self.empty else []
+        lines = c.wrapped(c.lang.tr(self.empty), "varela", 16, WIDTH - 40) if self.empty else []
         y = (HEIGHT - 80 - 22 * len(lines)) / 2
-        c.icon(ICONS % "empty", (WIDTH / 2, y + 35), center=True)
+        c.icon(ICONS % "empty", (c.width / 2, y + 35), center=True)
         for i, l in enumerate(lines):
-            c.text((WIDTH / 2, y + 84 + 22 * i), l, "varela", 16, "Disabled", align="center")
+            c.text((c.width / 2, y + 84 + 22 * i), l, "varela", 16, "Disabled", align="center")

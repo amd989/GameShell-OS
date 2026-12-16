@@ -17,7 +17,7 @@ def message(c, text, font=MESSAGE, border="Black", padding=5):
         if len(lines) * high <= HEIGHT - 30:
             break
     w, h = max(c.measure(l, *font)[0] for l in lines) + 2 * padding, len(lines) * high + 2 * padding
-    x, y = (WIDTH - w) / 2, max(0, (HEIGHT - h) / 2)
+    x, y = (c.width - w) / 2, max(0, (HEIGHT - h) / 2)
     c.box((x, y, w, h), "White")
     c.box((x, y, w, h), border, border=1)
     for i, l in enumerate(lines):
@@ -28,6 +28,7 @@ def message(c, text, font=MESSAGE, border="Black", padding=5):
 
 class Question(Page):
     """Drawn over the page it is about."""
+    wide = True
     def __init__(self, text, yes, do, no="Cancel", title="ConfirmQ"):
         self.text, self.do, self.title = text, do, title
         self.hints = {"nav": "Nav", "b": no, "a": yes}
@@ -40,7 +41,9 @@ class Question(Page):
             self.app.back()
 
     def draw(self, c):
-        self.app.below(self).draw(c)
+        below = self.app.below(self)
+        with c.fitting(below):
+            below.draw(c)
         message(c, c.lang.tr(self.text), border="Text", padding=10)
 
 
