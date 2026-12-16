@@ -14,7 +14,7 @@ Architecture: all
 Maintainer: GameShell OS
 Section: games
 Priority: optional
-Depends: chocolate-doom, freedm, love, retroarch, cage, xwayland, cog$OURS
+Depends: chocolate-doom, freedm, love, retroarch, cage, xwayland, cog, wlr-randr$OURS
 Description: GameShell OS programs of Home
  Cave Story, FreeDM, ChocoDM, TIC-80, Love2D, the indie games and the utils of ClockworkOS 0.5.
 C
