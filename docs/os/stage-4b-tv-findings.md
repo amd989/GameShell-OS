@@ -1,0 +1,59 @@
+# Stage 4b part 2, the TV: what was found and measured
+
+Owner's GameShell on the owner's monitor, 16 December 2026. Kernel gs14 (a trial), then gs15; gs-games 0.2.12, launcher
+0.3.16. The owner wants to play on a bigger screen, games at 720p, the menu keeping its pixel look.
+
+## The screen
+
+- The monitor is an ASUS VG27A. Its EDID: HDMI mode, basic audio, one audio format; the panel is 2560x1440.
+- The GameShell sends 1280x720 at most: the HDMI chip (IT66121) takes up to 165 MHz, 1440p needs about 240 MHz. The
+  monitor doubles 720p to its panel with its own scaler and smooths it on the way. Nothing on the GameShell can stop that;
+  what leaves the GameShell is sharp.
+- U-Boot starts the TV's device tree when the cable is in at power on (`gs.video=hdmi`). Changing screens needs a restart.
+
+## The menu
+
+| Try | What was seen | Kept |
+| --- | --- | --- |
+| Launcher 0.3.12: the 320x240 picture enlarged 3 times on the processor, written into a 1280x720 buffer | Lagged | No |
+| 0.3.15: the 320x240 picture on a plane of its own, enlarged 3 times by the display engine (the frontend), over a black 1280x720 picture | Smooth; 960x720 in the middle, the owner found it just "a 3x of the GameShell's menu" | As the way to show it |
+| Kernel patch 0008: every phase of the frontend's scaler takes the source pixel only | No blending between pixels before the monitor's own | Yes |
+| 0.3.16: the wide pixel menu, 426x240 on the plane, 3 times as big: 1278x720, one column of black each side | Home shows four icons, the bars and lists use the whole width; "Looks good" | Yes |
+
+- The frontend accepts a source 426 wide (no fallback warning; `grab.py picture.png 41` reads 426x240 off plane 41).
+- Pages with a drawn layout (About, Airplane, the music player, TinyCloud, Storage, Update, the knobs, the keyboard,
+  Credits) stay 320 wide in the middle; their own paper fills the sides.
+- The GameShell's own screen is unchanged: every 320x240 picture test passes as before.
+
+## Games at 720p
+
+| Game | On the monitor |
+| --- | --- |
+| RetroArch (NES, SNES, GBA tried) | 4:3 at 3 times, 960x720 in the middle |
+| FreeDM, ChocoDM | 4:3 in the middle |
+| OpenTyrian | 960x600 in the middle; the Christmas question shows |
+| TIC-80 | The whole screen |
+| Hurrican | Its intro in the middle |
+| Cave Story | Was in a corner of a 640x480 picture (the monitor has no 320x240 mode); now starts at its own "1280x720" (427x240 drawn, 3 times, wide) when `gs.video=hdmi`, and 320x240 on the GameShell. A size chosen in its Options wins |
+| PICO-8 | The owner's 0.2.4c copied to `games/PICO-8/pico-8`; not run yet |
+| Planet-Busters, GSPLauncher | Not run: run in cage, their files are not on the card |
+
+## Sound over HDMI: tried, set aside
+
+ClockworkPi's kernel had no driver for the HDMI chip's audio. The chip's audio input is wired to the codec's second
+interface (AIF2: PB4 sync, PB5 bit clock, PB6 data).
+
+The trial (kept in the workspace, not in the tree): a codec-to-codec link from AIF2 to the HDMI chip with
+`audio-graph-card2`, 16-bit I2S at 48 kHz, and a small patch so the HDMI chip names its audio port.
+
+- With the trial, every part of the path was powered while playing, with no error: AIF1, the AIF2 mixer, AIF2, the
+  HDMI chip's I2S input.
+- The codec was set right (AIF2 on, master, 16-bit I2S, 48 kHz), and so was the HDMI chip (HDMI mode, I2S 16 bit,
+  N = 6144, channel status 48 kHz).
+- The HDMI chip kept reporting an audio overflow (0x06 bit 7) and an unmeasurable CTS count (0x1A0..0x1A2 = ffffff). No
+  sound came from the monitor's speakers or from headphones on its jack.
+- Tried by hand without a change: an audio infoframe (mainline added one in May 2026), AIF2 at 64 fs, seven settings of
+  0x58 (clock and oversampling), the chip's CRCLK.
+- With the trial's card the "Speaker Switch" control is gone on the TV, so the trial is not shipped.
+- Next ideas: the upstream fixes to the HDMI chip's audio; how ClockworkPi's 5.15 kernel fed it, if it did; whether AIF2
+  really drives PB4..PB6 (the port's data register cannot show pins in a peripheral function).
