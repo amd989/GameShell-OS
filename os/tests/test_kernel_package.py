@@ -1,6 +1,8 @@
 import pytest
 
-from conftest import RELEASE, run
+import re
+
+from conftest import RELEASE, SRC, run
 
 WANTED = ["SUN4I_GPADC", "EXFAT_FS", "ZRAM", "INPUT_UINPUT", "USB_CONFIGFS", "USB_CONFIGFS_ECM",
           "USB_CONFIGFS_RNDIS", "DRM_ITE_IT66121", "DRM_DISPLAY_CONNECTOR", "I2C_CHARDEV", "LEDS_TRIGGER_TIMER",
@@ -32,3 +34,12 @@ def test_speaker_can_be_switched_off(kernel_tree, tree):
 def test_dtb_has_thermal_zone(kernel_tree):
     dtb = kernel_tree / "usr/lib/gs-kernel" / RELEASE / "lcd.dtb"
     assert "cpu-thermal" in run("dtc", "-q", "-I", "dtb", "-O", "dts", dtb)
+
+
+def test_the_display_engine_enlarges_with_sharp_pixels():
+    """Every phase of the scaler takes the source pixel only: the menu on a TV keeps its pixels (patch 0008)."""
+    patch = (SRC / "kernel/patches/0008-sun4i-frontend-sharp-pixels.patch").read_text()
+    kept = lambda name: re.findall(r"0x[0-9a-f]{8}", "".join(
+        l for l in re.search(name + r"\[\d+\] = \{(.*?)\};", patch, re.S)[1].splitlines() if not l.startswith("-")))
+    assert kept("vert_coef") == ["0x00004000"] * 32
+    assert kept("horz_coef") == ["0x40000000", "0x00000000"] * 32
