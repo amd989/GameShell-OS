@@ -9,6 +9,10 @@ Needs only Docker, on Linux or on Windows with Git Bash.
     os/build.sh all       # everything; the card image ends up in os/out/
     os/build.sh test      # the checks; those that need a build that is not there are skipped
 
+`os/build.sh image` keeps what comes from Debian in the Docker volume, with the packages it downloaded, and makes it again only
+when Debian's lists, that part of `image/build.sh` or what our packages need from Debian change: then a card takes about a
+minute instead of six. `GS_VOLUME=<name> os/build.sh ...` works in another volume than `gs-work`, to keep a second build apart.
+
 | Folder | What |
 | --- | --- |
 | `kernel/` | Linux: settings, patches, drivers for the screen and backlight, device tree |
