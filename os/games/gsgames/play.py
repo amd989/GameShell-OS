@@ -145,6 +145,8 @@ def own_command(name, game, home):
     """A program named in a folder's action.config (LAUNCHER=), with the game as its last word."""
     argv = shlex.split(name) + [str(game)]
     gles = {"LOVE_GRAPHICS_USE_OPENGLES": "1"} if Path(argv[0]).name == "love" else {}     # no desktop OpenGL here
+    if Path(argv[0]).name == "chocolate-doom":          # the keypad's Doom keys, as FreeDM has them, before it writes its own
+        apps.first_settings(apps.APPS["freedm"], home)
     return Command(argv, home, {**_environment(), **gles})
 
 

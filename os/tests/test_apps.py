@@ -338,3 +338,12 @@ def test_opentyrian_fires_with_a(tmp_path, monkeypatch):
     cfg = (tmp_path / ".config/opentyrian/opentyrian.cfg").read_text()
     for key, name in (("fire", "Return"), ("change fire", "Space"), ("left sidekick", "Left Ctrl"), ("right sidekick", "Left Alt")):
         assert "\titem '%s' '%s'\n" % (key, name) in cfg.split("section 'keyboard'\n")[1]
+
+
+def test_a_chocodm_game_gets_the_keypads_doom_keys(tmp_path, monkeypatch):
+    # Started before FreeDM, Chocolate Doom wrote its own keys (fire on Ctrl), which FreeDM then kept (the final review)
+    import re
+    monkeypatch.setattr(apps, "SETTINGS", SRC / "games/files/usr/share/gameshell/apps")
+    P.own_command("chocolate-doom -iwad", tmp_path / "games/ChocoDM/mine.wad", tmp_path / "home")
+    cfg = (tmp_path / "home/.local/share/chocolate-doom/default.cfg").read_text()
+    assert re.search(r"^key_fire\s+36$", cfg, re.M)
