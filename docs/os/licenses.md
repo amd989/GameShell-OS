@@ -40,6 +40,12 @@ Debian's own packages are used for Chocolate Doom, FreeDM, LÖVE, cage and cog. 
 | Package | Source | Commit | License | May be passed on |
 | --- | --- | --- | --- | --- |
 | 2048 | https://github.com/libretro/libretro-2048 | `39333f7b13dc4daea7c151d9c38d22b961246343` | Unlicense | freely |
+| nxengine-evo (Cave Story's program) | https://github.com/nxengine/nxengine-evo | `decfe2406e5b640153d0b77d34fc2d5c486ea433` | GPL-3.0 | freely |
+| opentyrian | https://github.com/opentyrian/opentyrian | `26e40a2012903812f16aae5dd6af2be50b96b5cb` | GPL-2.0-or-later | freely |
+| tic80 (TIC-80 Pro, built from source as its README allows) | https://github.com/nesbox/TIC-80 | `b3dbd597eecfe6742f64001c2fe5ba6c1afe55d9` | MIT | freely |
+| commander (DinguxCommander) | https://github.com/od-contrib/commander | `a6ef30eb3bd6ef80a031744aae0f5b9cd974c182` | MIT; icons GPL (Humanity). `res/Fiery_Turk.ttf` left out, FreeSans used | freely |
+| hurrican | https://github.com/HurricanGame/Hurrican | `0d91d1f2d40f38d21e7f41afc01369ee55649fb6` | MIT code; game data by Eiswuxe, free of charge | free of charge only |
+| chailove | https://github.com/libretro/libretro-chailove | `16b533f1af5b19a9c03ef7c492587018d69d4a6f` | MIT | freely |
 
 # The launcher's pictures, fonts and translations
 

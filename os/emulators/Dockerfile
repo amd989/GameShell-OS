@@ -5,4 +5,5 @@ RUN dpkg --add-architecture armhf && apt-get update -qq && DEBIAN_FRONTEND=nonin
 	zlib1g-dev:armhf libpng-dev:armhf libasound2-dev:armhf libsdl2-dev:armhf libsdl1.2-dev:armhf libsdl-image1.2-dev:armhf \
 	libsdl-ttf2.0-dev:armhf libsdl-gfx1.2-dev:armhf libguichan-dev:armhf libxml2-dev:armhf libflac-dev:armhf libmpg123-dev:armhf libmpeg2-4-dev:armhf \
 	libgles-dev:armhf libegl-dev:armhf libfreetype-dev:armhf \
+	cmake ninja-build libsdl2-mixer-dev:armhf libsdl2-image-dev:armhf libsdl2-ttf-dev:armhf libsdl2-gfx-dev:armhf libjpeg-dev:armhf libepoxy-dev:armhf \
 	&& rm -rf /var/lib/apt/lists/*

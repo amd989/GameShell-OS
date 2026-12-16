@@ -67,7 +67,7 @@ this table (sources, pins, license texts) is in `docs/os/stage-4b-programs.md`, 
 | Indie Games > 2048 | libretro-2048 (Unlicense), core built by us, run by Debian's RetroArch | Yes | |
 | Indie Games > FloppyBird, NyanCat | ChaiLove core (MIT), built by us, so the player's copies run | No | Player adds: NyanCat's song and its cat are not free, so leaving out the sound (the spec's idea) is not enough; FloppyBird's sprites look copied from Flappy Bird (owner, 2026-12-15) |
 | Indie Games > Hurrican | Hurrican (MIT code), SDL2 with the GLES2 renderer, built by us | Yes | Its data may be shared free of charge only, the rule MAME 2003-Plus, PicoDrive and PocketSNES already ship under (`sources.tsv`: "free of charge only"). The newer terms replace an older readme that asked for written permission (owner, 2026-12-15) |
-| Indie Games > GSPLauncher | pleft/GSP (MIT) in `cog` inside `cage` (works since stage 1) | Yes, with Breakout, Defender, Invaders and GYATM, once their artwork is checked | Infinite Mario and Pacman (Nintendo's and Namco's art) are left out; the player may copy them from their card |
+| Indie Games > GSPLauncher | 0.5's `games/GSP` (pleft/GSP, MIT code) in `cog` inside `cage` (works since stage 1) | No (the artwork check of 2026-12-15 cleared only GYATM: the Phaser examples' pictures and sounds of Breakout, Defender and Invaders, and the launcher's music and font, come without permission to pass them on) | Player adds 0.5's `games/GSP`; `cog` and `cage` are in the image |
 
 The 0.5 features left out of the image, which the player adds instead, were approved by the owner (2026-12-15):
 Bean, Planet-Busters, No.909, FloppyBird, NyanCat, GSP's Mario and Pacman, and the data of Cave Story and OpenTyrian.
