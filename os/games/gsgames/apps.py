@@ -1,12 +1,15 @@
 """Programs of Home that are not games of a list: Cave Story, TIC-80, the indie games, the utils. A menu file
 <name>.app names a row of APPS, as <name>.page names a page of the launcher. Rows of programs the player adds say what
 to copy from their 0.5 card, and where."""
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
 from gsgames.fetch import Fetch
 
+SETTINGS = Path("/usr/share/gameshell/apps")      # <id>/..., copied into the player's home on first start
+ALONE = "/usr/lib/gameshell"
 NO_GAMES = "The games part of the card is not there."
 COPY = "Copy %s from your 0.5 card into games/%s on the GAMES drive."
 
@@ -24,9 +27,60 @@ class App:
     home: str = ""                      # where it runs, and may write; empty: the folder its files were found in
     fetch: Fetch | None = None          # a download the player may ask for
     fallback: str = ""                  # "cage": started again inside cage when it ends at once with an error
+    core: str = ""                      # a libretro core: run is the content, started like a game of RetroArch
 
 
-APPS = {}
+GLES = {"LOVE_GRAPHICS_USE_OPENGLES": "1"}         # LÖVE's desktop OpenGL is not there on this chip
+INDIE = "apps/Menu/21_Indie Games/"
+
+# Keys on the GameShell's keypad: A = J, B = K, X = U, Y = I, START = Enter, SELECT = Space, MENU = Escape, L/R = H/L
+# (Lightkey only). Programs we build have them as their own defaults (os/emulators/recipes); Debian's get a settings file.
+_ROWS = [
+    # gs-cavestory extracts Doukutsu.exe once and shows NXEngine-evo the files. A jump, B fire, X/Y weapon back/on,
+    # SELECT inventory, START (Enter) menus, L strafe, R map.
+    App("cavestory", "Cave Story", ("gs-cavestory", "{found}"), needs=("Doukutsu.exe", "data"), folder="nxengine/cavestory",
+        copy="games/nxengine/cavestory", home="{home}",
+        fetch=Fetch("https://www.cavestory.org/downloads/cavestoryen.zip",
+                    "aa87fa30bee9b4980640c7e104791354e0f1f6411ee0d45a70af70046aa0685f", 1136575,
+                    "games/nxengine/cavestory", strip=1, site="cavestory.org")),
+    # Chocolate Doom, Debian's, with FreeDM: its keys come from SETTINGS/freedm. A fire, B use, X strafe, Y run.
+    App("freedm", "FreeDM", ("chocolate-doom", "-iwad", "/usr/share/games/doom/freedm.wad"), home="{home}"),
+    # PICO-8, bought by the player; straight on the screen when its SDL can, else inside cage.
+    App("pico8", "PICO-8", ("{found}/pico8_dyn", "-splore"), needs=("pico8_dyn",), folder="PICO-8", copy="games/PICO-8",
+        home="{home}", fallback="cage"),
+    # TIC-80 Pro in Surf, cartridges in games/TIC-80. Its buttons A B X Y are the keypad's.
+    App("tic80", "TIC-80", (ALONE + "/tic80/tic80", "--fullscreen", "--skip", "--fs={games}/TIC-80", "--cmd=surf"),
+        home="{home}"),
+    # A open, B up a folder, X select, Y operations, START copy to the other side, MENU its own menu, L/R a page.
+    App("dinguxcommander", "DinguxCommander", (ALONE + "/commander/commander",), home="{home}"),
+    App("bean", "Bean", ("{found}/bean",), needs=("bean",), folder="Bean", copy="apps/Menu/60_Utils/02_Bean", cage="x11"),
+    # Built for 0.5: its own old libraries; libmad wants a stack that runs code (execstack), its old ALSA the chip by name.
+    App("planet-busters", "Planet-Busters", ("{found}/planet_busters",), needs=("planet_busters",), folder="Planet-Busters",
+        copy=INDIE + "02_Planet-Busters", cage="x11",
+        env={"SDL_AUDIODRIVER": "alsa", "AUDIODEV": "plughw:0", "GLIBC_TUNABLES": "glibc.rtld.execstack=2"}),
+    # A fire, B change fire, X/Y left/right sidekick, START menus.
+    App("opentyrian", "OpenTyrian", (ALONE + "/opentyrian/opentyrian", "-t", "{found}"), needs=("tyrian1.lvl",),
+        folder="OpenTyrian", copy=INDIE + "34_OpenTyrian/OpenTyrian", home="{home}",
+        fetch=Fetch("https://camanis.net/tyrian/tyrian21.zip",
+                    "7790d09a2a3addcd33c66ef063d5900eb81cc9c342f4807eb8356364dd1d9277", 4754048,
+                    "games/OpenTyrian", strip=1, site="camanis.net")),
+    App("no909", "No.909", ("love", "{found}/no-909.love"), needs=("no-909.love",), folder="No.909",
+        copy=INDIE + "35_No.909", env=GLES, home="{home}"),
+    # ChaiLove and 2048 are cores: the keys are RetroArch's, as for every game.
+    App("floppybird", "FloppyBird", ("{found}/FloppyBird.chailove",), needs=("FloppyBird.chailove",), folder="FloppyBird",
+        copy=INDIE + "39_FloppyBird", home="{home}", core="chailove"),
+    App("nyancat", "NyanCat", ("{found}/ChaiLove-NyanCat/main.chai",), needs=("ChaiLove-NyanCat/main.chai",),
+        folder="NyanCat", copy=INDIE + "40_NyanCat", home="{home}", core="chailove"),
+    App("2048", "2048", (), home="{home}", core="2048"),
+    # It writes Game_Log.txt where it starts. A jump, B shoot, X lightning, Y grenade, SELECT power line, START weapon,
+    # L smart bomb.
+    App("hurrican", "Hurrican", (ALONE + "/hurrican/hurrican", "-L", "--pathdata", ALONE + "/hurrican"),
+        home="{home}/.local/share/hurrican"),
+    # 0.5's GSP games, in a browser without a window around it.
+    App("gsplauncher", "GSPLauncher", ("cog", "file://{found}/index.html"), needs=("index.html",), folder="GSP",
+        copy="games/GSP", cage="wayland", home="{home}"),
+]
+APPS = {a.id: a for a in _ROWS}
 
 
 def where(app, data):
@@ -50,3 +104,14 @@ def missing(app, data):
     if not Path(data).is_dir():
         return NO_GAMES
     return "" if where(app, data) else COPY % (app.copy, app.folder)
+
+
+def first_settings(app, home):
+    """The row's settings files (SETTINGS/<id>/, as they lie in a home) into the player's home, each only when the
+    player has none: their own changes stay."""
+    ours = SETTINGS / app.id
+    for f in sorted(ours.rglob("*")) if ours.is_dir() else ():
+        to = Path(home) / f.relative_to(ours)
+        if f.is_file() and not to.exists():
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, to)

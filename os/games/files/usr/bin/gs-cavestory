@@ -1,0 +1,11 @@
+#!/bin/sh
+# gs-cavestory <folder with Doukutsu.exe and data/>   Cave Story in NXEngine-evo, its files left where the player has them.
+# The first time, nxextract takes the music and the stage table out of Doukutsu.exe into data/. NXEngine-evo looks for
+# the game's files in its folder of XDG_DATA_HOME, "nxengine": a link to the player's folder, where it also keeps its
+# settings and saves.
+NX=${GS_NXENGINE:-/usr/lib/gameshell/nxengine-evo}
+cd "$1" || exit 1
+[ -f data/stage.dat ] || "$NX/nxextract" || exit 1
+export XDG_DATA_HOME="$HOME/.local/share/gameshell-cavestory"
+mkdir -p "$XDG_DATA_HOME" && ln -sfn "$PWD" "$XDG_DATA_HOME/nxengine" || exit 1
+exec "$NX/nxengine-evo"

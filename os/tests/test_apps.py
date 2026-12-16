@@ -1,5 +1,6 @@
 """Stage 4b: programs of Home that are not games of a list (os/games/gsgames/apps.py), started like games."""
 import os
+import subprocess
 import signal
 import struct
 import time
@@ -164,3 +165,133 @@ def test_gs_apps_brings_every_app_and_debians_programs():
     assert "gs-app-%s" in build and "emulators/apps.tsv" in build
     image = (SRC / "image/build.sh").read_text()
     assert "gs-apps_${APPS_VERSION}_all.deb" in image and "gs-app-*.deb" in image
+
+
+# ---- Task 6: the rows of Home
+MENU = SRC / "launcher/files/usr/share/gameshell/menu"
+SHIPS = ("cavestory", "freedm", "tic80", "dinguxcommander", "opentyrian", "2048", "hurrican")
+PLAYER_ADDS = ("bean", "planet-busters", "no909", "floppybird", "nyancat", "pico8", "gsplauncher")
+
+
+def test_every_menu_app_has_a_row():
+    ids = {f.read_text().strip() for f in MENU.rglob("*.app")}
+    assert ids and ids == set(apps.APPS)
+    assert all(apps.APPS[i].id == i for i in ids)
+
+
+def test_shipped_rows_need_nothing_from_the_player():
+    for i in SHIPS:
+        row = apps.APPS[i]
+        assert not row.needs or row.fetch, i
+
+
+def test_player_rows_say_what_to_copy(tmp_path):
+    (tmp_path / "games").mkdir()
+    for i in PLAYER_ADDS:
+        row = apps.APPS[i]
+        assert row.needs and row.copy and row.folder, i
+        assert apps.missing(row, tmp_path) == apps.COPY % (row.copy, row.folder), i
+
+
+def test_every_shipped_row_writes_where_it_may():
+    """Review focus 5: a program runs, and writes, in the player's home or in its own folder on the GAMES drive."""
+    for row in apps.APPS.values():
+        assert "/usr" not in row.home, row.id
+        assert row.home.startswith(("{home}", "{found}")) or (not row.home and row.needs), row.id
+
+
+def test_first_settings_keep_the_players_own(tmp_path, monkeypatch):
+    monkeypatch.setattr(apps, "SETTINGS", tmp_path / "share")
+    put(tmp_path / "share/freedm/.local/share/chocolate-doom/default.cfg", "ours")
+    put(tmp_path / "share/freedm/.local/share/chocolate-doom/chocolate-doom.cfg", "ours too")
+    put(tmp_path / "home/.local/share/chocolate-doom/default.cfg", "the player's")
+    apps.first_settings(apps.APPS["freedm"], tmp_path / "home")
+    assert (tmp_path / "home/.local/share/chocolate-doom/default.cfg").read_text() == "the player's"
+    assert (tmp_path / "home/.local/share/chocolate-doom/chocolate-doom.cfg").read_text() == "ours too"
+
+
+def test_first_settings_of_a_row_without_any(tmp_path, monkeypatch):
+    monkeypatch.setattr(apps, "SETTINGS", tmp_path / "share")
+    apps.first_settings(apps.APPS["tic80"], tmp_path / "home")
+    assert not (tmp_path / "home").exists()
+
+
+def test_love_gets_gles(tmp_path, monkeypatch):
+    monkeypatch.setattr(P, "_environment", lambda: {})
+    c = P.own_command("love", tmp_path / "game.love", tmp_path)
+    assert c.argv == ["love", str(tmp_path / "game.love")] and c.env["LOVE_GRAPHICS_USE_OPENGLES"] == "1"
+    assert "LOVE_GRAPHICS_USE_OPENGLES" not in P.own_command("other -x", tmp_path / "g", tmp_path).env
+    assert apps.APPS["no909"].env["LOVE_GRAPHICS_USE_OPENGLES"] == "1"
+
+
+def test_pico8_starts_again_in_cage_when_kms_fails(tmp_path, monkeypatch):
+    put(tmp_path / "games/PICO-8/pico8_dyn")
+    seen, codes = [], [(1, 0.5), (0, 30.0)]
+
+    def fake(c):
+        seen.append(c)
+        code, seconds = codes.pop(0)
+        return code, seconds, type("M", (), {"killed": False, "asked": False, "pressed": False})()
+    monkeypatch.setattr(P, "_run", fake)
+    monkeypatch.setattr(P, "_environment", lambda: {})
+    assert P.run_app(apps.APPS["pico8"], tmp_path, tmp_path / "home") == P.Outcome(True, "")
+    assert seen[0].argv[0] != "cage" and seen[1].argv[0] == "cage"
+
+
+def test_a_program_that_runs_is_not_started_again(tmp_path, ran):
+    put(tmp_path / "games/PICO-8/pico8_dyn")
+    P.run_app(apps.APPS["pico8"], tmp_path, tmp_path / "home")
+    assert len(ran) == 1
+
+
+def test_retroarch_rows_start_the_core_with_the_games_run_config(tmp_path, ran, monkeypatch):
+    monkeypatch.setattr(P, "CORES", tmp_path / "cores")
+    monkeypatch.setattr(P, "TEMPLATE", put(tmp_path / "retroarch.cfg", ""))
+    put(tmp_path / "cores/chailove_libretro.so"); put(tmp_path / "cores/2048_libretro.so")
+    put(tmp_path / "games/FloppyBird/FloppyBird.chailove")
+    assert P.run_app(apps.APPS["floppybird"], tmp_path, tmp_path / "home") == P.Outcome(True, "")
+    argv = ran[0].argv
+    assert argv[0] == "retroarch" and "--appendconfig" in argv
+    assert argv[argv.index("-L") + 1].endswith("/chailove_libretro.so")
+    assert argv[-1] == str(tmp_path / "games/FloppyBird/FloppyBird.chailove")
+    assert (tmp_path / "saves/FloppyBird").is_dir()
+    P.run_app(apps.APPS["2048"], tmp_path, tmp_path / "home")
+    assert ran[1].argv[-1].endswith("/2048_libretro.so")
+
+
+def test_a_retroarch_row_without_its_core(tmp_path, ran, monkeypatch):
+    monkeypatch.setattr(P, "CORES", tmp_path / "cores")
+    r = P.run_app(apps.APPS["2048"], tmp_path, tmp_path / "home")
+    assert not r.ok and "not installed (2048)" in r.message and not ran
+
+
+def test_hurrican_runs_in_the_players_home(tmp_path, ran):
+    """It writes Game_Log.txt where it starts; its data stays in /usr."""
+    P.run_app(apps.APPS["hurrican"], tmp_path, tmp_path / "home")
+    c = ran[0]
+    assert str(c.cwd).startswith(str(tmp_path / "home")) and "--pathdata" in c.argv
+
+
+def cavestory(tmp_path):
+    """gs-cavestory with a pretend NXEngine: nxextract writes data/stage.dat, the game says where its files are."""
+    nx = tmp_path / "nx"
+    put(nx / "nxextract", "#!/bin/sh\necho once >> extracted\nmkdir -p data; touch data/stage.dat\n")
+    put(nx / "nxengine-evo", "#!/bin/sh\nreadlink -f \"$XDG_DATA_HOME/nxengine\"\n")
+    env = dict(os.environ, GS_NXENGINE=str(nx), HOME=str(tmp_path / "home"))
+    return lambda found: subprocess.run([str(SRC / "games/files/usr/bin/gs-cavestory"), str(found)], env=env, capture_output=True, text=True)
+
+
+def test_cave_story_is_extracted_once_and_found_by_the_engine(tmp_path):
+    game = tmp_path / "games/nxengine/cavestory"
+    put(game / "Doukutsu.exe")
+    run = cavestory(tmp_path)
+    first, second = run(game), run(game)
+    assert first.returncode == 0 and second.returncode == 0
+    assert (game / "extracted").read_text() == "once\n"
+    assert first.stdout.strip() == str(game)
+
+
+def test_cave_story_of_05_needs_no_extracting(tmp_path):
+    game = tmp_path / "games/nxengine/cavestory"
+    put(game / "Doukutsu.exe"); put(game / "data/stage.dat")
+    assert cavestory(tmp_path)(game).returncode == 0 and not (game / "extracted").exists()

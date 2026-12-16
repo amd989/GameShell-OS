@@ -132,14 +132,28 @@ def command(e, game, home, data):
         s = standalone.start(name, game, home, data, target)
         return Command(s.argv, s.cwd, dict(_environment(), **s.env), s.temp)
     if kind == "own":                   # a program the player added, with its own idea of where saves go
-        return Command(shlex.split(name) + [str(game)], home, _environment())
+        return own_command(name, game, home)
+    c = retroarch_command(name, game if e else None, home, data, target, menu=not e)     # refuses a missing core first
+    if e:
+        saves.bring_over(game, target)
+    return c
+
+
+def own_command(name, game, home):
+    """A program named in a folder's action.config (LAUNCHER=), with the game as its last word."""
+    argv = shlex.split(name) + [str(game)]
+    gles = {"LOVE_GRAPHICS_USE_OPENGLES": "1"} if Path(argv[0]).name == "love" else {}     # no desktop OpenGL here
+    return Command(argv, home, {**_environment(), **gles})
+
+
+def retroarch_command(name, game, home, data, target, menu=False):
+    """RetroArch with the player's settings and this game's run config: the core <name> (ours, else the player's own)
+    with the game, or without one (a core that needs none); its menu when menu is set."""
     core = CORES / (name + "_libretro.so") if name else None
     if core and not core.exists():
         core = home / "apps/emulators" / core.name          # the player's own
     if core and not core.exists():
         raise CannotStart("The emulator for this game is not installed (%s). It can be brought back in Settings, Retroarch cores manager." % name)
-    if e:
-        saves.bring_over(game, target)
     bios = _coleco(data / "bios") if name == "bluemsx" else data / "bios"
     mine = settings.user_config(home, TEMPLATE)
     one = home / ".config/gameshell/run.cfg"
@@ -147,7 +161,9 @@ def command(e, game, home, data):
     env = _environment()
     one.write_text(settings.run_config(target, target, bios, settings.layout(home), env["AUDIODEV"]))
     argv = [RETROARCH, "--verbose", "--config", str(mine), "--appendconfig", str(one)]
-    return Command(argv + (["-L", str(core), str(game)] if e else ["--menu"]), home, env)
+    if menu:
+        return Command(argv + ["--menu"], home, env)
+    return Command(argv + ["-L", str(core)] + ([str(game)] if game else []), home, env)
 
 
 # ---- during
@@ -300,11 +316,16 @@ def _fill(text, found, data, home):
     return text.format(found=found, games=data / "games", data=data, home=home)
 
 
-def app_command(app, data, home):
-    """The Command of a row of gsgames.apps, its files already found."""
+def app_command(app, data, home, cage=None):
+    """The Command of a row of gsgames.apps, its files already found. cage: in cage or not, else as the row says."""
     found = apps.where(app, data) if app.needs else None
     argv = [_fill(a, found, data, home) for a in app.run]
-    if app.cage:
+    if app.core:
+        target = data / "saves" / app.name
+        target.mkdir(parents=True, exist_ok=True)
+        c = retroarch_command(app.core, argv[0] if argv else None, home, data, target)
+        return Command(c.argv, c.cwd, {**c.env, **app.env}, group=True)
+    if app.cage if cage is None else cage:
         argv = ["cage", "--", *argv]
     cwd = Path(_fill(app.home, found, data, home)) if app.home else (found or home)
     cwd.mkdir(parents=True, exist_ok=True)
@@ -318,7 +339,12 @@ def run_app(app, data=Path("/data"), home=None):
     if lacking:
         return Outcome(False, lacking)
     try:
+        apps.first_settings(app, home)
         code, seconds, menu = _run(app_command(app, data, home))
+        if app.fallback == "cage" and code and seconds < QUICK and not menu.asked:     # its SDL found no screen it can use
+            code, seconds, menu = _run(app_command(app, data, home, cage=True))
+    except CannotStart as x:
+        return Outcome(False, str(x))
     except OSError as x:
         return Outcome(False, "%s could not be started: %s" % (app.name, x.strerror))
     if menu.killed:
