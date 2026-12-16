@@ -130,10 +130,25 @@ def test_all_emulators_are_there(root):
 
 def test_the_programs_of_home_are_there(root):
     """Stage 4b: gs-apps brings Debian's programs and ours."""
-    assert "chocolate-doom" in ls(root, "/usr/games") and "love" in ls(root, "/usr/games")
+    assert "chocolate-doom" in ls(root, "/usr/games") and {"love", "love-11.5"} <= set(ls(root, "/usr/bin"))
     assert "freedm.wad" in ls(root, "/usr/share/games/doom")
     assert {"cage", "cog"} <= set(ls(root, "/usr/bin"))
     assert "2048_libretro.so" in ls(root, "/usr/lib/arm-linux-gnueabihf/libretro")
+
+
+def test_every_shipped_row_of_home_finds_its_program(root):
+    """Each .app entry that needs nothing from the player starts a program that is on the card."""
+    from gsgames import apps
+    for row in apps.APPS.values():
+        if row.needs:
+            continue
+        if row.core:
+            assert row.core + "_libretro.so" in ls(root, "/usr/lib/arm-linux-gnueabihf/libretro"), row.id
+            continue
+        program = row.run[0]
+        where = [program.rsplit("/", 1)] if program.startswith("/") else [("/usr/bin", program), ("/usr/games", program)]
+        assert any(name in ls(root, folder) for folder, name in where), row.id
+    assert "gs-cavestory" in ls(root, "/usr/bin")
 
 
 def test_our_emulators_can_be_brought_back(root):
@@ -184,5 +199,6 @@ def test_no_roms_or_bios():
     names = [os.path.join(d, f) for d, _, files in os.walk("/work/os/rootfs") for f in files] + fat("-/", "::/").split()
     assert len(names) > 10000
     bad = re.compile(r"\.(nes|sfc|smc|gb|gbc|gba|z64|n64|v64|gen|smd|32x|gg|col|lnx|cue|iso|pbp|chd|adf|wad|rom)$|/(scph\d+|[a-z_]*bios[^/]*\.bin|neogeo|kick\d+)", re.I)
-    allowed = "/usr/share/gameshell/gpsp/open_gba_bios.bin"         # a free replacement, GPL-2.0
+    allowed = ("/usr/share/gameshell/gpsp/open_gba_bios.bin",       # a free replacement, GPL-2.0
+               "/usr/share/games/doom/freedm.wad")                  # FreeDM, a free game of Home (BSD-3-Clause)
     assert [n for n in names if bad.search(n) and not n.endswith(allowed)] == []

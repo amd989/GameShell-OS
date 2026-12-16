@@ -3,3 +3,6 @@ path-include=/usr/share/doc/gs-*/*
 # of the four Noto fonts for Japanese, Chinese and Korean the launcher uses one, and they are 25 MB each
 path-exclude=/usr/share/fonts/opentype/noto/NotoSerifCJK-*
 path-exclude=/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc
+# love's setup names its man page in an alternative, and fails when the page is left out (99mmdebstrap leaves out man)
+path-include=/usr/share/man/man6
+path-include=/usr/share/man/man6/love*

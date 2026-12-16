@@ -312,6 +312,25 @@ def words_in_the_code():
     return {w for w in found if re.search("[a-zA-Z]{2}", w)}
 
 
+def sentences_of_home():
+    """What the programs of Home may say, filled in when the launcher shows it: each row's copy sentence and its
+    download question, and the download's failures."""
+    from gsgames import apps, fetch
+    from gslauncher.pages.fetch import question
+    said = {apps.NO_GAMES, fetch.STOPPED, fetch.WRONG, fetch.NO_NET}
+    for row in apps.APPS.values():
+        if row.needs:
+            said.add(apps.COPY % (row.copy, row.folder))
+        if row.fetch:
+            said.add(question(row))
+    return said
+
+
+def test_every_sentence_of_home_is_in_the_english_file():
+    known = set(Lang(LANGS, "00_English.ini").texts)
+    assert sorted(sentences_of_home() - known) == []
+
+
 def test_every_sentence_is_in_the_english_file():
     """So that somebody who translates finds them all in one place."""
     known = set(Lang(LANGS, "00_English.ini").texts)

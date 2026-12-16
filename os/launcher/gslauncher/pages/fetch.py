@@ -6,6 +6,11 @@ from gsgames import apps, fetch, play
 from gslauncher.page import BACK, OK, Page
 
 
+
+def question(row):
+    return "%s's game files are not here. Download them from %s (about %d MB)?" % (
+        row.name, row.fetch.site, max(1, round(row.fetch.size / 1e6)))
+
 class Fetch(Page):
     title = "Download"
 
@@ -18,8 +23,7 @@ class Fetch(Page):
 
     def _ask(self):
         if self.app.status.wifi:
-            self.question = "%s's game files are not here. Download them from %s (about %d MB)?" % (
-                self.row.name, self.row.fetch.site, max(1, round(self.row.fetch.size / 1e6)))
+            self.question = question(self.row)
             self.hints = {"b": "Back", "a": "Download"}
         else:
             self.question, self.hints = apps.missing(self.row, self.data), {"b": "Back"}

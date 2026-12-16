@@ -17,7 +17,7 @@ Architecture: all
 Maintainer: GameShell OS
 Section: games
 Priority: optional
-Depends: python3, python3-pygame, python3-dbus-fast, gs-games, pipewire, wireplumber, pipewire-alsa, libspa-0.2-bluetooth, bluez, mpd, samba, shairport-sync, avahi-daemon, alsa-utils, iw, iproute2, dnsmasq-base, fonts-noto-cjk, ttf-bitstream-vera
+Depends: python3, python3-pygame, python3-dbus-fast, gs-games, gs-apps, pipewire, wireplumber, pipewire-alsa, libspa-0.2-bluetooth, bluez, mpd, samba, shairport-sync, avahi-daemon, alsa-utils, iw, iproute2, dnsmasq-base, fonts-noto-cjk, ttf-bitstream-vera
 Description: GameShell OS launcher
  The menu on the screen, with the look and the manners of ClockworkOS 0.5's, and its helper for brightness, volume,
  networks and updates.
