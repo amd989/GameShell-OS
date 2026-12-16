@@ -12,7 +12,7 @@ first.
 
 | Entry | Before its files are there | Picture | Sound | Ends | Back in Home |
 | --- | --- | --- | --- | --- | --- |
-| Cave Story | Offers the download (cavestory.org, about 1 MB); the bar; the game starts | Intro | Yes | 3.9 to 4.1 s | Yes, no message |
+| Cave Story | Offers the download (cavestory.org, about 1 MB); the bar; the game starts | Intro (at twice its size then; fixed afterwards) | Yes | 3.9 to 4.1 s | Yes, no message |
 | FreeDM | (ships) | Title | Yes | 3.2 s | Yes |
 | ChocoDM | "No games here yet", names the folder and `.wad` | FreeDM's WAD copied there for the test: the game | Yes | 3.3 s | Yes, the list |
 | PICO-8 | Its copy sentence | Not run: no PICO-8 here | | | |
@@ -62,3 +62,10 @@ restart. The owner switched the GameShell on again.
 | A WAD started from ChocoDM before FreeDM left Doom with no fire key, for good | Chocolate Doom from a list gets the keypad's Doom settings too |
 | Hurrican and TIC-80 on the owner's GameShell kept the keys saved by their first builds | Those settings moved aside (`.bak`); TIC-80 saved the keypad's keys at its next start |
 | Nothing checked that a changed recipe gets a new revision (it cost two rounds here) | A test does: `emulators/revisions.tsv` |
+
+## What the owner found afterwards
+
+| What | Why | Now |
+| --- | --- | --- |
+| Cave Story was too big for the screen (the owner) | Without saved settings NXEngine-evo takes "640x480 Windowed", twice the screen: the GameShell showed a quarter of it. The round's pictures showed it too, unnoticed | Its default is 320x240, the game's own size; the whole scene and the title menu fit |
+| OpenTyrian's menus answered only SELECT and START (the owner) | See above | A, B, X, Y work its menus |
