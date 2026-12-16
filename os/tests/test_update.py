@@ -100,6 +100,35 @@ def test_interrupted_update_is_repaired(repo):
     assert installed("gs-thing") == "1.1 installed"
 
 
+def test_a_package_whose_setup_failed_is_unpacked_again(repo):
+    # love on an older card: 99mmdebstrap leaves out a file its setup needs; the next gs-base lets it in again
+    def settings(version, text, conffile):
+        p = repo.dir.parent / "cfg"
+        shutil.rmtree(p, ignore_errors=True)
+        (p / "DEBIAN").mkdir(parents=True), (p / "etc/dpkg/dpkg.cfg.d").mkdir(parents=True)
+        (p / "etc/dpkg/dpkg.cfg.d/gs-test-1").write_text(text)
+        if conffile:
+            (p / "DEBIAN/conffiles").write_text("/etc/dpkg/dpkg.cfg.d/gs-test-1\n")
+        (p / "DEBIAN/control").write_text("Package: gs-other\nVersion: %s\nArchitecture: all\nMaintainer: x\nDescription: t\n" % version)
+        deb = repo.dir.parent / "packages" / ("gs-other_%s_all.deb" % version)
+        deb.parent.mkdir(exist_ok=True)
+        run("dpkg-deb", "--root-owner-group", "-b", p, deb)
+        return deb
+    always = Path("/etc/dpkg/dpkg.cfg.d/gs-test-0")
+    always.write_text("path-exclude=/usr/share/gs-thing/version\n")
+    try:
+        run("dpkg", "-i", settings("1", "# nothing yet\n", conffile=True))
+        settings("2", "path-include=/usr/share/gs-thing/version\n", conffile=False)
+        deb = repo.add("gs-thing", "1.0", postinst="test -f /usr/share/gs-thing/version\n")
+        repo.publish()
+        assert subprocess.run(["dpkg", "-i", deb], capture_output=True).returncode != 0
+        assert installed("gs-thing") == "1.0 half-configured"
+        assert update.install() == 0
+        assert installed("gs-other") == "2 installed" and installed("gs-thing") == "1.0 installed"
+    finally:
+        always.unlink()
+
+
 def test_offline_gives_a_clear_message(repo, capsys):
     run("dpkg", "-i", repo.add("gs-thing", "1.0"))
     repo.publish()

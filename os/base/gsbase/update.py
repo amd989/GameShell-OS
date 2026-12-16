@@ -96,6 +96,22 @@ def _planned():
     return re.findall(r"^Inst (\S+) (?:\[(\S+)\] )?\((\S+)", out, re.M)
 
 
+def _failed():
+    """[package=version] whose own setup failed, not those only waiting for them."""
+    out = _run(["dpkg-query", "-W", "-f", "${db:Status-Status} ${binary:Package}=${Version}\n"])[1]
+    return re.findall(r"^half-configured (\S+)$", out, re.M)
+
+
+def _unpack_again(failed):
+    """The same versions, fetched and unpacked once more (apt itself will not reinstall a half set up package)."""
+    with tempfile.TemporaryDirectory() as d:
+        os.chmod(d, 0o755)
+        subprocess.run(["apt-get", "-q", "download"] + failed, cwd=d, env=ENV, stdin=subprocess.DEVNULL, capture_output=True)
+        debs = sorted(str(p) for p in Path(d).glob("*.deb"))
+        if debs:
+            _run(["dpkg", "--force-confdef", "--force-confold", "-i"] + debs)
+
+
 def check():
     """[(package, installed, available)]"""
     _refresh()
@@ -125,8 +141,15 @@ def _work(tell, *command):
             if found:
                 why = found
                 return 2 if why == "offline" else 1
+            if failed := _failed():
+                # unpacked again: a file the dpkg settings of that time left out may be let in now
+                _unpack_again(failed)
         restart = command[0] == "full-upgrade" and any(p[0].startswith("gs-kernel") for p in _planned())
         code, out = _watched(APT + list(command), tell)
+        if code and (failed := _failed()):
+            # the update may just have brought the dpkg settings that let in what their setup needs (love, gs-base 0.3.6)
+            _unpack_again(failed)
+            code, out = _watched(APT + list(command), tell)
         print(out[-3000:])
         _run(["apt-get", "clean"])
         if code == 0:

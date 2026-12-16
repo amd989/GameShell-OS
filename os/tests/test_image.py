@@ -202,3 +202,9 @@ def test_no_roms_or_bios():
     allowed = ("/usr/share/gameshell/gpsp/open_gba_bios.bin",       # a free replacement, GPL-2.0
                "/usr/share/games/doom/freedm.wad")                  # FreeDM, a free game of Home (BSD-3-Clause)
     assert [n for n in names if bad.search(n) and not n.endswith(allowed)] == []
+
+
+def test_our_dpkg_settings_are_in_place_as_soon_as_they_are_unpacked(root):
+    """Not a settings file: one waits as .dpkg-new until gs-base is set up, and gs-base waits for love, which needs it."""
+    assert "/etc/dpkg/dpkg.cfg.d/gameshell" not in cat(root, "/var/lib/dpkg/info/gs-base.conffiles")
+    assert "path-include=/usr/share/man/man6" in cat(root, "/etc/dpkg/dpkg.cfg.d/gameshell")

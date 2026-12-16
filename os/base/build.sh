@@ -14,7 +14,8 @@ ln -s ../../brcm/brcmfmac43430-sdio.AP6212.txt "$P/usr/lib/firmware/updates/brcm
 [ -f /out/uboot/boot.scr ] || { echo "run os/build.sh uboot first"; exit 1; }
 install -D -m 644 /out/uboot/boot.scr $P/usr/lib/gs-kernel/boot.scr
 echo "GameShell OS device tools, GPL-3.0. Wi-Fi settings (NVRAM) as linux-firmware ships them, GPL-2.0." > $P/usr/share/doc/gs-base/copyright
-(cd $P; find etc -type f | sed 's#^#/#') > $P/DEBIAN/conffiles
+# our dpkg settings are no settings file: one would wait as .dpkg-new until gs-base is set up, and love waits for them
+(cd $P; find etc -type f ! -path etc/dpkg/dpkg.cfg.d/gameshell | sed 's#^#/#') > $P/DEBIAN/conffiles
 cat > $P/DEBIAN/control <<C
 Package: gs-base
 Version: $BASE_VERSION
