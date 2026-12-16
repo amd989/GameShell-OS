@@ -1,4 +1,4 @@
-REVISION=1
+REVISION=2
 # SDL back end with Debian's SDL2 (it draws on KMS); sokol would need X11. Pro: as 0.5's tic80pro.
 # The GameShell's keypad: A = J, B = K, X = U, Y = I, START = Enter, SELECT = Space, MENU = Escape, L/R = H/L.
 # Keys: TIC-80's A B X Y are the keypad's (its own were Z X A S).

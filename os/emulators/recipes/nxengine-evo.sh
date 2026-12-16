@@ -1,4 +1,4 @@
-REVISION=1
+REVISION=2
 # PORTABLE: it looks for its own data next to the program, not in /usr/local/share; the player's files come first, from $XDG_DATA_HOME/nxengine/data
 # The GameShell's keypad: A = J, B = K, X = U, Y = I, START = Enter, SELECT = Space, MENU = Escape, L/R = H/L.
 # Keys: A jump, B fire, X/Y weapon back/on, SELECT inventory, L strafe, R map; Enter stays its menu key (one key, one action).

@@ -1,4 +1,4 @@
-REVISION=1
+REVISION=2
 # The GameShell's keypad: A = J, B = K, X = U, Y = I, START = Enter, SELECT = Space, MENU = Escape, L/R = H/L.
 # Keys: A jump, B shoot, X lightning, Y grenade, SELECT power line (its own), START weapon (its own), L smart bomb.
 build() {
