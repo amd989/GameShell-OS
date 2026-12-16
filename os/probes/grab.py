@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""A picture of what the GameShell's screen shows at this moment, from any program. As root: grab.py picture.png
+"""A picture of what the GameShell's screen shows at this moment, from any program. As root: grab.py picture.png [plane id]
 Asks the display driver for the picture it shows and reads it. Not a photo: it cannot tell whether the panel is lit."""
 import ctypes, fcntl, mmap, os, struct, sys, zlib
 
@@ -18,9 +18,10 @@ fcntl.ioctl(fd, 0x4010640D, struct.pack("QQ", 2, 1))                            
 n = struct.unpack("QI", io(0xB5, struct.pack("QIi", 0, 0, 0))[:12])[1]              # GETPLANERESOURCES
 ids = (ctypes.c_uint32 * n)()
 io(0xB5, struct.pack("QIi", ctypes.addressof(ids), n, 0))
+want = int(sys.argv[2]) if len(sys.argv) > 2 else None                            # a plane by its id: on a TV the menu is on its own
 for p in ids:
     _, crtc, fb = struct.unpack("3I", io(0xB6, struct.pack("6IQ", p, 0, 0, 0, 0, 0, 0))[:12])      # GETPLANE
-    if crtc and fb:
+    if crtc and fb and want in (None, p):
         break
 else:
     sys.exit("nothing is shown")
