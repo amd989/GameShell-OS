@@ -14,7 +14,9 @@ before building are in the [plan](../superpowers/plans/2026-12-15-stage-4b-home-
 2. **The keys** of the programs we build are their own defaults, changed in the build: A is the first action (jump in
    Cave Story and Hurrican, fire in OpenTyrian and Doom), B the second, X and Y the extras, SELECT the inventory or map,
    L and R (Lightkey only) the rare ones, START keeps Enter for menus. PICO-8, Planet-Busters and No.909 keep their own
-   keys. A player's own key settings still win. *A key the owner wants elsewhere is set in that program's menu.*
+   keys. A player's own key settings still win. *A key the owner wants elsewhere is set in that program's menu. A
+   default changed in a later build reaches only a player who has not saved settings yet: Hurrican and TIC-80 save
+   their keys at the first start. For OpenTyrian and Doom the keys are in a settings file of ours instead.*
 3. Names "Cave Story" and "FreeDM" as the design writes them (0.5's files said CaveStory and freeDM); "PowerOFF" stays.
    *A label differs from 0.5's.*
 4. Icons for OpenTyrian, FloppyBird, GSPLauncher and DinguxCommander are drawn new, in the ring of 0.5's Utils

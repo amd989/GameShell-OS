@@ -53,3 +53,12 @@ Nothing was written under `/usr` while the five programs we build ran (Task 5's 
 Restarting the launcher for each entry hit its limit of four starts in five minutes, so the plain list took over, and
 the next key presses of the test chose Power off in that list. The round's script now clears the count before each
 restart. The owner switched the GameShell on again.
+
+## What the final review found, and the fixes
+
+| What | Now |
+| --- | --- |
+| "The games part is not there" could never be said: `/data` is always there, as the empty mount point | Home's programs that use the games part ask the card first, as the game lists do, and say its own reason |
+| A WAD started from ChocoDM before FreeDM left Doom with no fire key, for good | Chocolate Doom from a list gets the keypad's Doom settings too |
+| Hurrican and TIC-80 on the owner's GameShell kept the keys saved by their first builds | Those settings moved aside (`.bak`); TIC-80 saved the keypad's keys at its next start |
+| Nothing checked that a changed recipe gets a new revision (it cost two rounds here) | A test does: `emulators/revisions.tsv` |
