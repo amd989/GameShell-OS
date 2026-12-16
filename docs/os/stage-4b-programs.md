@@ -11,7 +11,7 @@ from github.com/clockworkpi/Menu at `db8d06d` (its `.sh` and `action.config` fil
 | TIC-80 | `./tic80pro ~/games/TIC-80/ -fullscreen -surf` | nesbox/TIC-80 tag v1.4.1 | MIT | Demo carts MIT | Releases default to sokol (needs X11): build with `-DBUILD_SDL=On -DBUILD_SOKOL=Off`; `-DBUILD_PRO=On` is allowed by the README. Surf browses local folders offline | No |
 | Love2D | `love <file>.love` | Debian | zlib | | 11.5 prefers desktop GL on KMSDRM (partial GL 2.1 on lima): set `LOVE_GRAPHICS_USE_OPENGLES=1` | love 11.5-2 |
 | DinguxCommander | Its own SDL 1.2 build | od-contrib/commander `a6ef30e` | MIT | Humanity icons (GPL); the Fiery_Turk.ttf font has no license; FreeSans and DroidSans also included | cmake, `USE_SDL2=ON` | No |
-| Bean | `./bean`, a closed interpreter ("bean 0.382") running `.bean` scripts | github.com/nmodnation/BeanShell is gone (404) | None given | | | No |
+| Bean (left out by the owner, 2026-12-16) | `./bean`, a closed interpreter ("bean 0.382") running `.bean` scripts | github.com/nmodnation/BeanShell is gone (404) | None given | | | No |
 | Planet-Busters | A one-file PyInstaller build with old pygame | mad-ned.itch.io/planet-busters; no source | None | None | Runs inside `cage` with Xwayland (stage 1) | No |
 | OpenTyrian | `./opentyrian .`, SDL 1.2 | opentyrian/opentyrian tag v2.1.20260913 (`26e40a2`) | GPL-2.0+ | Tyrian 2.1 data: Epic's `license.doc` forbids copying; Jason Emery's note allows playing and "share it with friends"; Debian calls it not redistributable | make, SDL2 | Only in contrib (`opentyrian 2.1.20221123-2`) |
 | No.909 | `love no-909.love` | initory.itch.io/no-909; no source | None | None | LÖVE | No |
