@@ -42,10 +42,14 @@ class Menu(IconPage):
             self.app.push(Menu(e.name, menu.inside(e, self.app.users_menu), e.path.name + "/"))
         elif e.kind == "app":
             row, data = apps.APPS.get(e.path.read_text().strip()), DATA
+            # /data is there even without the games part (an empty mount point): ask the card, as the game lists do
+            wrong = row and apps.uses_games(row) and self.app.card()
             lacking = row and apps.missing(row, data)
             if row is None:
                 self.app.say("%s is not there any more." % e.name)
-            elif lacking and row.fetch and data.is_dir():
+            elif wrong:
+                self.app.say(wrong)
+            elif lacking and row.fetch:
                 page("fetch").open(self.app, row, data)
             elif lacking:
                 self.app.say(lacking)

@@ -10,7 +10,7 @@ from test_fetch import ZIP, Server
 from gsgames import apps, play
 from gsgames.apps import App
 from gsgames.fetch import Fetch
-from gslauncher import main
+from gslauncher import card, main
 from gslauncher.pages import fetch as page
 
 
@@ -37,6 +37,7 @@ def world(tmp_path, monkeypatch, served):
     monkeypatch.setattr(play, "run_app", lambda r, d=None, h=None: started.append(r.id) or play.Outcome(True, ""))
     app = make(tmp_path, main.Menu("GameShell", [ours, tmp_path / "users"]))
     app.started, app.data = started, data
+    app.card = lambda: ""                               # the games part is there; a real card's mount is not
     return app
 
 
@@ -86,3 +87,23 @@ def test_a_row_without_download_says_what_to_copy(world, monkeypatch):
     monkeypatch.setitem(apps.APPS, "cavestory", App("cavestory", "Bean", ("bean",), needs=("bean",), folder="Bean", copy="apps/Menu/60_Utils/02_Bean"))
     world.press(A)
     assert world.message == apps.missing(apps.APPS["cavestory"], world.data) and world.started == []
+
+
+def test_a_games_part_not_ready_is_said_before_anything(world):
+    # /data is always there on the card, as an empty mount point: is_dir() said yes, and Cave Story offered a download
+    world.card = lambda: card.CHECKING
+    world.press(A)
+    assert world.message == card.CHECKING and world.started == [] and not isinstance(world.page, page.Fetch)
+
+
+def test_a_program_that_does_not_use_the_games_part_starts_anyway(world, monkeypatch):
+    monkeypatch.setitem(apps.APPS, "cavestory", App("cavestory", "Hurrican", ("hurrican",), home="{home}/.local/share/hurrican"))
+    world.card = lambda: card.CHECKING
+    world.press(A)
+    assert world.started == ["cavestory"]
+
+
+def test_which_rows_use_the_games_part():
+    uses = {i for i, r in apps.APPS.items() if apps.uses_games(r)}
+    assert uses == {"cavestory", "pico8", "tic80", "planet-busters", "opentyrian", "no909", "floppybird", "nyancat",
+                    "2048", "gsplauncher"}

@@ -97,6 +97,11 @@ def where(app, data):
     return next((d for d in below if has(d)), None)
 
 
+def uses_games(app):
+    """Whether the row needs the games part of the card: its files, a download, saves, or a folder there."""
+    return bool(app.needs or app.fetch or app.core or any("{games}" in a or "{data}" in a for a in (*app.run, app.home)))
+
+
 def missing(app, data):
     """What the player must add before the row can run, in one sentence; "" when nothing."""
     if not app.needs:
