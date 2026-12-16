@@ -7,14 +7,15 @@ cd "$(dirname "$0")"
 mkdir -p out/packages
 export MSYS_NO_PATHCONV=1               # Git Bash: leave container paths alone
 HERE=$(pwd -W 2>/dev/null || pwd)
-docker volume create gs-work >/dev/null # sources and build trees: the kernel needs a case-sensitive disk
+WORK=${GS_VOLUME:-gs-work}             # another name keeps a second build apart
+docker volume create $WORK >/dev/null  # sources and build trees: the kernel needs a case-sensitive disk
 
 tools() { docker build -q --platform linux/amd64 -t gs-os-tools tools >/dev/null; }
 run() {	# run <extra docker options> -- <command...>
 	local opts=()
 	while [ "$1" != -- ]; do opts+=("$1"); shift; done; shift
 	docker run --rm --platform linux/amd64 "${opts[@]}" -e JOBS="${JOBS:-8}" -e PYTHONDONTWRITEBYTECODE=1 \
-		-v gs-work:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/../LICENSES:/licenses:ro" -v "$HERE/out:/out" "${IMAGE:-gs-os-tools}" "$@"
+		-v $WORK:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/../LICENSES:/licenses:ro" -v "$HERE/out:/out" "${IMAGE:-gs-os-tools}" "$@"
 }
 cross() {	# the same with the emulators' compiler
 	docker build -q --platform linux/amd64 -t gs-os-emulators emulators >/dev/null
