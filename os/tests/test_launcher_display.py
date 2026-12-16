@@ -6,7 +6,7 @@ import time
 import pytest
 
 from launcher_kit import make
-from gslauncher.display import CODES, Keys, put
+from gslauncher.display import CODES, Keys, fit, plane_request, put
 
 
 def frame(app_color=(1, 2, 3)):
@@ -40,6 +40,21 @@ def test_picture_on_a_tv_is_in_the_middle_three_times_as_big():
     put(frame(), memory, 1280, 720, 5120)
     assert pixel(memory, 5120, 160, 0) == pixel(memory, 5120, 162, 2) == (255, 0, 0) and pixel(memory, 5120, 163, 0) == (1, 2, 3)
     assert pixel(memory, 5120, 159, 0) == (0, 0, 0) and pixel(memory, 5120, 1119, 719) == (0, 0, 255) and pixel(memory, 5120, 1120, 719) == (0, 0, 0)
+
+
+def test_fit_says_where_the_picture_goes_and_how_big():
+    assert fit(320, 240) == (0, 0, 1)
+    assert fit(1280, 720) == (160, 0, 3)                # a TV: 960x720 in the middle
+    assert fit(1024, 768) == (32, 24, 3)
+    assert fit(640, 480) == (0, 0, 2)
+
+
+def test_the_display_engine_is_asked_to_enlarge_the_small_picture():
+    # struct drm_mode_set_plane: the source is 16.16 fixed point, and its height comes before its width
+    plane, crtc, fb, flags, x, y, w, h, sx, sy, sh, sw = struct.unpack("4I2i6I", plane_request(37, 49, 7, 160, 0, 3))
+    assert (plane, crtc, fb, flags) == (37, 49, 7, 0)
+    assert (x, y, w, h) == (160, 0, 960, 720)
+    assert (sx, sy, sh, sw) == (0, 0, 240 << 16, 320 << 16)
 
 
 # ---- the keypad
