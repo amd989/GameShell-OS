@@ -115,6 +115,8 @@ def _environment():
     env = {"XDG_RUNTIME_DIR": "/run/user/%d" % os.getuid(), **os.environ,
            # SDL's own choice is the 3D chip's "opengl", which stays black on the bare screen while it counts 60 frames
            "SDL_VIDEODRIVER": "kmsdrm", "SDL_RENDER_DRIVER": "opengles2", **sound_env()}
+    path = env.get("PATH", "/usr/bin:/bin").split(":")
+    env["PATH"] = ":".join(path + ["/usr/games"] * ("/usr/games" not in path))   # systemd's PATH has none: Chocolate Doom
     return {k: v for k, v in env.items() if k not in ("NOTIFY_SOCKET", "WATCHDOG_USEC", "WATCHDOG_PID")}     # between the launcher and systemd
 
 
@@ -325,11 +327,18 @@ def app_command(app, data, home, cage=None):
         target.mkdir(parents=True, exist_ok=True)
         c = retroarch_command(app.core, argv[0] if argv else None, home, data, target)
         return Command(c.argv, c.cwd, {**c.env, **app.env}, group=True)
+    env = _environment()
     if app.cage if cage is None else cage:
         argv = ["cage", "--", *argv]
+        # The launcher has no login session: cage's libseat waits for one, then gives up. cpi may use the screen and the
+        # keypad as they are (groups video, render and input), which is what noop does.
+        env["LIBSEAT_BACKEND"] = "noop"
+        # inside cage SDL draws through X11 or Wayland: kmsdrm there is "video system not initialized"
+        for name in ("SDL_VIDEODRIVER", "SDL_RENDER_DRIVER"):
+            env.pop(name, None)
     cwd = Path(_fill(app.home, found, data, home)) if app.home else (found or home)
     cwd.mkdir(parents=True, exist_ok=True)
-    return Command(argv, cwd, {**_environment(), **app.env}, group=True)
+    return Command(argv, cwd, {**env, **app.env}, group=True)
 
 
 def run_app(app, data=Path("/data"), home=None):

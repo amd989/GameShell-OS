@@ -82,6 +82,13 @@ def test_run_app_fills_in_the_games_folder_and_home(tmp_path, ran):
     assert (tmp_path / "home/.local/share/tic").is_dir()
 
 
+def test_tic80_gets_its_cartridge_folder_on_a_new_card(tmp_path, ran):
+    # TIC-80 says "is not a folder" and stops when --fs names nothing (seen on the device)
+    assert P.run_app(apps.APPS["tic80"], tmp_path, tmp_path / "home") == P.Outcome(True, "")
+    assert "--fs=%s" % (tmp_path / "games/TIC-80") in ran[0].argv
+    assert (tmp_path / "games/TIC-80").is_dir()
+
+
 @pytest.mark.parametrize("cage", ["wayland", "x11"])
 def test_run_app_in_cage_wraps_the_command(tmp_path, ran, cage):
     put(tmp_path / "games/Bean/bean")
@@ -89,6 +96,18 @@ def test_run_app_in_cage_wraps_the_command(tmp_path, ran, cage):
     P.run_app(row, tmp_path, tmp_path)
     argv = ran[0].argv
     assert argv[0] == "cage" and argv[argv.index("--") + 1:] == [str(tmp_path / "games/Bean/bean")]
+
+
+def test_cage_takes_the_screen_without_a_login_session(tmp_path, ran, monkeypatch):
+    monkeypatch.setattr(P, "_environment", lambda: {"SDL_VIDEODRIVER": "kmsdrm", "SDL_RENDER_DRIVER": "opengles2"})
+    # the launcher has no session: cage's libseat waited 10 s for one, ignored the end, and never drew (seen on the device)
+    put(tmp_path / "games/Planet-Busters/planet_busters")
+    P.run_app(apps.APPS["planet-busters"], tmp_path, tmp_path)
+    assert ran[0].argv[0] == "cage" and ran[0].env["LIBSEAT_BACKEND"] == "noop"
+    # inside cage SDL draws through X11 or Wayland, not on the bare screen ("video system not initialized")
+    assert "SDL_VIDEODRIVER" not in ran[0].env and "SDL_RENDER_DRIVER" not in ran[0].env
+    P.run_app(apps.APPS["tic80"], tmp_path, tmp_path)
+    assert "LIBSEAT_BACKEND" not in ran[1].env and ran[1].env["SDL_VIDEODRIVER"] == "kmsdrm"
 
 
 def test_run_app_refuses_when_files_are_missing(tmp_path, ran):
@@ -170,7 +189,7 @@ def test_gs_apps_brings_every_app_and_debians_programs():
 # ---- Task 6: the rows of Home
 MENU = SRC / "launcher/files/usr/share/gameshell/menu"
 SHIPS = ("cavestory", "freedm", "tic80", "dinguxcommander", "opentyrian", "2048", "hurrican")
-PLAYER_ADDS = ("bean", "planet-busters", "no909", "floppybird", "nyancat", "pico8", "gsplauncher")
+PLAYER_ADDS = ("planet-busters", "no909", "floppybird", "nyancat", "pico8", "gsplauncher")
 
 
 def test_every_menu_app_has_a_row():
@@ -197,7 +216,8 @@ def test_every_shipped_row_writes_where_it_may():
     """Review focus 5: a program runs, and writes, in the player's home or in its own folder on the GAMES drive."""
     for row in apps.APPS.values():
         assert "/usr" not in row.home, row.id
-        assert row.home.startswith(("{home}", "{found}")) or (not row.home and row.needs), row.id
+        own = "{games}/%s" % (row.folder or row.name)       # TIC-80's cartridges
+        assert row.home.startswith(("{home}", "{found}", own)) or (not row.home and row.needs), row.id
 
 
 def test_first_settings_keep_the_players_own(tmp_path, monkeypatch):
@@ -295,3 +315,16 @@ def test_cave_story_of_05_needs_no_extracting(tmp_path):
     game = tmp_path / "games/nxengine/cavestory"
     put(game / "Doukutsu.exe"); put(game / "data/stage.dat")
     assert cavestory(tmp_path)(game).returncode == 0 and not (game / "extracted").exists()
+
+
+def test_opentyrian_starts_on_the_whole_screen(tmp_path, monkeypatch):
+    # its own default is a 640x400 window, which stays black on the bare screen (seen on the device)
+    monkeypatch.setattr(apps, "SETTINGS", SRC / "games/files/usr/share/gameshell/apps")
+    apps.first_settings(apps.APPS["opentyrian"], tmp_path)
+    cfg = (tmp_path / ".config/opentyrian/opentyrian.cfg").read_text()
+    assert "section 'video'\n" in cfg and "\titem 'fullscreen' '0'\n" in cfg and "\titem 'scaler' 'None'\n" in cfg
+
+
+def test_bean_is_left_out():
+    # owner, 2026-12-16: "maybe we keep it out" (closed, gone upstream, and does not start on this Debian)
+    assert "bean" not in apps.APPS and not list(MENU.rglob("*Bean*"))

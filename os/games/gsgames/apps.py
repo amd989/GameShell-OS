@@ -30,7 +30,7 @@ class App:
     core: str = ""                      # a libretro core: run is the content, started like a game of RetroArch
 
 
-GLES = {"LOVE_GRAPHICS_USE_OPENGLES": "1"}         # LÖVE's desktop OpenGL is not there on this chip
+GLES = {"LOVE_GRAPHICS_USE_OPENGLES": "1"}         # LÃ–VE's desktop OpenGL is not there on this chip
 INDIE = "apps/Menu/21_Indie Games/"
 
 # Keys on the GameShell's keypad: A = J, B = K, X = U, Y = I, START = Enter, SELECT = Space, MENU = Escape, L/R = H/L
@@ -49,11 +49,11 @@ _ROWS = [
     App("pico8", "PICO-8", ("{found}/pico8_dyn", "-splore"), needs=("pico8_dyn",), folder="PICO-8", copy="games/PICO-8",
         home="{home}", fallback="cage"),
     # TIC-80 Pro in Surf, cartridges in games/TIC-80. Its buttons A B X Y are the keypad's.
+    # It stops with "is not a folder" when --fs names nothing: running there makes the folder on a new card.
     App("tic80", "TIC-80", (ALONE + "/tic80/tic80", "--fullscreen", "--skip", "--fs={games}/TIC-80", "--cmd=surf"),
-        home="{home}"),
+        home="{games}/TIC-80"),
     # A open, B up a folder, X select, Y operations, START copy to the other side, MENU its own menu, L/R a page.
     App("dinguxcommander", "DinguxCommander", (ALONE + "/commander/commander",), home="{home}"),
-    App("bean", "Bean", ("{found}/bean",), needs=("bean",), folder="Bean", copy="apps/Menu/60_Utils/02_Bean", cage="x11"),
     # Built for 0.5: its own old libraries; libmad wants a stack that runs code (execstack), its old ALSA the chip by name.
     App("planet-busters", "Planet-Busters", ("{found}/planet_busters",), needs=("planet_busters",), folder="Planet-Busters",
         copy=INDIE + "02_Planet-Busters", cage="x11",

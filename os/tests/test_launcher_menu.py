@@ -162,7 +162,7 @@ def test_indie_games_and_utils_in_05s_order():
     home = {e.name: e for e in menu.read([OURS])}
     assert [e.name for e in menu.read([home["Indie Games"].path])] == ["Planet-Busters", "OpenTyrian", "No.909", "FloppyBird",
                                                                         "NyanCat", "2048", "Hurrican", "GSPLauncher"]
-    assert [e.name for e in menu.read([home["Utils"].path])] == ["DinguxCommander", "Bean"]
+    assert [e.name for e in menu.read([home["Utils"].path])] == ["DinguxCommander"]
     assert all(e.kind == "app" for name in ("Indie Games", "Utils") for e in menu.read([home[name].path]))
 
 

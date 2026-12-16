@@ -275,3 +275,11 @@ def test_what_the_launcher_has_around_it_does_not_matter(monkeypatch):
         monkeypatch.setenv(name, value)
     env = P._environment()
     assert env["SDL_VIDEODRIVER"] == "kmsdrm" and "NOTIFY_SOCKET" not in env and env["XDG_RUNTIME_DIR"] == "/run/gameshell"
+
+
+def test_debians_games_are_found_from_the_launcher(monkeypatch):
+    # systemd gives the launcher no /usr/games: FreeDM and the ChocoDM list said "No such file or directory"
+    monkeypatch.setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin")
+    assert P._environment()["PATH"].split(":")[-1] == "/usr/games"
+    monkeypatch.setenv("PATH", "/usr/bin:/usr/games")
+    assert P._environment()["PATH"] == "/usr/bin:/usr/games"
