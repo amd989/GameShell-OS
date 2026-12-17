@@ -1,1 +1,8 @@
-{}
+{
+  "Ancient Abyss": "It needs NW.js, which the GameShell does not have.",
+  "ShiftQuest": "It needs an X11 desktop, which the GameShell does not have.",
+  "Robots vs The World": "It was made for a Raspberry Pi only.",
+  "Scratch": "It was made for a Raspberry Pi only.",
+  "Omamori": "Its graphics need more than the GameShell's chip.",
+  "Infected System": "It stops with an error on newer PICO-8."
+}
