@@ -79,7 +79,8 @@ stops when the launcher stops (a restart, a power off), where 0.5's aria2 went o
    turn on TinyCloud, or to put the card in a PC and use the `games` drive's `Add games here` folder; the read-me says
    both ways too. Entries that need a whole folder (Planet-Busters,
    OpenTyrian, NyanCat, GSPLauncher, FloppyBird, Cave Story) keep today's message (my call: the sorter takes files, not folders).
-4. The TinyCloud page, when on, shows that folder on its `games` line (fitting 0.5's layout; see classic-apps.md 2).
+4. Not on the TinyCloud page (owner, 2026-12-16: "it should not be part of the screen we already made"): the folder is
+   only a folder in the games share; the TinyCloud page stays as it was.
 5. After files are sorted, a note on the GameShell for a few seconds (the launcher's notification), for example
    "PICO-8 0.2.7 added" or "3 games added to GBA". During a game it waits until Home is back.
 
