@@ -1,0 +1,32 @@
+# Stage 4b part 3, Warehouse and Add games here: decisions made while building
+
+Choices made while building, each with what it costs if it was wrong. What was seen on the device is in the
+[findings](stage-4b-warehouse-findings.md).
+
+## What the player notices
+
+1. **Add games here is a folder in the games share, not part of the TinyCloud page** (owner, 2026-12-16: "the add
+   folder should just be inside the games folder, it should not be part of the screen we already made"). Its
+   `Read me.txt` says what it is for, and a missing program or emulator names it. *A player who never opens the share
+   learns about it only when something is missing.*
+2. **The same PICO-8 version dropped again is not unpacked again**: "PICO-8 X is already here" and the zip is removed.
+   *Repairing a broken PICO-8 of the same version needs the old folder removed first.*
+3. **Six Warehouse games are refused with a reason** (Ancient Abyss, ShiftQuest, Robots vs The World, Scratch, Omamori,
+   Infected System). *A game that could run after all is refused until the list changes.*
+4. **PICO-8 gets A and B when its keys are all zeros**; a player's own keys stay. *None.*
+5. **The Warehouse icons are 0.5's** (GPL-3, as our skin), not new drawings. *None.*
+
+## Inside
+
+6. **The path unit watches with PathChanged only**, and the note file is written only when it changed: the read-me is
+   always there, so DirectoryNotEmpty would start the sorter without end. *A file whose arrival systemd misses waits
+   for the next change or the next start.*
+7. **A Mac's leftovers (`._*`, `.DS_Store`) are dropped when a game is installed** and never kept as the player's files
+   on an update; the archive's own folder is taken off while it is the only thing there; the page never starts a
+   `.love` whose name begins with a dot. *A game that really ships a file named `._x` loses it.*
+8. **gs-games brings python-is-python3 and python3-pygame**: Diner Mafia and Robosses start `python main.py` and run on
+   Python 3. *A Python 2 game still fails, now with a Python error.*
+9. **Store takes the known-games file as an argument** and has `where(item)`; a removed cart goes to `.Trash` beside it.
+   *None.*
+10. **Unpacking a download waits for the menu**: it happens only from the launcher's loop, never during a game. *A
+    download that ends while a game runs is ready only after the game.*
