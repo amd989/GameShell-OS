@@ -1,4 +1,4 @@
-"""The picture, 320x240, and what the pages draw on it with."""
+"""The picture, 320x240 on the GameShell and wider on a TV, and what the pages draw on it with."""
 import re
 import unicodedata
 from contextlib import contextmanager
@@ -6,15 +6,26 @@ from functools import lru_cache
 
 import pygame
 
-SIZE = WIDTH, HEIGHT = 320, 240
+SIZE = WIDTH, HEIGHT = 320, 240                    # the GameShell's; a page drawn for it stands in the middle of a wider one
+TITLE, FOOTER = 25, 20                              # the bars above and below a page
 DOTS = (0xFF0000, 0xFF00, 0xFF, 0)                  # as the display wants them
 
 
 class Canvas:
-    def __init__(self, theme, lang, display=None):
+    def __init__(self, theme, lang, display=None, width=WIDTH):
         self.display = display                      # none in the tests
-        self.surface = pygame.Surface(SIZE, 0, 32, DOTS)
+        self.surface = pygame.Surface((width, HEIGHT), 0, 32, DOTS)
         self.use(theme, lang)
+
+    @property
+    def width(self):
+        """Of the part drawn on now."""
+        return self.surface.get_width()
+
+    @property
+    def area(self):
+        """Where a page draws, between the bars."""
+        return pygame.Rect(0, TITLE, self.width, HEIGHT - TITLE - FOOTER)
 
     def use(self, theme, lang):
         """Another skin or language, from the next picture on."""
@@ -26,6 +37,8 @@ class Canvas:
     def open(self):
         if self.display:
             self.display.open()
+            if self.display.width != self.width:    # the TV it starts on
+                self.surface = pygame.Surface((self.display.width, HEIGHT), 0, 32, DOTS)
 
     def close(self):
         if self.display:
@@ -43,6 +56,19 @@ class Canvas:
             yield
         finally:
             self.surface = whole
+
+    @contextmanager
+    def fitting(self, page):
+        """A page drawn for the GameShell's 320 stands in the middle of a wider part; the sides get its own paper."""
+        if getattr(page, "wide", False) or self.width <= WIDTH:
+            yield
+            return
+        left = (self.width - WIDTH) // 2
+        with self.part((left, 0, WIDTH, self.surface.get_height())):
+            yield
+            paper = self.surface.get_at((0, 0))
+        self.surface.fill(paper, (0, 0, left, self.surface.get_height()))
+        self.surface.fill(paper, (left + WIDTH, 0, self.width - left - WIDTH, self.surface.get_height()))
 
     # ---- text
     def _font(self, text, kind, size):

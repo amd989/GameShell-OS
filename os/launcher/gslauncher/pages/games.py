@@ -86,7 +86,7 @@ class Games(ListPage):
         super().draw(c)
         if self.picture:
             w, h = self.picture.get_size()
-            x, y = (300 if self.long else 308) - w, (HEIGHT - h) // 2
+            x, y = c.width - (20 if self.long else 12) - w, (HEIGHT - h) // 2
             c.box((x - 4, y - 4, w + 8, h + 8), "White")
             c.box((x - 4, y - 4, w + 8, h + 8), "Line", border=1)
             c.icon(self.picture, (x, y))

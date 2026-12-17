@@ -23,6 +23,7 @@ class App:
     folder: str = ""                    # in games/ on the GAMES drive
     copy: str = ""                      # 0.5's folder, for the sentence when the files are missing
     cage: str = ""                      # "": straight on the screen; "wayland" or "x11" (Xwayland) inside cage
+    tv_cage: str = ""                   # as cage, on a TV only: there a fixed 320x240 needs gs-fit to fill the screen
     env: Mapping = field(default_factory=dict)
     home: str = ""                      # where it runs, and may write; empty: the folder its files were found in
     fetch: Fetch | None = None          # a download the player may ask for
@@ -64,7 +65,7 @@ _ROWS = [
         fetch=Fetch("https://camanis.net/tyrian/tyrian21.zip",
                     "7790d09a2a3addcd33c66ef063d5900eb81cc9c342f4807eb8356364dd1d9277", 4754048,
                     "games/OpenTyrian", strip=1, site="camanis.net")),
-    App("no909", "No.909", ("love", "{found}/no-909.love"), needs=("no-909.love",), folder="No.909",
+    App("no909", "No.909", ("love", "{found}/no-909.love"), needs=("no-909.love",), folder="No.909", tv_cage="wayland",
         copy=INDIE + "35_No.909", env=GLES, home="{home}"),
     # ChaiLove and 2048 are cores: the keys are RetroArch's, as for every game.
     App("floppybird", "FloppyBird", ("{found}/FloppyBird.chailove",), needs=("FloppyBird.chailove",), folder="FloppyBird",
@@ -76,8 +77,8 @@ _ROWS = [
     # L smart bomb.
     App("hurrican", "Hurrican", (ALONE + "/hurrican/hurrican", "-L", "--pathdata", ALONE + "/hurrican"),
         home="{home}/.local/share/hurrican"),
-    # 0.5's GSP games, in a browser without a window around it.
-    App("gsplauncher", "GSPLauncher", ("cog", "file://{found}/index.html"), needs=("index.html",), folder="GSP",
+    # 0.5's GSP games, in a browser without a window around it. Its pages read their lists from files, as 0.5's nwjs let them.
+    App("gsplauncher", "GSPLauncher", ("cog", "--allow-file-access-from-file-urls=true", "file://{found}/index.html"), needs=("index.html",), folder="GSP",
         copy="games/GSP", cage="wayland", home="{home}"),
 ]
 APPS = {a.id: a for a in _ROWS}

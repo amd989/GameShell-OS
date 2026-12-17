@@ -1,5 +1,6 @@
 """Stage 4b: programs of Home that are not games of a list (os/games/gsgames/apps.py), started like games."""
 import os
+import re
 import subprocess
 import signal
 import struct
@@ -95,7 +96,7 @@ def test_run_app_in_cage_wraps_the_command(tmp_path, ran, cage):
     row = App("bean", "Bean", ("{found}/bean",), needs=("bean",), folder="Bean", cage=cage)
     P.run_app(row, tmp_path, tmp_path)
     argv = ran[0].argv
-    assert argv[0] == "cage" and argv[argv.index("--") + 1:] == [str(tmp_path / "games/Bean/bean")]
+    assert argv[0] == "cage" and argv[argv.index("--") + 1:] == ["gs-fit", str(tmp_path / "games/Bean/bean")]
 
 
 def test_cage_takes_the_screen_without_a_login_session(tmp_path, ran, monkeypatch):
@@ -108,6 +109,60 @@ def test_cage_takes_the_screen_without_a_login_session(tmp_path, ran, monkeypatc
     assert "SDL_VIDEODRIVER" not in ran[0].env and "SDL_RENDER_DRIVER" not in ran[0].env
     P.run_app(apps.APPS["tic80"], tmp_path, tmp_path)
     assert "LIBSEAT_BACKEND" not in ran[1].env and ran[1].env["SDL_VIDEODRIVER"] == "kmsdrm"
+
+
+def test_gsp_pages_may_read_their_own_files(tmp_path, ran):
+    """GSPLauncher reads GSPGames/menu.json from its page: WebKit refuses that by default, and the list said EMPTY
+    (seen on the device). 0.5's nwjs allowed it."""
+    put(tmp_path / "games/GSP/index.html")
+    P.run_app(apps.APPS["gsplauncher"], tmp_path, tmp_path)
+    argv = ran[0].argv
+    assert argv[argv.index("--") + 1:] == ["gs-fit", "cog", "--allow-file-access-from-file-urls=true", "file://%s/index.html" % (tmp_path / "games/GSP")]
+
+
+def screen(tmp_path, monkeypatch, which):
+    put(tmp_path / "cmdline", "console=ttyS0 quiet gs.video=%s\n" % which)
+    monkeypatch.setenv("GS_CMDLINE", str(tmp_path / "cmdline"))
+
+
+@pytest.mark.parametrize("which, caged", [("hdmi", True), ("lcd", False)])
+def test_love_goes_into_cage_on_a_tv(tmp_path, ran, monkeypatch, which, caged):
+    """On a TV LÖVE's 320x240 took a corner of a 640x480 mode; in cage gs-fit shows it twice as big."""
+    screen(tmp_path, monkeypatch, which)
+    put(tmp_path / "games/No.909/no-909.love")
+    P.run_app(apps.APPS["no909"], tmp_path, tmp_path)
+    argv = ran[0].argv
+    assert (argv[:3] == ["cage", "--", "gs-fit"]) == caged and argv[-2:] == ["love", str(tmp_path / "games/No.909/no-909.love")]
+    assert ran[0].group
+
+
+@pytest.mark.parametrize("which, caged", [("hdmi", True), ("lcd", False)])
+def test_love_games_of_a_list_go_into_cage_on_a_tv(tmp_path, monkeypatch, which, caged):
+    screen(tmp_path, monkeypatch, which)
+    c = P.own_command("love", tmp_path / "games/Love2D/No.909.love", tmp_path)
+    assert (c.argv[:3] == ["cage", "--", "gs-fit"]) == caged and c.argv[-2:] == ["love", str(tmp_path / "games/Love2D/No.909.love")]
+    assert c.env["LOVE_GRAPHICS_USE_OPENGLES"] == "1" and c.group == caged
+    assert ("LIBSEAT_BACKEND" in c.env) == caged and ("SDL_VIDEODRIVER" in c.env) != caged
+
+
+@pytest.mark.parametrize("which, asked", [("hdmi", ["--output HDMI-A-1 --mode 640x480 --scale 2"]), ("lcd", [])])
+def test_gs_fit_shows_the_gameshell_picture_twice_as_big_on_a_tv(tmp_path, which, asked):
+    """Inside cage: on a TV the screen goes to 640x480 shown twice as big, a program's 320x240 fills it."""
+    put(tmp_path / "cmdline", "quiet gs.video=%s\n" % which)
+    put(tmp_path / "bin/wlr-randr", '#!/bin/sh\n[ $# -eq 0 ] && { echo \'HDMI-A-1 "ASUS (HDMI-A-1)"\'; echo "  Enabled: yes"; exit 0; }\n'
+                                   'echo "$*" >> %s\n' % (tmp_path / "asked"))
+    env = dict(os.environ, PATH="%s:%s" % (tmp_path / "bin", os.environ["PATH"]), GS_CMDLINE=str(tmp_path / "cmdline"))
+    r = subprocess.run([str(SRC / "games/files/usr/bin/gs-fit"), "echo", "ran"], env=env, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "ran"
+    assert ((tmp_path / "asked").read_text().splitlines() if (tmp_path / "asked").exists() else []) == asked
+
+
+def test_gs_fit_runs_the_program_also_when_the_screen_cannot_be_changed(tmp_path):
+    put(tmp_path / "cmdline", "gs.video=hdmi\n")
+    put(tmp_path / "bin/wlr-randr", "#!/bin/sh\necho failed to connect to display >&2\nexit 1\n")
+    env = dict(os.environ, PATH="%s:%s" % (tmp_path / "bin", os.environ["PATH"]), GS_CMDLINE=str(tmp_path / "cmdline"))
+    r = subprocess.run([str(SRC / "games/files/usr/bin/gs-fit"), "echo", "ran"], env=env, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "ran"
 
 
 def test_run_app_refuses_when_files_are_missing(tmp_path, ran):
@@ -179,7 +234,7 @@ def test_apps_are_not_emulators():
 def test_gs_apps_brings_every_app_and_debians_programs():
     build = (SRC / "apps/build.sh").read_text()
     depends = next(l for l in build.splitlines() if l.startswith("Depends:"))
-    for program in ("chocolate-doom", "freedm", "love", "retroarch", "cage", "xwayland", "cog"):
+    for program in ("chocolate-doom", "freedm", "love", "retroarch", "cage", "xwayland", "cog", "wlr-randr"):
         assert program in depends
     assert "gs-app-%s" in build and "emulators/apps.tsv" in build
     image = (SRC / "image/build.sh").read_text()
@@ -311,6 +366,18 @@ def test_cave_story_is_extracted_once_and_found_by_the_engine(tmp_path):
     assert first.stdout.strip() == str(game)
 
 
+@pytest.mark.parametrize("screen, size", [("gs.video=hdmi", "9"), ("gs.video=lcd", "1"), ("", "1")])
+def test_cave_story_starts_at_the_size_of_the_screen(tmp_path, screen, size):
+    # On a TV (1280x720) its 320x240 went into a corner of a 640x480 mode; entry 9 is its own "1280x720", 3x
+    game = tmp_path / "games/nxengine/cavestory"
+    put(game / "Doukutsu.exe"); put(game / "data/stage.dat")
+    put(tmp_path / "nx/nxengine-evo", "#!/bin/sh\necho \"$GS_NXENGINE_RESOLUTION\"\n")
+    put(tmp_path / "cmdline", "console=ttyS0 quiet %s\n" % screen)
+    env = dict(os.environ, GS_NXENGINE=str(tmp_path / "nx"), HOME=str(tmp_path / "home"), GS_CMDLINE=str(tmp_path / "cmdline"))
+    r = subprocess.run([str(SRC / "games/files/usr/bin/gs-cavestory"), str(game)], env=env, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == size
+
+
 def test_cave_story_of_05_needs_no_extracting(tmp_path):
     game = tmp_path / "games/nxengine/cavestory"
     put(game / "Doukutsu.exe"); put(game / "data/stage.dat")
@@ -347,3 +414,9 @@ def test_a_chocodm_game_gets_the_keypads_doom_keys(tmp_path, monkeypatch):
     P.own_command("chocolate-doom -iwad", tmp_path / "games/ChocoDM/mine.wad", tmp_path / "home")
     cfg = (tmp_path / "home/.local/share/chocolate-doom/default.cfg").read_text()
     assert re.search(r"^key_fire\s+36$", cfg, re.M)
+
+
+def test_cave_story_takes_the_size_of_the_screen_also_after_a_save():
+    # nxengine-evo writes its settings, size included, at every save: one save on a TV made it 1280x720 on the GameShell
+    recipe = (SRC / "emulators/recipes/nxengine-evo.sh").read_text()
+    assert re.search(r"input_set_mappings\(settings->input_mappings\);.*GS_NXENGINE_RESOLUTION", recipe)

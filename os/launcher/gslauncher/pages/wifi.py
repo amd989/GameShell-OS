@@ -116,10 +116,10 @@ class Wifi(Busy):
         n, middle = r.data, y + self.row_height / 2
         if r.active:
             c.icon(ICONS % "done", (14, middle - 9), 0, (18, 18))
-        c.icon(bars.ICONS % "wifi", (306, middle), bars.wifi_frame(n["strength"]), bars.SMALL, center=True)
+        c.icon(bars.ICONS % "wifi", (c.width - 14, middle), bars.wifi_frame(n["strength"]), bars.SMALL, center=True)
         high = lambda text, font: y + (self.row_height - 1 - c.measure(text, *font)[1]) / 2
         text = "%d%%" % n["strength"]
-        left = c.text((295, high(text, ("varela", 11))), text, "varela", 11, "Text", align="right").left
+        left = c.text((c.width - 25, high(text, ("varela", 11))), text, "varela", 11, "Text", align="right").left
         if n["kind"] != "open":
             c.icon(ICONS % "lock", (left - 20, middle - 9))
             left -= 20

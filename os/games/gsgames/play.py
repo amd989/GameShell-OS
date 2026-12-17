@@ -141,13 +141,38 @@ def command(e, game, home, data):
     return c
 
 
+def on_tv():
+    """Started on a TV: U-Boot chose the TV's device tree (gs.video=hdmi)."""
+    try:
+        return "gs.video=hdmi" in Path(os.environ.get("GS_CMDLINE", "/proc/cmdline")).read_text().split()
+    except OSError:
+        return False
+
+
+def _caged(argv, env):
+    """The program inside cage, through gs-fit (on a TV a 320x240 fills the screen)."""
+    env = dict(env)
+    # The launcher has no login session: cage's libseat waits for one, then gives up. cpi may use the screen and the
+    # keypad as they are (groups video, render and input), which is what noop does.
+    env["LIBSEAT_BACKEND"] = "noop"
+    # inside cage SDL draws through X11 or Wayland: kmsdrm there is "video system not initialized"
+    for name in ("SDL_VIDEODRIVER", "SDL_RENDER_DRIVER"):
+        env.pop(name, None)
+    return ["cage", "--", "gs-fit", *argv], env
+
+
 def own_command(name, game, home):
     """A program named in a folder's action.config (LAUNCHER=), with the game as its last word."""
     argv = shlex.split(name) + [str(game)]
-    gles = {"LOVE_GRAPHICS_USE_OPENGLES": "1"} if Path(argv[0]).name == "love" else {}     # no desktop OpenGL here
+    env = _environment()
+    if Path(argv[0]).name == "love":
+        env["LOVE_GRAPHICS_USE_OPENGLES"] = "1"         # no desktop OpenGL here
+        if on_tv():                                     # its 320x240 took a corner of a 640x480 mode
+            argv, env = _caged(argv, env)
+            return Command(argv, home, env, group=True)
     if Path(argv[0]).name == "chocolate-doom":          # the keypad's Doom keys, as FreeDM has them, before it writes its own
         apps.first_settings(apps.APPS["freedm"], home)
-    return Command(argv, home, {**_environment(), **gles})
+    return Command(argv, home, env)
 
 
 def retroarch_command(name, game, home, data, target, menu=False):
@@ -330,14 +355,8 @@ def app_command(app, data, home, cage=None):
         c = retroarch_command(app.core, argv[0] if argv else None, home, data, target)
         return Command(c.argv, c.cwd, {**c.env, **app.env}, group=True)
     env = _environment()
-    if app.cage if cage is None else cage:
-        argv = ["cage", "--", *argv]
-        # The launcher has no login session: cage's libseat waits for one, then gives up. cpi may use the screen and the
-        # keypad as they are (groups video, render and input), which is what noop does.
-        env["LIBSEAT_BACKEND"] = "noop"
-        # inside cage SDL draws through X11 or Wayland: kmsdrm there is "video system not initialized"
-        for name in ("SDL_VIDEODRIVER", "SDL_RENDER_DRIVER"):
-            env.pop(name, None)
+    if (app.cage or (app.tv_cage and on_tv())) if cage is None else cage:
+        argv, env = _caged(argv, env)
     cwd = Path(_fill(app.home, found, data, home)) if app.home else (found or home)
     cwd.mkdir(parents=True, exist_ok=True)
     return Command(argv, cwd, {**env, **app.env}, group=True)

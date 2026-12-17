@@ -9,7 +9,7 @@ from gshelper.state import State
 from gslauncher import bars, card, dialogs
 from gslauncher.alive import Alive
 from gslauncher.idle import Idle
-from gslauncher.page import AREA, Page
+from gslauncher.page import Page
 
 log = logging.getLogger("launcher")
 # What the keypad types, besides the four letters that depend on the buttons layout
@@ -52,9 +52,10 @@ class App:
         self.theme, self.lang = theme or self.theme, lang or self.lang
         self.canvas.use(self.theme, self.lang)
         try:
-            with self.canvas.part(AREA):
-                self.home.draw(self.canvas)
-                self.page.draw(self.canvas)
+            with self.canvas.part(self.canvas.area):
+                for page in (self.home, self.page):
+                    with self.canvas.fitting(page):
+                        page.draw(self.canvas)
             self._bars()
         except Exception:
             log.exception("skin")
@@ -228,7 +229,8 @@ class App:
         low = self.status.battery is not None and self.status.battery < 20
         self.farewell = "gameover" if low else "seeyou"
         self.helper.ask("screen", to="on")
-        self.canvas.icon("wallpaper/%s.png" % self.farewell, (0, 0))
+        with self.canvas.fitting(None):                 # a picture of 320: in the middle of a TV
+            self.canvas.icon("wallpaper/%s.png" % self.farewell, (0, 0))
         self.canvas.show()
 
     still = False                                       # tests stop the clock
@@ -256,25 +258,29 @@ class App:
     def draw(self):
         c, page = self.canvas, self.page
         if page.full:
-            self._call(page, "draw", c)
+            with c.fitting(page):
+                self._call(page, "draw", c)
             return c.show()
-        with c.part(AREA):
-            self._call(page, "draw", c)
+        with c.part(c.area):
+            with c.fitting(page):
+                self._call(page, "draw", c)
             if page is not self.page:                   # it broke while drawing
                 page = self.page
-                self._call(page, "draw", c)
+                with c.fitting(page):
+                    self._call(page, "draw", c)
             if self.loud:
                 for i in range(self.loud[0]):
-                    c.box((80 + i * 20, 80, 10, 40), "Front", 3)
+                    c.box(((c.width - 320) // 2 + 80 + i * 20, 80, 10, 40), "Front", 3)
             if self.message:
                 dialogs.message(c, self.tr(self.message))
         self._bars()
         c.show()
 
     def _bars(self):
-        with self.canvas.part((0, 0, 320, 25)):
-            bars.title(self.canvas, self.tr(self.page.title), self.status)
-        with self.canvas.part((0, 220, 320, 20)):
+        c = self.canvas
+        with c.part((0, 0, c.width, c.area.top)):
+            bars.title(c, self.tr(self.page.title), self.status)
+        with c.part((0, c.area.bottom, c.width, c.surface.get_height() - c.area.bottom)):
             bars.footer(self.canvas, self.page.hints)
 
     # ---- the real thing

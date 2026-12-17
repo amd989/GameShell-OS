@@ -34,8 +34,8 @@ def wifi_frame(strength):
 def title(c, text, status):
     c.surface.fill(c.theme.color("TitleBg"))
     c.icon(CORNERS, (0, 0), 0, (10, 10))
-    c.icon(CORNERS, (310, 0), 1, (10, 10))
-    clock = c.text((317, (24 - c.measure(status.clock, "varela", 12)[1]) / 2), status.clock, "varela", 12, "Text", align="right")
+    c.icon(CORNERS, (c.width - 10, 0), 1, (10, 10))
+    clock = c.text((c.width - 3, (24 - c.measure(status.clock, "varela", 12)[1]) / 2), status.clock, "varela", 12, "Text", align="right")
     x, y = clock.left - 54, 12
     c.icon(ICONS % "bluetooth", (x - 18, y), {True: 0, False: 1, None: 2}[status.bluetooth], SMALL, center=True)
     c.icon(ICONS % "soundvolume", (x, y), step(status.volume or 0, VOLUME), SMALL, center=True)
@@ -45,14 +45,14 @@ def title(c, text, status):
     else:
         c.icon(ICONS % ("withcharging" if status.charging else "without_charging"), (x + 44, y), step(status.battery, BATTERY), SMALL, center=True)
     c.text((3, (24 - c.measure(text, "varela", 16)[1]) / 2), text, "varela", 16, "Text", width=x - 32)
-    c.line((0, 24), (320, 24))
+    c.line((0, 24), (c.width, 24))
 
 
 def footer(c, hints):
     """hints: what the buttons do here, by button. The order on the screen is the old launcher's: X, Y, A, B from the left."""
     c.surface.fill(c.theme.color("White"))
     c.icon(CORNERS, (0, 10), 2, (10, 10))
-    c.icon(CORNERS, (310, 10), 3, (10, 10))
+    c.icon(CORNERS, (c.width - 10, 10), 3, (10, 10))
 
     def draw(button, x):
         text = c.lang.tr(hints[button])
@@ -64,5 +64,5 @@ def footer(c, hints):
     for b in ("b", "a", "y", "x", "select"):
         if hints.get(b):
             used += 18 + c.measure(c.lang.tr(hints[b]), "veramono", 10)[0] + (5 if used else 0)
-            draw(b, 320 - used)
-    c.line((0, 0), (320, 0))
+            draw(b, c.width - used)
+    c.line((0, 0), (c.width, 0))

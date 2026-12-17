@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from gslauncher.mpd import Mpd, records
-from gslauncher.page import BACK, HEIGHT, ICONS, OK, WIDTH, ListPage, Page, Row
+from gslauncher.page import BACK, HEIGHT, ICONS, OK, ListPage, Page, Row
 from gslauncher import spectrum
 
 SOCKET, FIFO = Path("/run/user/1000/mpd.socket"), Path("/run/user/1000/mpd.fifo")
@@ -107,15 +107,15 @@ class Playlist(ListPage):
 
     def draw_row(self, c, r, y):
         middle = y + (self.row_height - 1 - c.measure(r.label, *self.label_font)[1]) / 2
-        c.text((self.label_x, middle), r.label, *self.label_font, "Text", width=(305 if self.long else 316) - self.label_x, strong=r.active)
+        c.text((self.label_x, middle), r.label, *self.label_font, "Text", width=c.width - (15 if self.long else 4) - self.label_x, strong=r.active)
         if r.active and self.done > 0:
-            c.box((0, y + 28, int(WIDTH * min(1.0, self.done)), 2), "Active")
+            c.box((0, y + 28, int(c.width * min(1.0, self.done)), 2), "Active")
 
     def draw_empty(self, c):
         if self.empty != "my favorite music":
             return super().draw_empty(c)
-        c.icon(ICONS % "heart", (WIDTH / 2, HEIGHT / 2), center=True)
-        c.text((WIDTH / 2, HEIGHT / 2 + 41), c.lang.tr(self.empty), "varela", 18, "Disabled", align="center")
+        c.icon(ICONS % "heart", (c.width / 2, HEIGHT / 2), center=True)
+        c.text((c.width / 2, HEIGHT / 2 + 41), c.lang.tr(self.empty), "varela", 18, "Disabled", align="center")
 
 
 class Library(ListPage):
@@ -206,7 +206,7 @@ class Library(ListPage):
         if r.icon:
             c.icon(r.icon[0], (12, y + self.row_height / 2), r.icon[1], (18, 18), center=True)
         middle = y + (self.row_height - 1 - c.measure(r.label, *self.label_font)[1]) / 2
-        c.text((self.label_x, middle), r.label, *self.label_font, "Text", width=(305 if self.long else 316) - self.label_x, strong=r.active)
+        c.text((self.label_x, middle), r.label, *self.label_font, "Text", width=c.width - (15 if self.long else 4) - self.label_x, strong=r.active)
 
 
 class Rta(Page):

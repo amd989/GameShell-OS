@@ -1,0 +1,10 @@
+#!/bin/sh
+# gs-fit PROGRAM...   Inside cage. On a TV the screen goes to 640x480 shown twice as big, so that a program drawn for the
+# GameShell's 320x240 fills it (left alone, it took a corner of the TV). On the GameShell's own screen it does nothing.
+case " $(cat "${GS_CMDLINE:-/proc/cmdline}" 2>/dev/null) " in
+*" gs.video=hdmi "*)
+	out=$(wlr-randr 2>/dev/null | awk 'NR == 1 { print $1 }')
+	[ -n "$out" ] && wlr-randr --output "$out" --mode 640x480 --scale 2 2>/dev/null
+	;;
+esac
+exec "$@"

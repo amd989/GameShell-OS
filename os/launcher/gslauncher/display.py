@@ -1,7 +1,10 @@
 """Straight to the display driver and the keypad. SDL would load the whole 3D driver (116 MB from the card, at every start)
 only to show a flat picture.
 
-Two buffers in the display's own memory: one is shown, the other is written and then swapped in between two refreshes."""
+Two buffers in the display's own memory: one is shown, the other is written and then swapped in between two refreshes.
+On a TV the picture keeps the GameShell's 240 lines and is as wide as the TV at that size (426 on a 16:9 one). The buffers
+are that small and the display engine shows them 3 times as big, with sharp pixels (kernel patch 0009), over a black
+picture the size of the TV: enlarging on the processor made the menu lag."""
 import ctypes
 import fcntl
 import logging
@@ -25,8 +28,26 @@ CODES = {1: "escape", 28: "return", 57: "space", 14: "backspace", 103: "up", 108
 CODES |= {first + i: c for first, row in ((16, "qwertyuiop"), (30, "asdfghjkl"), (44, "zxcvbnm")) for i, c in enumerate(row)}
 
 
+def picture_size(width, height):
+    """The launcher's picture for a screen this size: 240 lines like the GameShell's, and as wide as the screen at the same
+    size, from 320 up to 16:9."""
+    n = max(1, min(width // 320, height // 240))
+    return min(width // n, 240 * 16 // 9), 240
+
+
+def fit(width, height, w=320, h=240):
+    """(x, y, times): the picture as many times as big as fits, in the middle of a screen this size."""
+    n = max(1, min(width // w, height // h))
+    return (width - w * n) // 2, (height - h * n) // 2, n
+
+
+def plane_request(plane, crtc, fb, x, y, n, w=320, h=240):
+    """struct drm_mode_set_plane: the w x h picture shown n times as big at x, y. The source is 16.16 fixed point."""
+    return struct.pack("4I2i6I", plane, crtc, fb, 0, x, y, w * n, h * n, 0, 0, h << 16, w << 16)
+
+
 def put(picture, memory, width, height, pitch):
-    """The 320x240 picture into a buffer: in the middle, as many times as big as fits."""
+    """The picture into a buffer: in the middle, as many times as big as fits."""
     n = max(1, min(width // picture.get_width(), height // picture.get_height()))
     if n > 1:
         picture = pygame.transform.scale(picture, (picture.get_width() * n, picture.get_height() * n))
@@ -91,18 +112,38 @@ class Screen:
             raise OSError("no screen is connected")
         info = struct.unpack("=" + MODE, self.mode)
         self.width, self.height = info[1], info[6]
-        self.buffers = [self._buffer(), self._buffer()]
+        self.index = list(crtcs).index(self.crtc)
+        self.picture = picture_size(self.width, self.height)
+        self.x, self.y, self.times = fit(self.width, self.height, *self.picture)
+        self.plane = self._plane() if self.times > 1 else None
+        size = self.picture if self.plane else (self.width, self.height)
+        self.buffers = [self._buffer(*size), self._buffer(*size)]
         self.back, self.shown, self.flipping = 0, False, False
 
-    def _buffer(self):
-        *_, handle, pitch, size = struct.unpack("6IQ", self._io(0xB2, struct.pack("6IQ", self.height, self.width, 32, 0, 0, 0, 0)))
-        fb = struct.unpack("7I", self._io(0xAE, struct.pack("7I", 0, self.width, self.height, pitch, 32, 24, handle)))[0]
+    def _plane(self):
+        """A plane of our CRTC besides its main one (the first of them), for the display engine to enlarge."""
+        n = struct.unpack("QIi", self._io(0xB5, struct.pack("QIi", 0, 0, 0)))[1]
+        ids = (ctypes.c_uint32 * n)()
+        self._io(0xB5, struct.pack("QIi", ctypes.addressof(ids), n, 0))
+        ours = [p for p in ids if struct.unpack("6IQ", self._io(0xB6, struct.pack("6IQ", p, 0, 0, 0, 0, 0, 0)))[3] >> self.index & 1]
+        return ours[1] if len(ours) > 1 else None
+
+    def _buffer(self, width=None, height=None):
+        width, height = width or self.width, height or self.height
+        *_, handle, pitch, size = struct.unpack("6IQ", self._io(0xB2, struct.pack("6IQ", height, width, 32, 0, 0, 0, 0)))
+        fb = struct.unpack("7I", self._io(0xAE, struct.pack("7I", 0, width, height, pitch, 32, 24, handle)))[0]
         offset = struct.unpack("IIQ", self._io(0xB3, struct.pack("IIQ", handle, 0, 0)))[2]
         memory = mmap.mmap(self.fd, size, offset=offset)
         memory[:] = bytes(size)
         return fb, pitch, memory
 
     def show(self, picture):
+        if self.plane:
+            try:
+                return self._show_on_plane(picture)
+            except OSError as e:                    # the display engine would not: as before, on the processor
+                log.warning("the display engine cannot enlarge the picture (%s): the processor does", e)
+                self._without_plane()
         self._flipped()
         fb, pitch, memory = self.buffers[self.back]
         put(picture, memory, self.width, self.height, pitch)
@@ -114,6 +155,23 @@ class Screen:
             self._io(0xA2, struct.pack("Q7I", ctypes.addressof(one), 1, self.crtc, fb, 0, 0, 0, 1) + self.mode)
             self.shown = True
         self.back = 1 - self.back
+
+    def _show_on_plane(self, picture):
+        fb, pitch, memory = self.buffers[self.back]
+        put(picture, memory, *self.picture, pitch)
+        if not self.shown:                          # black the size of the TV below it, once
+            black, _, self.black = self._buffer()
+            one = (ctypes.c_uint32 * 1)(self.connector)
+            self._io(0xA2, struct.pack("Q7I", ctypes.addressof(one), 1, self.crtc, black, 0, 0, 0, 1) + self.mode)
+            self.shown = True
+        self._io(0xB7, plane_request(self.plane, self.crtc, fb, self.x, self.y, self.times, *self.picture))  # waits for the refresh
+        self.back = 1 - self.back
+
+    def _without_plane(self):
+        for _, _, memory in self.buffers:
+            memory.close()
+        self.plane, self.shown = None, False
+        self.buffers = [self._buffer(), self._buffer()]
 
     def _flipped(self):
         """Waits until the last picture is on the screen: never more pictures than the screen can show."""
@@ -127,6 +185,8 @@ class Screen:
         self._flipped()
         for _, _, memory in self.buffers:
             memory.close()
+        if getattr(self, "black", None):
+            self.black.close()
         os.close(self.fd)
 
 
@@ -233,6 +293,11 @@ class Display:
                 fcntl.ioctl(0, what, value)
             except OSError:
                 pass                                # not started on a console
+
+    @property
+    def width(self):
+        """How wide the launcher's picture is: 320 on the GameShell, more on a wide TV."""
+        return self.screen.picture[0]
 
     def show(self, picture):
         self.screen.show(picture)
