@@ -1,6 +1,5 @@
 """TinyCloud: how to reach this GameShell from a computer, as on ClockworkOS 0.5 (docs/os/classic-apps.md, section 2).
 Here it has a switch, off on a new card, and a key of this GameShell where 0.5 showed "cpi"."""
-from gsgames.add import DROP
 from gslauncher.page import ICONS, OK, Page
 
 TEXT = ("varela", 13)
@@ -72,11 +71,10 @@ class TinyCloud(Page):
             return
         for (x, y), text, color in (((15, 11), "ID:", "Text"), ((36, 11), "cpi", "URL"), ((71, 11), tr("Key:"), "Text"), ((103, 11), self.cloud["key"], "URL"),
                                     ((15, 36), tr("For ssh and scp:"), "Text"), ((15, 54), "ssh cpi@%s" % ip, "URL"),
-                                    ((15, 80), tr("For Windows network:"), "Text"), ((15, 97), "\\\\%s\\games\\%s" % (ip, DROP), "URL"), ((15, 115), "\\\\%s\\music" % ip, "URL"),
+                                    ((15, 80), tr("For Windows network:"), "Text"), ((15, 97), "\\\\%s\\games" % ip, "URL"), ((15, 115), "\\\\%s\\music" % ip, "URL"),
                                     ((15, 140), tr("Airplay:"), "Text"), ((68, 140), self.cloud["name"], "URL"),
                                     ((15, 163), tr("USB-Ethernet:"), "Text"), ((112, 163), self.cloud["usb"], "URL")):
-            long = y == 97                              # the games share with Add games here: smaller, to fit beside the cloud
-            c.text((x, y + 1 if long else y), text, *(("varela", 10) if long else TEXT), color, width=226 if long else 210)
+            c.text((x, y), text, *TEXT, color, width=210)
         c.icon(ICONS % "online", (266, 99), center=True)
 
 
