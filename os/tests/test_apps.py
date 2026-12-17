@@ -1,5 +1,6 @@
 """Stage 4b: programs of Home that are not games of a list (os/games/gsgames/apps.py), started like games."""
 import os
+import re
 import subprocess
 import signal
 import struct
@@ -413,3 +414,9 @@ def test_a_chocodm_game_gets_the_keypads_doom_keys(tmp_path, monkeypatch):
     P.own_command("chocolate-doom -iwad", tmp_path / "games/ChocoDM/mine.wad", tmp_path / "home")
     cfg = (tmp_path / "home/.local/share/chocolate-doom/default.cfg").read_text()
     assert re.search(r"^key_fire\s+36$", cfg, re.M)
+
+
+def test_cave_story_takes_the_size_of_the_screen_also_after_a_save():
+    # nxengine-evo writes its settings, size included, at every save: one save on a TV made it 1280x720 on the GameShell
+    recipe = (SRC / "emulators/recipes/nxengine-evo.sh").read_text()
+    assert re.search(r"input_set_mappings\(settings->input_mappings\);.*GS_NXENGINE_RESOLUTION", recipe)

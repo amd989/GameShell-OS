@@ -98,3 +98,14 @@ def test_wide_pictures(tmp_path):
     home.say("Launching")
     picture("wide-message", home)
     picture("wide-credits", make(place(tmp_path, "c"), Credits(), width=426))
+
+
+def test_the_farewell_stands_in_the_middle_of_a_tv(tmp_path):
+    narrow, wide = make(place(tmp_path, "n"), home_page()), make(place(tmp_path, "w"), home_page(), width=426)
+    for app in (narrow, wide):
+        app.goodbye()
+    whole = pygame.Rect(0, 0, 320, 240)
+    middle, lcd = wide.canvas.surface.subsurface(whole.move(53, 0)), narrow.canvas.surface.subsurface(whole)
+    assert pygame.image.tobytes(middle, "RGB") == pygame.image.tobytes(lcd, "RGB")
+    paper = tuple(lcd.get_at((0, 0)))
+    assert {tuple(wide.canvas.surface.get_at((x, y))) for x in (0, 52, 373, 425) for y in (0, 120, 239)} == {paper}

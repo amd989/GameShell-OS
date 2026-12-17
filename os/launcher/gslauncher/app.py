@@ -229,7 +229,8 @@ class App:
         low = self.status.battery is not None and self.status.battery < 20
         self.farewell = "gameover" if low else "seeyou"
         self.helper.ask("screen", to="on")
-        self.canvas.icon("wallpaper/%s.png" % self.farewell, (0, 0))
+        with self.canvas.fitting(None):                 # a picture of 320: in the middle of a TV
+            self.canvas.icon("wallpaper/%s.png" % self.farewell, (0, 0))
         self.canvas.show()
 
     still = False                                       # tests stop the clock
