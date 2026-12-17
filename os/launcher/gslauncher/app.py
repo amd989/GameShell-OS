@@ -7,6 +7,7 @@ from gsgames.play import held
 from gsgames.favourites import Favourites
 from gshelper.state import State
 from gslauncher import bars, card, dialogs
+from gslauncher.downloads import Downloads
 from gslauncher.alive import Alive
 from gslauncher.idle import Idle
 from gslauncher.page import Page
@@ -46,6 +47,7 @@ class App:
         self.card_note, self.card_said = card.NOTE, False
         self.langs = self.default_skin = None           # folders, for the pages that offer others
         self.news = add.NEWS                            # what gs-add placed, said once
+        self.downloads = Downloads()                    # Warehouse's: they outlive its page
 
     def use(self, theme=None, lang=None):
         """Another skin or language, at once. False: this skin breaks the launcher, so nothing was changed."""
@@ -175,6 +177,9 @@ class App:
         for e in self.helper.events():
             self.report(e)
         self._news()
+        self.downloads.settle()                         # never during a game: this round does not run then
+        if self.status.downloading != self.downloads.busy:
+            self.status.downloading, self.dirty = self.downloads.busy, True
         for raw in events:
             awake = self.idle.state == "on"
             use = self.idle.key(now) == "use"

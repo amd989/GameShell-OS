@@ -20,6 +20,7 @@ class Status:
     wifi: int | None = None                         # 0 to 100 when connected
     bluetooth: bool | None = None
     airplane: bool = False
+    downloading: bool = False                       # Warehouse is downloading
 
 
 def step(value, ends):
@@ -38,13 +39,15 @@ def title(c, text, status):
     clock = c.text((c.width - 3, (24 - c.measure(status.clock, "varela", 12)[1]) / 2), status.clock, "varela", 12, "Text", align="right")
     x, y = clock.left - 54, 12
     c.icon(ICONS % "bluetooth", (x - 18, y), {True: 0, False: 1, None: 2}[status.bluetooth], SMALL, center=True)
+    if status.downloading:
+        c.icon(ICONS % "download", (x - 38, y), 0, SMALL, center=True)
     c.icon(ICONS % "soundvolume", (x, y), step(status.volume or 0, VOLUME), SMALL, center=True)
     c.icon(ICONS % "wifi", (x + 23, y), 5 if status.airplane else wifi_frame(status.wifi), SMALL, center=True)
     if status.battery is None:
         c.icon(ICONS % "battery_unknown", (x + 44, y), 0, SMALL, center=True)
     else:
         c.icon(ICONS % ("withcharging" if status.charging else "without_charging"), (x + 44, y), step(status.battery, BATTERY), SMALL, center=True)
-    c.text((3, (24 - c.measure(text, "varela", 16)[1]) / 2), text, "varela", 16, "Text", width=x - 32)
+    c.text((3, (24 - c.measure(text, "varela", 16)[1]) / 2), text, "varela", 16, "Text", width=x - (52 if status.downloading else 32))
     c.line((0, 24), (c.width, 24))
 
 
