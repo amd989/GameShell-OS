@@ -1,0 +1,219 @@
+"""Stage 4b part 3: Warehouse without a screen (os/games/gsgames/warehouse.py): 0.5's warehouses of games on GitHub,
+their lists, and the games installed, updated and removed without losing what the player saved."""
+import http.server
+import io
+import json
+import tarfile
+import threading
+
+import pytest
+
+from gsgames import warehouse
+from gsgames.fetch import Failed
+from gsgames.warehouse import DEFAULT, Item, Store
+
+RAW = "https://raw.githubusercontent.com/"
+
+
+@pytest.fixture
+def store(tmp_path):
+    (tmp_path / "data/games").mkdir(parents=True)
+    known = tmp_path / "known.json"
+    known.write_text(json.dumps({"Robo": "It needs Python 2, which Debian 13 does not have."}))
+    return Store(tmp_path / "data", tmp_path / "home", known)
+
+
+def game(title="Robo", kind="launcher", name=None):
+    return Item(title, RAW + "clockworkpi/warehouse/master/GameJam%2019q4//" + title + "/file/" + (name or title + ".tar.gz"), kind)
+
+
+def tgz(members):
+    b = io.BytesIO()
+    with tarfile.open(fileobj=b, mode="w:gz") as t:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+    return b.getvalue()
+
+
+def archive(tmp_path, members, name="a.tar.gz"):
+    f = tmp_path / name
+    f.write_bytes(tgz(members))
+    return f
+
+
+# ---- warehouses
+def test_the_first_warehouse_is_clockworkpis(store):
+    assert store.houses() == [DEFAULT]
+    assert DEFAULT.file == RAW + "clockworkpi/warehouse/master/index.json" and DEFAULT.type == "source"
+
+
+def test_a_warehouse_is_added_by_its_github_address(store):
+    assert store.add_house("  https://github.com/a/b.git/ ") == ""
+    assert store.houses()[1] == Item("github.com/a/b", RAW + "a/b/master/index.json", "source")
+    assert Store(store.data, store.home, store.known_file).houses()[1].title == "github.com/a/b"     # kept
+
+
+@pytest.mark.parametrize("text, says", [("gitlab.com/a/b", "Warehouse url error!"), ("github.com/a", "Warehouse url error!"),
+                                        ("github.com/clockworkpi/warehouse", "Warehouse existed!")])
+def test_a_wrong_or_known_address_is_refused(store, text, says):
+    assert store.add_house(text) == says and store.houses() == [DEFAULT]
+
+
+def test_an_added_warehouse_can_be_removed_but_not_the_first(store):
+    store.add_house("github.com/a/b")
+    store.remove_house(store.houses()[1])
+    store.remove_house(DEFAULT)
+    assert store.houses() == [DEFAULT]
+
+
+# ---- lists
+def test_a_list_is_cached_by_its_path(store):
+    assert store.cached(game().file) == store.data / "games/Warehouse/.lists/clockworkpi/warehouse/master/GameJam 19q4/Robo/file/Robo.tar.gz"
+
+
+def test_a_list_is_read_from_its_cache(store):
+    assert store.read(DEFAULT) is None
+    f = store.cached(DEFAULT.file)
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({"list": [{"title": "2019 GAME JAM", "file": RAW + "x/index.json", "type": "dir", "extra": 1}]}))
+    assert store.read(DEFAULT) == [Item("2019 GAME JAM", RAW + "x/index.json", "dir")]
+
+
+def test_a_broken_list_is_an_error(store):
+    f = store.cached(DEFAULT.file)
+    f.parent.mkdir(parents=True)
+    f.write_text("{")
+    with pytest.raises(ValueError):
+        store.read(DEFAULT)
+
+
+def test_update_forgets_the_lists_of_a_house(store):
+    top = store.cached(DEFAULT.file)
+    inner = top.parent / "GameJam 19q4/index.json"
+    shot = top.parent / "GameJam 19q4/Robo/shots/Robo.png"
+    for f in (top, inner, shot):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("{}")
+    store.forget(DEFAULT)
+    assert not top.exists() and not inner.exists() and shot.exists()
+
+
+# ---- games
+def test_installed_means_the_folder_is_there(store):
+    g = game()
+    store.cached(g.file).parent.mkdir(parents=True)
+    store.cached(g.file).write_bytes(b"archive")
+    assert not store.installed(g)
+    store.folder(g).mkdir(parents=True)
+    assert store.installed(g)
+
+
+def test_a_game_is_installed_from_its_archive(store, tmp_path):
+    g = game()
+    a = archive(tmp_path, {"Robo/Robo.love": b"love", "Robo/Robo.sh": b"love Robo.love\n"})
+    store.install(g, a, {"etag": "1", "size": 10})
+    assert (store.folder(g) / "Robo.love").read_bytes() == b"love" and store.installed(g) and not a.exists()
+    assert not store.changed(g, {"etag": "1", "size": 10})
+
+
+def test_a_bad_archive_installs_nothing(store, tmp_path):
+    g = game()
+    store.folder(g).mkdir(parents=True)
+    (store.folder(g) / "save.dat").write_bytes(b"mine")
+    with pytest.raises(ValueError):
+        store.install(g, archive(tmp_path, {"Robo/ok": b"1", "../evil": b"e"}), {})
+    assert (store.folder(g) / "save.dat").read_bytes() == b"mine" and not (tmp_path / "data/games/evil").exists()
+    assert [p.name for p in store.root.iterdir() if p.name.startswith(".Robo")] == []
+
+
+def test_update_keeps_the_players_files(store, tmp_path):
+    g = game()
+    store.install(g, archive(tmp_path, {"Robo/Robo.love": b"v1"}), {"etag": "1"})
+    (store.folder(g) / "save.dat").write_bytes(b"mine")
+    store.install(g, archive(tmp_path, {"Robo/Robo.love": b"v2"}), {"etag": "2"})
+    assert (store.folder(g) / "Robo.love").read_bytes() == b"v2" and (store.folder(g) / "save.dat").read_bytes() == b"mine"
+    assert (store.root / ".Trash/Robo/Robo.love").read_bytes() == b"v1"
+
+
+def test_remove_puts_the_game_in_the_trash(store, tmp_path):
+    g = game()
+    store.install(g, archive(tmp_path, {"Robo/Robo.love": b"v1"}), {})
+    store.remove(g)
+    assert not store.installed(g) and (store.root / ".Trash/Robo/Robo.love").exists()
+
+
+def test_a_changed_archive_is_seen(store, tmp_path):
+    g = game()
+    store.install(g, archive(tmp_path, {"Robo/Robo.love": b"v1"}), {"etag": "1", "size": 5})
+    assert store.changed(g, {"etag": "2", "size": 5}) and store.changed(g, {"etag": "1", "size": 6})
+    assert not store.changed(g, {"etag": "1", "size": 5}) and not store.changed(game("Other"), {"etag": "9"})
+
+
+def test_pico8_and_tic80_carts_go_where_0_5_put_them(store, tmp_path):
+    p8, tic = game("du-pk", "pico8", "du-pk.p8.png"), game("Cat", "tic80", "robot_finally02.tic")
+    for g in (p8, tic):
+        f = tmp_path / "cart"
+        f.write_bytes(b"cart")
+        store.install(g, f, {})
+    assert (store.home / ".lexaloffle/pico-8/carts/du-pk.p8.png").exists() and (store.data / "games/TIC-80/robot_finally02.tic").exists()
+    assert store.installed(p8) and store.installed(tic)
+    store.remove(p8)
+    assert not store.installed(p8)
+
+
+def test_known_games_say_why_they_do_not_run(store):
+    assert store.known(game("Robo")).startswith("It needs Python 2") and store.known(game("Omamori")) == ""
+
+
+# ---- downloads
+class Server:
+    """Answers a doubled slash with a 307 to the single one, as GitHub does today."""
+    def __init__(self, body):
+        class H(http.server.BaseHTTPRequestHandler):
+            def answer(self, with_body):
+                if "//" in self.path[1:]:
+                    self.send_response(307)
+                    self.send_header("Location", self.path.replace("//", "/"))
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("ETag", '"abc"')
+                self.end_headers()
+                if with_body:
+                    self.wfile.write(body)
+
+            def do_GET(self):
+                self.answer(True)
+
+            def do_HEAD(self):
+                self.answer(False)
+
+            def log_message(self, *a):
+                pass
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = "http://127.0.0.1:%d" % self.httpd.server_port
+
+
+@pytest.fixture
+def served():
+    s = Server(b'{"list": []}')
+    yield s
+    s.httpd.shutdown()
+
+
+def test_lists_follow_redirects(served, tmp_path):
+    seen = []
+    headers = warehouse.get(served.url + "/a//b/index.json", tmp_path / "x/index.json", lambda d, t: seen.append((d, t)), threading.Event())
+    assert (tmp_path / "x/index.json").read_bytes() == b'{"list": []}' and headers == {"etag": '"abc"', "size": 12}
+    assert seen[-1] == (12, 12)
+    assert warehouse.head(served.url + "/a//b/index.json") == headers
+
+
+def test_no_network_is_said(tmp_path):
+    with pytest.raises(Failed):
+        warehouse.get("http://127.0.0.1:9/none", tmp_path / "x", lambda d, t: None, threading.Event())
+    assert not (tmp_path / "x").exists()
