@@ -40,6 +40,9 @@ class Downloads:
         except Failed as x:
             job.error = str(x)
             return
+        except Exception as x:                          # anything else must still end the job, or it shows "busy" forever
+            job.error = "The download did not work: %s" % x
+            return
         if not job.stop.is_set():
             job.percent, job.headers = 100, headers
 
@@ -84,7 +87,7 @@ class Downloads:
     def _settle(self, key, job):
         try:
             job.done(job.to, job.headers)
-        except (ValueError, OSError) as x:
+        except Exception as x:                          # also what nobody foresaw: the job must end
             job.error = "It could not be installed: %s" % x
             return
         with self.lock:

@@ -90,6 +90,27 @@ def test_an_unpacking_that_fails_says_why(tmp_path):
     assert "bad archive" in d.failed("Robo")
 
 
+def test_an_unexpected_error_still_ends_the_download(tmp_path):
+    def get(url, to, progress, stop):
+        raise RuntimeError("something odd")
+    d = Downloads(get=get)
+    d.start("Robo", "u", tmp_path / "a", lambda p, h: None)
+    until(lambda: d.failed("Robo"))
+    assert not d.busy
+
+
+def test_an_unexpected_error_still_ends_the_unpacking(tmp_path):
+    d = Downloads(get=fake_get())
+
+    def odd(p, h):
+        raise KeyError("odd")
+    d.start("Robo", "u", tmp_path / "a", odd)
+    until(lambda: d.waiting("Robo"))
+    d.settle()
+    until(lambda: d.failed("Robo"))
+    assert not d.busy
+
+
 def test_cancel_stops_and_forgets(tmp_path):
     hold = threading.Event()
     d = Downloads(get=fake_get(hold=hold))

@@ -190,7 +190,7 @@ class Loading(Page):
         try:
             self.get(self.item.file, self.store.cached(self.item.file), lambda d, t: None, self.stop)
             self.result = "ok"
-        except Failed:
+        except Exception:                               # Failed, and what nobody foresaw: never "Loading" forever
             self.result = "failed"
 
     def key(self, name):
@@ -232,7 +232,7 @@ class Preview(Page):
     def _fetch(self):
         try:
             self.get(self.item.shots, self.file, lambda d, t: None, self.stop)
-        except Failed:
+        except Exception:
             pass
 
     def key(self, name):
@@ -261,4 +261,7 @@ class Preview(Page):
 
 
 def open(app, store=None, get=warehouse.get, head=warehouse.head):
+    wrong = app.card()                                  # /data without the games part is not ours to write
+    if wrong:
+        return app.say(wrong)
     app.push(Warehouse(store or Store(app.data, app.user), get, head))

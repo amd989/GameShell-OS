@@ -1,6 +1,7 @@
 """Warehouse, as on ClockworkOS 0.5 (docs/os/classic-apps.md, section 3): lists of games on GitHub ("warehouses"), and
 the games installed from them. Here a game counts as installed when its folder is there (0.5 looked at the downloaded
 archive), an update keeps what the player saved, and a removed game goes to .Trash, where a PC can bring it back."""
+import http.client
 import json
 import shutil
 import tarfile
@@ -54,6 +55,15 @@ def _trash(path, folder):
     path.rename(_free(folder, path.name))
 
 
+def _plain(name):
+    """A name a list may give to a folder or a cart: one name, not hidden, leading nowhere else."""
+    return bool(name) and "/" not in name and "\\" not in name and not name.startswith(".")
+
+
+def _cart_name(url):
+    return urllib.parse.unquote(PurePosixPath(urllib.parse.urlsplit(url).path).name)
+
+
 def _leftover(name):
     """What a Mac leaves in a folder it packed: never part of a game."""
     return name.startswith("._") or name == ".DS_Store"
@@ -94,9 +104,11 @@ class Store:
 
     # ---- lists
     def cached(self, url):
-        """Where a list, picture or archive of a warehouse lies: its path on GitHub, under .lists."""
-        path = urllib.parse.unquote(urllib.parse.urlsplit(url).path)
-        return self.lists.joinpath(*[p for p in PurePosixPath(path).parts if p not in ("/", "", "..")])
+        """Where a list, picture or archive of a warehouse lies: under .lists, in a folder for its host (so never on
+        the record), at its path there."""
+        parts = urllib.parse.urlsplit(url)
+        path = urllib.parse.unquote(parts.path)
+        return self.lists.joinpath(parts.hostname or "_", *[p for p in PurePosixPath(path).parts if p not in ("/", "", ".", "..")])
 
     def read(self, item):
         """The rows of a cached list; None when it is not cached. ValueError when it is broken."""
@@ -105,7 +117,8 @@ class Store:
             return None
         try:
             rows = json.loads(f.read_text())["list"]
-            return [Item(r["title"], r["file"], r["type"], r.get("shots", "")) for r in rows]
+            items = [Item(r["title"], r["file"], r["type"], r.get("shots", "")) for r in rows]
+            return [i for i in items if i.type not in GAMES or _plain(i.title if i.type == "launcher" else _cart_name(i.file))]
         except (KeyError, TypeError) as x:
             raise ValueError(x)
 
@@ -128,7 +141,7 @@ class Store:
         return self.root / item.title
 
     def _cart(self, item):
-        name = urllib.parse.unquote(PurePosixPath(urllib.parse.urlsplit(item.file).path).name)
+        name = _cart_name(item.file)
         return (self.home / ".lexaloffle/pico-8/carts" if item.type == "pico8" else self.data / "games/TIC-80") / name
 
     def where(self, item):
@@ -150,6 +163,8 @@ class Store:
         """The downloaded archive (or cart) into place. An old copy goes to .Trash, after what the player saved in it was
         carried over. ValueError, and nothing changed, when the archive is broken or leads out of its folder."""
         archive = Path(archive)
+        if not _plain(item.title if item.type == "launcher" else _cart_name(item.file)):
+            raise ValueError("%s leads out of its folder" % item.title)
         if item.type != "launcher":
             to = self._cart(item)
             to.parent.mkdir(parents=True, exist_ok=True)
@@ -211,8 +226,8 @@ def get(url, to, progress, stop):
     """Downloads url into to (redirects followed). Returns {"etag", "size"}. Raises Failed with the sentence to show."""
     to = Path(to)
     part = to.with_name(to.name + ".part")
-    to.parent.mkdir(parents=True, exist_ok=True)
     try:
+        to.parent.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(url, timeout=20) as r, open(part, "wb") as out:
             headers, done = _headers(r), 0
             while chunk := r.read(65536):
@@ -221,17 +236,22 @@ def get(url, to, progress, stop):
                 out.write(chunk)
                 done += len(chunk)
                 progress(done, headers["size"] or done)
+        if headers["size"] and done != headers["size"]:         # the connection ended early: not the whole file
+            raise Failed(NO_NET)
         part.replace(to)
         return headers
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         raise Failed(NO_NET)
     finally:
-        part.unlink(missing_ok=True)
+        try:
+            part.unlink(missing_ok=True)
+        except OSError:                                 # its folder could not be made
+            pass
 
 
 def head(url):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=20) as r:
             return _headers(r)
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
         raise Failed(NO_NET)

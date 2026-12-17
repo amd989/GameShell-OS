@@ -41,13 +41,15 @@ def listed(store, item, rows):
 class Net:
     """A pretend GitHub: lists by address, everything else an archive. hold: downloads wait for it."""
     def __init__(self):
-        self.lists, self.hold, self.fail, self.heads = {}, None, "", {}
+        self.lists, self.hold, self.fail, self.heads, self.crash = {}, None, "", {}, None
 
     def get(self, url, to, progress, stop):
         if self.hold:
             self.hold.wait(5)
         if self.fail:
             raise Failed(self.fail)
+        if self.crash:
+            raise self.crash
         progress(50, 100)
         to.parent.mkdir(parents=True, exist_ok=True)
         to.write_text(json.dumps({"list": self.lists[url]})) if url in self.lists else to.write_bytes(b"archive")
@@ -103,6 +105,19 @@ def test_a_list_that_cannot_be_fetched_says_so(app):
     until(app, lambda: app.page.text == "Fetch house failed")
     app.press(B)
     assert isinstance(app.page, warehouse.Warehouse) and labels(app)[0] == DEFAULT.title
+
+
+def test_a_list_that_fails_oddly_says_so(app):
+    app.net.crash = RuntimeError("odd")
+    app.press(A)
+    until(app, lambda: app.page.text == "Fetch house failed")
+
+
+def test_warehouse_needs_the_games_part(app):
+    app.back()
+    app.card = lambda: "the games part has errors; check the card in a PC"
+    warehouse.open(app, store=app.store, get=app.net.get, head=app.net.head)
+    assert "errors" in app.message and not isinstance(app.page, warehouse.Warehouse)
 
 
 def test_a_broken_cached_list_says_so(app):

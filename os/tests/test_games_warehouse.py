@@ -70,7 +70,26 @@ def test_an_added_warehouse_can_be_removed_but_not_the_first(store):
 
 # ---- lists
 def test_a_list_is_cached_by_its_path(store):
-    assert store.cached(game().file) == store.data / "games/Warehouse/.lists/clockworkpi/warehouse/master/GameJam 19q4/Robo/file/Robo.tar.gz"
+    assert store.cached(game().file) == store.data / ("games/Warehouse/.lists/raw.githubusercontent.com/clockworkpi/warehouse/master/"
+                                                      "GameJam 19q4/Robo/file/Robo.tar.gz")
+
+
+def test_nothing_a_list_names_lands_on_the_record(store):
+    assert store.cached("https://x/installed.json") != store.record
+    assert store.cached("https://%s/installed.json" % warehouse.RAW) != store.record
+
+
+def test_a_game_whose_name_leads_elsewhere_is_left_out(store):
+    f = store.cached(DEFAULT.file)
+    f.parent.mkdir(parents=True)
+    rows = [{"title": "../PICO-8", "file": RAW + "a/Robo.tar.gz", "type": "launcher"},
+            {"title": ".hidden", "file": RAW + "a/h.tar.gz", "type": "launcher"},
+            {"title": "Bashrc", "file": RAW + "a/..%2F..%2F..%2F.bashrc", "type": "pico8"},
+            {"title": "Cat", "file": RAW + "a/b%5Cc.tic", "type": "tic80"},
+            {"title": "Robo", "file": RAW + "a/Robo.tar.gz", "type": "launcher"},
+            {"title": "Cart", "file": RAW + "a/cart.p8.png", "type": "pico8"}]
+    f.write_text(json.dumps({"list": rows}))
+    assert [i.title for i in store.read(DEFAULT)] == ["Robo", "Cart"]
 
 
 def test_a_list_is_read_from_its_cache(store):
@@ -187,7 +206,7 @@ def test_known_games_say_why_they_do_not_run(store):
 # ---- downloads
 class Server:
     """Answers a doubled slash with a 307 to the single one, as GitHub does today."""
-    def __init__(self, body):
+    def __init__(self, body, short=False):
         class H(http.server.BaseHTTPRequestHandler):
             def answer(self, with_body):
                 if "//" in self.path[1:]:
@@ -196,7 +215,7 @@ class Server:
                     self.end_headers()
                     return
                 self.send_response(200)
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Length", str(len(body) * (10 if short else 1)))     # short: the rest never comes
                 self.send_header("ETag", '"abc"')
                 self.end_headers()
                 if with_body:
@@ -234,3 +253,19 @@ def test_no_network_is_said(tmp_path):
     with pytest.raises(Failed):
         warehouse.get("http://127.0.0.1:9/none", tmp_path / "x", lambda d, t: None, threading.Event())
     assert not (tmp_path / "x").exists()
+
+
+def test_a_download_cut_short_is_not_whole(tmp_path):
+    s = Server(b"0123456789", short=True)
+    try:
+        with pytest.raises(Failed):
+            warehouse.get(s.url + "/Robo.tar.gz", tmp_path / "Robo.tar.gz", lambda d, t: None, threading.Event())
+    finally:
+        s.httpd.shutdown()
+    assert not (tmp_path / "Robo.tar.gz").exists()
+
+
+def test_a_download_with_nowhere_to_go_says_so(served, tmp_path):
+    (tmp_path / "file").write_text("not a folder")
+    with pytest.raises(Failed):
+        warehouse.get(served.url + "/index.json", tmp_path / "file/x/index.json", lambda d, t: None, threading.Event())
