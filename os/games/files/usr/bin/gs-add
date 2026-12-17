@@ -1,0 +1,6 @@
+#!/usr/bin/python3
+"""gs-add   puts what was dropped into /data/games/Add games here where it belongs (started by gs-add.path)"""
+import sys
+from gsgames.add import main
+
+sys.exit(main(sys.argv[1:]))

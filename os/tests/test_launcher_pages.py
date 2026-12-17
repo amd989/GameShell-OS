@@ -367,6 +367,6 @@ def test_pictures_of_05s_home(tmp_path):
     app.press(A)
     assert app.page.title == "Indie Games"
     picture("indie-games", app)
-    app.press(B, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, A)
+    app.press(B, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, A)       # Warehouse came after Indie Games
     assert app.page.title == "Utils"
     picture("utils", app)

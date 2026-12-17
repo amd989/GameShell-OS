@@ -3,6 +3,7 @@
 Switching off: systemd tells this program and the emulator at the same time. RetroArch saves and ends when it is told
 once, and gives up without saving when it is told twice. So nothing is ever passed on from here, only waited for.
 """
+import dataclasses
 import fcntl
 import os
 import socket
@@ -18,7 +19,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from gsgames import apps, saves, settings, standalone
+from gsgames import add, apps, saves, settings, standalone
 from gsgames.standalone import CannotStart
 from gsgames.systems import emulator, ending, entry
 
@@ -330,8 +331,31 @@ def run_program(path, name):
     """A program of the menu, watched like a game: holding MENU ends it."""
     if not path.is_file():
         return Outcome(False, "%s is not there any more." % name)
+    return _watched(name, Command(["/bin/bash", str(path)], path.parent, _environment()))
+
+
+def run_love(love, name):
+    """A LOVE game of Warehouse, by our love (into cage on a TV), not by its own script."""
+    if not love.is_file():
+        return Outcome(False, "%s is not there any more." % name)
+    return _watched(name, own_command("love", love, love.parent))
+
+
+def run_cart(kind, cart, data=Path("/data"), home=None):
+    """A cart of Warehouse in PICO-8 ("pico8") or TIC-80 ("tic80"), started like their entries of Home."""
+    row = apps.APPS[kind]
+    if kind == "pico8":
+        if not apps.where(row, data):
+            return Outcome(False, add.hint(row.name, row.drop, None))
+        row = dataclasses.replace(row, run=(row.run[0], "-run", str(cart)))
+    else:
+        row = dataclasses.replace(row, run=(row.run[0], "--fullscreen", "--skip", "--fs={games}/TIC-80", str(cart)))
+    return run_app(row, data, home)
+
+
+def _watched(name, command):
     try:
-        code, seconds, menu = _run(Command(["/bin/bash", str(path)], path.parent, _environment()))
+        code, seconds, menu = _run(command)
     except OSError as x:
         return Outcome(False, "%s could not be started: %s" % (name, x.strerror))
     if menu.killed:
@@ -370,6 +394,8 @@ def run_app(app, data=Path("/data"), home=None):
         return Outcome(False, lacking)
     try:
         apps.first_settings(app, home)
+        if app.id == "pico8":
+            apps.pico8_keys(home)
         code, seconds, menu = _run(app_command(app, data, home))
         if app.fallback == "cage" and code and seconds < QUICK and not menu.asked:     # its SDL found no screen it can use
             code, seconds, menu = _run(app_command(app, data, home, cage=True))

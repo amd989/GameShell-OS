@@ -19,7 +19,7 @@ Architecture: all
 Maintainer: GameShell OS
 Section: games
 Priority: optional
-Depends: python3, sudo, hostname, alsa-utils, libarchive-tools, retroarch, libretro-core-info
+Depends: python3, python-is-python3, python3-pygame, sudo, hostname, alsa-utils, libarchive-tools, retroarch, libretro-core-info
 Recommends: libretro-mgba, libretro-nestopia, libretro-gambatte$OURS
 Description: GameShell OS games
  The fifteen systems of ClockworkOS 0.5 in a plain list: finds games, keeps saves, starts emulators.
