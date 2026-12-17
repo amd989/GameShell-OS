@@ -2,6 +2,7 @@
 console, the PICO-8 zip for Raspberry Pi over PICO-8 (the old one kept), carts and LOVE games into their places. What
 cannot be placed stays, with the reason in a note beside it."""
 import re
+import shutil
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -87,3 +88,156 @@ def place(f, data, home):
         if could:
             return "%s: it could be for %s; put it into the right one yourself." % (name, ", ".join(could))
     return "%s: the GameShell does not know this kind of file." % name
+
+
+# ---- sorting
+READ_ME = """Put games here and the GameShell puts them where they belong:
+- PICO-8: the zip for Raspberry Pi (pico-8_..._raspi.zip). The old PICO-8 is kept next to it.
+- ROMs: .gba .gb .gbc .nes .sfc .md .gg .gen .smd .32x .col .lnx .n64 .z64 .v64 .pbp and the other endings of
+  Retro Games, alone or in a zip of one console.
+- PICO-8 carts (.p8 .p8.png), TIC-80 carts (.tic), LOVE games (.love).
+A file leaves this folder once it is sorted. A file that replaces another moves the old one into .Trash of that folder.
+Files the GameShell cannot place stay here, with the reason in "Not sorted.txt".
+"""
+STEADY = 5                              # seconds without a change before a file is touched: Samba writes in parts
+VERSION = re.compile(rb"v(\d[\w.]*)")
+
+
+def _crlf(text):
+    return text.replace("\n", "\r\n").encode()
+
+
+def prepare(drop):
+    """The folder, and its read-me as it should be."""
+    drop = Path(drop)
+    drop.mkdir(parents=True, exist_ok=True)
+    readme, text = drop / README, _crlf(READ_ME)
+    if not readme.is_file() or readme.read_bytes() != text:
+        readme.write_bytes(text)
+
+
+def steady(f, now):
+    return now - f.stat().st_mtime >= STEADY
+
+
+def _free(folder, name):
+    """A name in folder that nothing has yet: name, else "stem (2).ext" and so on."""
+    new, n = folder / name, 1
+    stem, suffix = (name[:-7], name[-7:]) if name.lower().endswith(".p8.png") else (Path(name).stem, Path(name).suffix)
+    while new.exists():
+        n += 1
+        new = folder / ("%s (%d)%s" % (stem, n, suffix))
+    return new
+
+
+def _trash(f):
+    """Moves f into .Trash of its folder, where Retro Games does not list it and a PC can bring it back."""
+    folder = f.parent / ".Trash"
+    folder.mkdir(exist_ok=True)
+    new = _free(folder, f.name)
+    f.rename(new)
+    return new
+
+
+def _put(src, folder, name=None):
+    """src into folder as name. True when something new is there, False when it was there already."""
+    folder.mkdir(parents=True, exist_ok=True)
+    to = folder / (name or src.name)
+    if to.is_file():
+        if to.read_bytes() == (src.read_bytes() if isinstance(src, Path) else src):
+            if isinstance(src, Path):
+                src.unlink()
+            return False
+        _trash(to)
+    if isinstance(src, Path):
+        shutil.move(str(src), str(to))
+    else:
+        to.write_bytes(src)
+    return True
+
+
+def _members(z, strip=0):
+    """The files of a zip as (parts below the stripped folders, info), refusing names that lead out."""
+    for m in z.infolist():
+        name = PurePosixPath(m.filename)
+        if name.is_absolute() or ".." in name.parts:
+            raise ValueError("a file in it leads out of its folder")
+        if not m.is_dir() and len(name.parts) > strip:
+            yield name.parts[strip:], m
+
+
+def _version(folder):
+    for n in ("pico-8.txt", "readme_pico-8.txt"):
+        try:
+            found = VERSION.search((folder / n).read_bytes())
+        except OSError:
+            continue
+        if found:
+            return found.group(1).decode()
+    return ""
+
+
+def _pico8(f, p):
+    """PICO-8 from its zip: unpacked whole beside the old one, which is kept as pico-8-<version>-old."""
+    version = p.what.split()[-1]
+    if p.to.is_dir() and _version(p.to) == version:
+        f.unlink()
+        return "%s is already here" % p.what
+    new = p.to.parent / ".pico-8.new"
+    shutil.rmtree(new, ignore_errors=True)
+    try:
+        with zipfile.ZipFile(f) as z:
+            for parts, m in _members(z, strip=1):
+                to = new.joinpath(*parts)
+                to.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(m) as src, open(to, "wb") as out:
+                    shutil.copyfileobj(src, out)
+        if p.to.exists():
+            old = _version(p.to)
+            p.to.rename(_free(p.to.parent, "pico-8-%s-old" % old if old else "pico-8-old"))
+        new.rename(p.to)
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+    f.unlink()
+    return "%s added" % p.what
+
+
+def _roms_zip(f, p):
+    added = 0
+    with zipfile.ZipFile(f) as z:
+        for parts, m in _members(z):
+            added += _put(z.read(m), p.to, parts[-1])
+    f.unlink()
+    return added
+
+
+def sort(drop, data, home, now):
+    """Sorts what lies in drop. Returns (sentences for the news, how many files are still arriving)."""
+    drop = Path(drop)
+    news, games, waiting, reasons = [], {}, 0, []
+    for f in sorted(drop.iterdir()) if drop.is_dir() else ():
+        if ours(f.name) or not f.is_file() or f.name.startswith("."):
+            continue
+        if not steady(f, now):
+            waiting += 1
+            continue
+        p = place(f, data, home)
+        if isinstance(p, str):
+            reasons.append(p)
+            continue
+        try:
+            if p.kind == "pico8":
+                news.append(_pico8(f, p))
+            elif p.kind == "roms-zip":
+                games[p.what] = games.get(p.what, 0) + _roms_zip(f, p)
+            else:
+                games[p.what] = games.get(p.what, 0) + _put(f, p.to)
+        except (ValueError, zipfile.BadZipFile, OSError) as x:
+            reasons.append("%s: it could not be placed (%s)." % (f.name, x))
+    news += ["%d game%s added to %s" % (n, "" if n == 1 else "s", what) for what, n in games.items() if n]
+    note = drop / NOT_SORTED
+    if reasons:
+        note.write_bytes(_crlf("".join(r + "\n" for r in reasons)))
+    elif note.exists():
+        note.unlink()
+    return news, waiting
