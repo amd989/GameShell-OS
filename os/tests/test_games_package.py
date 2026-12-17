@@ -50,3 +50,4 @@ def test_gs_add_runs_as_cpi_after_the_card():
 def test_the_games_package_turns_gs_add_on():
     text = (SRC / "games/postinst").read_text()
     assert "systemctl enable gs-add.path gs-add.service" in text and "systemctl start gs-add.path" in text      # on a running device too
+    assert "systemctl --no-block start gs-add.service" in text      # which makes the folder and its read-me at once

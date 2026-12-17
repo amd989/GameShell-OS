@@ -304,3 +304,12 @@ def test_pico8_and_no909_name_the_file_to_drop():
     from gsgames.apps import APPS
     assert APPS["pico8"].drop == "pico-8_..._raspi.zip" and APPS["no909"].drop == "no-909.love"
     assert APPS["planet-busters"].drop == ""
+
+
+def test_the_version_is_read_from_pico8s_own_manual(tmp_path):
+    """The Raspberry Pi zip has pico-8_manual.txt, whose first lines say "PICO-8 v0.2.7" (seen on the owner's copy)."""
+    old_pico8(tmp_path, text=None)
+    (tmp_path / "games/PICO-8/pico-8/pico-8_manual.txt").write_bytes(b"===\n    PICO-8 v0.2.6b\n    https://www.pico-8.com\n")
+    pico8_zip(tmp_path, members={"pico-8/pico8_dyn": b"new", "pico-8/pico-8_manual.txt": b"PICO-8 v0.2.7\n"})
+    assert sort(tmp_path) == (["PICO-8 0.2.7 added"], 0)
+    assert (tmp_path / "games/PICO-8/pico-8-0.2.6b-old/pico8_dyn").read_bytes() == b"old"

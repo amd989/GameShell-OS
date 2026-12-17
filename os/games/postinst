@@ -17,6 +17,7 @@ if [ "$1" = configure ]; then
 		systemctl daemon-reload
 		systemctl try-restart gs-list.service || true
 		systemctl start gs-add.path || true
+		systemctl --no-block start gs-add.service || true
 		systemctl reset-failed gs-launcher.service 2>/dev/null || true
 		systemctl --no-block try-restart gs-launcher.service || true	# it uses this code too
 	fi

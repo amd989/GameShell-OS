@@ -176,7 +176,7 @@ def _members(z, strip=0):
 
 
 def _version(folder):
-    for n in ("pico-8.txt", "readme_pico-8.txt"):
+    for n in ("pico-8_manual.txt", "pico-8.txt", "readme_pico-8.txt"):
         try:
             found = VERSION.search((folder / n).read_bytes())
         except OSError:
