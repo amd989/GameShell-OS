@@ -394,6 +394,8 @@ def run_app(app, data=Path("/data"), home=None):
         return Outcome(False, lacking)
     try:
         apps.first_settings(app, home)
+        if app.id == "pico8":
+            apps.pico8_keys(home)
         code, seconds, menu = _run(app_command(app, data, home))
         if app.fallback == "cage" and code and seconds < QUICK and not menu.asked:     # its SDL found no screen it can use
             code, seconds, menu = _run(app_command(app, data, home, cage=True))

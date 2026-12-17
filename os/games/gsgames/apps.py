@@ -113,6 +113,26 @@ def missing(app, data):
     return "" if where(app, data) else COPY % (app.copy, app.folder)
 
 
+# PICO-8 listens to Z and X; the keypad's A and B type J and K (SDL scancodes 13 and 14), as 0.5's config.txt had them
+KEYS = "button_keys 0 0 0 0 13 14 0 0 0 0 0 0 0"
+
+
+def pico8_keys(home):
+    """PICO-8's A and B on the keypad's, unless the player chose keys. Before every start: it writes config.txt when it
+    ends, all zeros when it had none."""
+    f = Path(home) / ".lexaloffle/pico-8/config.txt"
+    try:
+        lines = f.read_text().splitlines()
+    except OSError:
+        lines = []
+    mine = [l for l in lines if l.split()[:1] == ["button_keys"]]
+    if any(n != "0" for l in mine for n in l.split()[1:]):
+        return
+    lines = [KEYS if l in mine else l for l in lines] if mine else lines + [KEYS]
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("".join(l + "\n" for l in lines))
+
+
 def first_settings(app, home):
     """The row's settings files (SETTINGS/<id>/, as they lie in a home) into the player's home, each only when the
     player has none: their own changes stay."""
