@@ -5,7 +5,7 @@ import re
 import signal
 from pathlib import Path
 
-from gsgames import apps, play
+from gsgames import add, apps, play
 from gshelper.state import State
 from gslauncher import menu
 from gslauncher.alive import Alive
@@ -51,6 +51,9 @@ class Menu(IconPage):
                 self.app.say(wrong)
             elif lacking and row.fetch:
                 page("fetch").open(self.app, row, data)
+            elif lacking and row.drop:                  # gs-add can place it: say where to drop it
+                say = lambda cloud: self.app.say(add.hint(row.name, row.drop, cloud))
+                self.app.do("tinycloud", say, refused=lambda error: say(None))
             elif lacking:
                 self.app.say(lacking)
             else:

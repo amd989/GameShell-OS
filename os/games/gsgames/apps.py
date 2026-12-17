@@ -27,6 +27,7 @@ class App:
     env: Mapping = field(default_factory=dict)
     home: str = ""                      # where it runs, and may write; empty: the folder its files were found in
     fetch: Fetch | None = None          # a download the player may ask for
+    drop: str = ""                      # the file to drop into Add games here, when gs-add can place it
     fallback: str = ""                  # "cage": started again inside cage when it ends at once with an error
     core: str = ""                      # a libretro core: run is the content, started like a game of RetroArch
 
@@ -48,7 +49,7 @@ _ROWS = [
     App("freedm", "FreeDM", ("chocolate-doom", "-iwad", "/usr/share/games/doom/freedm.wad"), home="{home}"),
     # PICO-8, bought by the player; straight on the screen when its SDL can, else inside cage.
     App("pico8", "PICO-8", ("{found}/pico8_dyn", "-splore"), needs=("pico8_dyn",), folder="PICO-8", copy="games/PICO-8",
-        home="{home}", fallback="cage"),
+        home="{home}", fallback="cage", drop="pico-8_..._raspi.zip"),
     # TIC-80 Pro in Surf, cartridges in games/TIC-80. Its buttons A B X Y are the keypad's.
     # It stops with "is not a folder" when --fs names nothing: running there makes the folder on a new card.
     App("tic80", "TIC-80", (ALONE + "/tic80/tic80", "--fullscreen", "--skip", "--fs={games}/TIC-80", "--cmd=surf"),
@@ -66,7 +67,7 @@ _ROWS = [
                     "7790d09a2a3addcd33c66ef063d5900eb81cc9c342f4807eb8356364dd1d9277", 4754048,
                     "games/OpenTyrian", strip=1, site="camanis.net")),
     App("no909", "No.909", ("love", "{found}/no-909.love"), needs=("no-909.love",), folder="No.909", tv_cage="wayland",
-        copy=INDIE + "35_No.909", env=GLES, home="{home}"),
+        copy=INDIE + "35_No.909", env=GLES, home="{home}", drop="no-909.love"),
     # ChaiLove and 2048 are cores: the keys are RetroArch's, as for every game.
     App("floppybird", "FloppyBird", ("{found}/FloppyBird.chailove",), needs=("FloppyBird.chailove",), folder="FloppyBird",
         copy=INDIE + "39_FloppyBird", home="{home}", core="chailove"),

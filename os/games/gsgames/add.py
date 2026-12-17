@@ -91,6 +91,14 @@ def place(f, data, home):
     return "%s: the GameShell does not know this kind of file." % name
 
 
+def hint(name, drop, cloud):
+    """Where to drop the file a Home entry lacks: with the address while TinyCloud shares the games drive."""
+    if cloud and cloud.get("on") and cloud.get("address"):
+        return "%s is not here yet. Drop %s into \\\\%s\\games\\%s" % (name, drop, cloud["address"], DROP)
+    return ("%s is not here yet. Turn on TinyCloud and drop %s into games\\%s, or put the card in a PC and drop it there."
+            % (name, drop, DROP))
+
+
 # ---- sorting
 READ_ME = """Put games here and the GameShell puts them where they belong:
 - PICO-8: the zip for Raspberry Pi (pico-8_..._raspi.zip). The old PICO-8 is kept next to it.

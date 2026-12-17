@@ -107,3 +107,44 @@ def test_which_rows_use_the_games_part():
     uses = {i for i, r in apps.APPS.items() if apps.uses_games(r)}
     assert uses == {"cavestory", "pico8", "tic80", "planet-busters", "opentyrian", "no909", "floppybird", "nyancat",
                     "2048", "gsplauncher"}
+
+
+# ---- Add games here
+@pytest.fixture
+def lacking(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    (data / "games").mkdir(parents=True)
+    ours = tmp_path / "menu"
+    ours.mkdir()
+    (ours / "50_PICO-8.app").write_text("pico8\n")
+    (ours / "60_Planet-Busters.app").write_text("planet-busters\n")
+    monkeypatch.setattr(main, "DATA", data)
+    app = make(tmp_path, main.Menu("GameShell", [ours, tmp_path / "users"]))
+    app.card = lambda: ""
+    return app
+
+
+def test_pico8_without_its_files_says_where_to_drop_them(lacking):
+    lacking.helper.answers["tinycloud"] = {"ok": True, "value": {"on": True, "address": "10.0.0.2", "key": "k", "usb": "", "name": ""}}
+    lacking.press("left", A)                            # Home starts on its second entry
+    assert lacking.message == "PICO-8 is not here yet. Drop pico-8_..._raspi.zip into \\\\10.0.0.2\\games\\Add games here"
+
+
+def test_without_tinycloud_it_says_how(lacking):
+    lacking.helper.answers["tinycloud"] = {"ok": False, "error": "no helper"}
+    lacking.press("left", A)
+    assert lacking.message.startswith("PICO-8 is not here yet. Turn on TinyCloud")
+
+
+def test_an_entry_without_a_drop_keeps_its_copy_sentence(lacking):
+    lacking.press(A)
+    assert lacking.message == apps.COPY % (apps.APPS["planet-busters"].copy, "Planet-Busters")
+
+
+def test_news_of_gs_add_is_shown_once(lacking, tmp_path):
+    lacking.news = tmp_path / "news"
+    lacking.news.write_text("PICO-8 0.2.7 added\n2 games added to MGBA\n")
+    lacking.wait(0.1)
+    assert lacking.message == "PICO-8 0.2.7 added, 2 games added to MGBA" and not lacking.news.exists()
+    lacking.wait(5)
+    assert lacking.message == ""

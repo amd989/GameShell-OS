@@ -286,3 +286,21 @@ def test_gs_add_gives_up_after_ten_minutes(tmp_path):
 def test_gs_add_without_the_games_part_does_nothing(tmp_path):
     assert add.main([], data=tmp_path / "data", home=tmp_path / "home", news=tmp_path / "news") == 0
     assert not (tmp_path / "data").exists() and not (tmp_path / "news").exists()
+
+
+# ---- Task 4: the GameShell tells where to drop
+def test_the_hint_names_the_address_when_tinycloud_is_on():
+    assert add.hint("PICO-8", "pico-8_..._raspi.zip", {"on": True, "address": "192.168.1.117"}) == \
+        "PICO-8 is not here yet. Drop pico-8_..._raspi.zip into \\\\192.168.1.117\\games\\Add games here"
+
+
+@pytest.mark.parametrize("cloud", [{"on": False, "address": "192.168.1.117"}, {"on": True, "address": None}, None])
+def test_the_hint_says_how_when_tinycloud_is_off(cloud):
+    assert add.hint("No.909", "no-909.love", cloud) == ("No.909 is not here yet. Turn on TinyCloud and drop no-909.love into "
+                                                        "games\\Add games here, or put the card in a PC and drop it there.")
+
+
+def test_pico8_and_no909_name_the_file_to_drop():
+    from gsgames.apps import APPS
+    assert APPS["pico8"].drop == "pico-8_..._raspi.zip" and APPS["no909"].drop == "no-909.love"
+    assert APPS["planet-busters"].drop == ""
