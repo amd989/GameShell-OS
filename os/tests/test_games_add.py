@@ -1,6 +1,7 @@
 """Stage 4b part 3: "Add games here", a folder in the games share where a dropped file is put where it belongs
 (os/games/gsgames/add.py)."""
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -203,6 +204,22 @@ def test_a_zip_of_roms_is_unpacked_and_removed(tmp_path):
     assert left(tmp_path) == []
 
 
+def test_a_rom_dropped_again_is_not_read_whole(tmp_path, monkeypatch):
+    (tmp_path / "games/PCSX").mkdir(parents=True)
+    (tmp_path / "games/PCSX/a.pbp").write_bytes(b"x")
+    drop(tmp_path, "a.pbp")
+    monkeypatch.setattr(Path, "read_bytes", lambda self: (_ for _ in ()).throw(MemoryError("a 700 MB disc")))
+    sort(tmp_path)
+    assert left(tmp_path) == []
+
+
+def test_a_zip_of_roms_is_not_read_whole(tmp_path, monkeypatch):
+    aged(zipped(tmp_path / "games" / add.DROP / "gb.zip", {"a.gba": b"1"}))
+    monkeypatch.setattr(zipfile.ZipFile, "read", lambda *a: (_ for _ in ()).throw(MemoryError("a 700 MB disc")))
+    assert sort(tmp_path)[0] == ["1 game added to MGBA"]
+    assert sorted(p.name for p in (tmp_path / "games/MGBA").iterdir()) == ["a.gba"]      # nothing half-made beside it
+
+
 def test_carts_go_to_their_places(tmp_path):
     drop(tmp_path, "jelpi.p8.png")
     drop(tmp_path, "cat.tic")
@@ -268,6 +285,14 @@ def test_gs_add_writes_the_news(tmp_path):
 
 def test_gs_add_waits_for_files_still_arriving(tmp_path):
     drop(tmp_path, "a.gba", age=1)
+    clock = Clock()
+    run(tmp_path, clock)
+    assert clock.slept == [5] and (tmp_path / "games/MGBA/a.gba").exists()
+
+
+def test_a_file_dated_after_the_clock_is_sorted_once_it_stays_the_same(tmp_path):
+    f = dropped(tmp_path, "a.gba")
+    os.utime(f, (NOW + 3600, NOW + 3600))           # copied on a PC; the GameShell's clock is behind (no network)
     clock = Clock()
     run(tmp_path, clock)
     assert clock.slept == [5] and (tmp_path / "games/MGBA/a.gba").exists()

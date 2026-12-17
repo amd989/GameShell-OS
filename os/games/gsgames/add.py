@@ -2,6 +2,7 @@
 console, the PICO-8 zip for Raspberry Pi over PICO-8 (the old one kept), carts and LOVE games into their places. What
 cannot be placed stays, with the reason in a note beside it."""
 import re
+import filecmp
 import shutil
 import time
 import zipfile
@@ -125,8 +126,19 @@ def prepare(drop):
         readme.write_bytes(text)
 
 
-def steady(f, now):
-    return now - f.stat().st_mtime >= STEADY
+def steady(f, now, seen=None):
+    """Not being written any more: its time is STEADY seconds old, or its size and time have stayed the same since a
+    look STEADY seconds ago (the clock can be behind a PC's file times: the GameShell has no clock of its own)."""
+    st = f.stat()
+    if 0 <= now - st.st_mtime and now - st.st_mtime >= STEADY:
+        return True
+    if seen is None:
+        return False
+    key, before = (st.st_size, st.st_mtime), seen.get(f.name)
+    if before and before[0] == key:
+        return now - before[1] >= STEADY
+    seen[f.name] = (key, now)
+    return False
 
 
 def _free(folder, name):
@@ -149,19 +161,16 @@ def _trash(f):
 
 
 def _put(src, folder, name=None):
-    """src into folder as name. True when something new is there, False when it was there already."""
+    """The file src into folder as name. True when something new is there, False when it was there already. Files are
+    compared a piece at a time: a disc image can be bigger than the GameShell's memory."""
     folder.mkdir(parents=True, exist_ok=True)
     to = folder / (name or src.name)
     if to.is_file():
-        if to.read_bytes() == (src.read_bytes() if isinstance(src, Path) else src):
-            if isinstance(src, Path):
-                src.unlink()
+        if filecmp.cmp(to, src, shallow=False):
+            src.unlink()
             return False
         _trash(to)
-    if isinstance(src, Path):
-        shutil.move(str(src), str(to))
-    else:
-        to.write_bytes(src)
+    shutil.move(str(src), str(to))
     return True
 
 
@@ -213,21 +222,29 @@ def _pico8(f, p):
 
 def _roms_zip(f, p):
     added = 0
+    p.to.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(f) as z:
         for parts, m in _members(z):
-            added += _put(z.read(m), p.to, parts[-1])
+            temp = p.to / (".%s.new" % parts[-1])         # whole before it takes the ROM's name
+            try:
+                with z.open(m) as src, open(temp, "wb") as out:
+                    shutil.copyfileobj(src, out)
+                added += _put(temp, p.to, parts[-1])
+            finally:
+                temp.unlink(missing_ok=True)
     f.unlink()
     return added
 
 
-def sort(drop, data, home, now):
-    """Sorts what lies in drop. Returns (sentences for the news, how many files are still arriving)."""
+def sort(drop, data, home, now, seen=None):
+    """Sorts what lies in drop. Returns (sentences for the news, how many files are still arriving). seen: what earlier
+    looks of the same run saw, for steady()."""
     drop = Path(drop)
     news, games, waiting, reasons = [], {}, 0, []
     for f in sorted(drop.iterdir()) if drop.is_dir() else ():
         if ours(f.name) or not f.is_file() or f.name.startswith("."):
             continue
-        if not steady(f, now):
+        if not steady(f, now, seen):
             waiting += 1
             continue
         p = place(f, data, home)
@@ -262,10 +279,10 @@ def main(argv, data=Path("/data"), home=Path.home(), news=NEWS, sleep=time.sleep
     games = Path(data) / "games"
     if not games.is_dir():              # the games part is not there
         return 0
-    drop, said, end = games / DROP, [], clock() + PATIENCE
+    drop, said, end, seen = games / DROP, [], clock() + PATIENCE, {}
     prepare(drop)
     while True:
-        new, waiting = sort(drop, data, home, clock())
+        new, waiting = sort(drop, data, home, clock(), seen)
         said += new
         if not waiting or clock() >= end:
             break
