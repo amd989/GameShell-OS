@@ -38,7 +38,8 @@ Owner's GameShell on the owner's monitor, 16 December 2026. Kernel gs14 (a trial
 | PICO-8 (the owner's 0.2.4c) | Splore with the owner's favourites from 0.5, 4:3 in the middle; sound |
 | NyanCat (ChaiLove in RetroArch) | 4:3 in the middle; sound |
 | GBA, SNES, Game Gear from Retro Games | 4:3 in the middle; sound; a 0.5 save next to a game was brought over when it started |
-| Planet-Busters (cage, X11), GSPLauncher (cage, cog), No.909 and Love2D games (LÖVE) | Drew their 320x240 in the top left corner of the TV (LÖVE in a 640x480 mode). Now, inside cage, `gs-fit` sets the TV to 640x480 at scale 2 (wlr-randr) first, and LÖVE goes into cage on a TV: they fill the screen, 4:3. At 1280x720 scale 3 cage left the picture at the left with a strip beside it |
+| Planet-Busters (cage, X11), GSPLauncher (cage, cog), No.909 and Love2D games (LÖVE) | Drew their 320x240 in the top left corner of the TV (LÖVE in a 640x480 mode). Now, inside cage, `gs-fit` sets the TV to 640x480 at scale 2 (wlr-randr) first, and LÖVE goes into cage on a TV: they fill the screen. The owner's monitor stretches 640x480 to 16:9 (its own aspect setting may keep 4:3); cage cannot centre a 4:3 picture in 1280x720: at scale 3 it left the picture at the left with a strip beside it. Left as it is |
+| GSPLauncher's MENU>EXIT | Its page ends with `nw.App.closeAllWindows()`, which only nwjs has: in cog a short MENU goes back a page but does not end it. Holding MENU (3 s) ends it, as any program. On the TV a white strip shows at the left and bottom of its page. Left as they are |
 | GSPLauncher's list | Said EMPTY, on any screen: WebKit refuses a file page reading another file (menu.json). cog now starts with `--allow-file-access-from-file-urls=true`, as 0.5's nwjs allowed |
 
 Every program above ended on MENU held and Home came back (`tv-round.sh`: press.py, grab.py, pw-top).
