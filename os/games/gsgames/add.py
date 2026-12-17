@@ -3,6 +3,7 @@ console, the PICO-8 zip for Raspberry Pi over PICO-8 (the old one kept), carts a
 cannot be placed stays, with the reason in a note beside it."""
 import re
 import shutil
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -236,8 +237,33 @@ def sort(drop, data, home, now):
             reasons.append("%s: it could not be placed (%s)." % (f.name, x))
     news += ["%d game%s added to %s" % (n, "" if n == 1 else "s", what) for what, n in games.items() if n]
     note = drop / NOT_SORTED
-    if reasons:
-        note.write_bytes(_crlf("".join(r + "\n" for r in reasons)))
-    elif note.exists():
+    text = _crlf("".join(r + "\n" for r in reasons))
+    if reasons and not (note.is_file() and note.read_bytes() == text):     # a write would start gs-add again
+        note.write_bytes(text)
+    elif not reasons and note.exists():
         note.unlink()
     return news, waiting
+
+
+# ---- gs-add, started by gs-add.path when the folder changes, and once at start
+NEWS = Path("/run/gs-add/news")         # one sentence a line; the launcher shows them and removes the file
+PATIENCE = 600                          # seconds a file may go on arriving
+
+
+def main(argv, data=Path("/data"), home=Path.home(), news=NEWS, sleep=time.sleep, clock=time.time):
+    games = Path(data) / "games"
+    if not games.is_dir():              # the games part is not there
+        return 0
+    drop, said, end = games / DROP, [], clock() + PATIENCE
+    prepare(drop)
+    while True:
+        new, waiting = sort(drop, data, home, clock())
+        said += new
+        if not waiting or clock() >= end:
+            break
+        sleep(STEADY)
+    if said:
+        news.parent.mkdir(parents=True, exist_ok=True)
+        with open(news, "a") as out:
+            out.write("".join(s + "\n" for s in said))
+    return 0

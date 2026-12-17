@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch Add games here in the games share
+After=gs-card.service
+
+[Path]
+# not DirectoryNotEmpty: the read-me is always there, it would start gs-add without end
+PathChanged=/data/games/Add games here
+Unit=gs-add.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Put what was dropped into Add games here where it belongs
+After=gs-card.service
+
+[Service]
+Type=exec
+User=cpi
+RuntimeDirectory=gs-add
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/gs-add
+Nice=10
+
+[Install]
+# once at start too: files copied with the card in a PC
+WantedBy=multi-user.target

@@ -25,3 +25,28 @@ def test_the_players_own_folder_stays(tmp_path):
 
 def test_before_the_user_exists(tmp_path):
     assert install(tmp_path).returncode == 0 and not (tmp_path / "home").exists()
+
+
+UNITS = SRC / "games/files/usr/lib/systemd/system"
+
+
+def unit(name):
+    return dict(l.split("=", 1) for l in (UNITS / name).read_text().splitlines() if "=" in l and not l.startswith("#"))
+
+
+def test_gs_add_watches_the_drop_folder():
+    u = unit("gs-add.path")
+    assert u["PathChanged"] == "/data/games/Add games here" and u["Unit"] == "gs-add.service"
+    assert u["WantedBy"] == "multi-user.target" and "DirectoryNotEmpty" not in u     # the read-me is always there
+
+
+def test_gs_add_runs_as_cpi_after_the_card():
+    u = unit("gs-add.service")
+    assert u["User"] == "cpi" and "gs-card.service" in u["After"] and u["ExecStart"] == "/usr/bin/gs-add"
+    assert u["RuntimeDirectory"] == "gs-add" and u["RuntimeDirectoryPreserve"] == "yes"
+    assert u["WantedBy"] == "multi-user.target"       # once at start too: files copied with the card in a PC
+
+
+def test_the_games_package_turns_gs_add_on():
+    text = (SRC / "games/postinst").read_text()
+    assert "systemctl enable gs-add.path gs-add.service" in text and "systemctl start gs-add.path" in text      # on a running device too

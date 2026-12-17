@@ -11,10 +11,12 @@ if [ "$1" = configure ]; then
 	fi
 	python3 -m compileall -q /usr/lib/python3/dist-packages/gsgames || true
 	systemctl enable gs-warm.service >/dev/null 2>&1 || true
+	systemctl enable gs-add.path gs-add.service >/dev/null 2>&1 || true
 	rm -f "$R/etc/systemd/system/multi-user.target.wants/gs-list.service"	# before there was a launcher, the list was started
 	if [ -d "$R/run/systemd/system" ]; then
 		systemctl daemon-reload
 		systemctl try-restart gs-list.service || true
+		systemctl start gs-add.path || true
 		systemctl reset-failed gs-launcher.service 2>/dev/null || true
 		systemctl --no-block try-restart gs-launcher.service || true	# it uses this code too
 	fi

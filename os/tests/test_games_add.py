@@ -230,3 +230,59 @@ def test_the_read_me_is_never_sorted(tmp_path):
     add.prepare(tmp_path / "games" / add.DROP)
     aged(tmp_path / "games" / add.DROP / add.README)
     assert sort(tmp_path) == ([], 0) and left(tmp_path) == [add.README]
+
+
+def test_the_note_is_not_written_again_when_it_is_the_same(tmp_path):
+    """gs-add starts when the folder changes: a note written again would start it again, and again."""
+    drop(tmp_path, "game.bin")
+    sort(tmp_path)
+    note = tmp_path / "games" / add.DROP / add.NOT_SORTED
+    aged(note, 100)
+    sort(tmp_path)
+    assert note.stat().st_mtime == NOW - 100
+
+
+# ---- Task 3: gs-add runs by itself
+class Clock:
+    def __init__(self, now=NOW):
+        self.now, self.slept = now, []
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+def run(tmp_path, clock, **kw):
+    return add.main([], data=tmp_path, home=tmp_path / "home", news=tmp_path / "run/news", sleep=kw.get("sleep", clock.sleep), clock=clock)
+
+
+def test_gs_add_writes_the_news(tmp_path):
+    drop(tmp_path, "a.gba")
+    assert run(tmp_path, Clock()) == 0
+    assert (tmp_path / "run/news").read_text() == "1 game added to MGBA\n"
+    assert (tmp_path / "games" / add.DROP / add.README).exists()
+
+
+def test_gs_add_waits_for_files_still_arriving(tmp_path):
+    drop(tmp_path, "a.gba", age=1)
+    clock = Clock()
+    run(tmp_path, clock)
+    assert clock.slept == [5] and (tmp_path / "games/MGBA/a.gba").exists()
+
+
+def test_gs_add_gives_up_after_ten_minutes(tmp_path):
+    f, clock = drop(tmp_path, "a.gba", age=0), Clock()
+
+    def still_copying(seconds):
+        clock.sleep(seconds)
+        os.utime(f, (clock.now, clock.now))
+    assert run(tmp_path, clock, sleep=still_copying) == 0
+    assert 600 <= clock.now - NOW <= 610 and f.exists()
+
+
+def test_gs_add_without_the_games_part_does_nothing(tmp_path):
+    assert add.main([], data=tmp_path / "data", home=tmp_path / "home", news=tmp_path / "news") == 0
+    assert not (tmp_path / "data").exists() and not (tmp_path / "news").exists()
