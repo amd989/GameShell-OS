@@ -118,6 +118,23 @@ def test_a_game_is_installed_from_its_archive(store, tmp_path):
     assert not store.changed(g, {"etag": "1", "size": 10})
 
 
+def test_macs_leftovers_are_left_out(store, tmp_path):
+    g = game("Robosses")
+    a = archive(tmp_path, {"Robosses/._Robosses": b"x", "Robosses/Robosses/main.py": b"m", "Robosses/Robosses/._main.py": b"x",
+                           "Robosses/Robosses/.DS_Store": b"x"})
+    store.install(g, a, {"etag": "1"})
+    assert sorted(p.name for p in store.folder(g).iterdir()) == ["main.py"]       # the game, not a folder deeper
+
+
+def test_an_update_does_not_keep_macs_leftovers(store, tmp_path):
+    g = game()
+    store.folder(g).mkdir(parents=True)
+    (store.folder(g) / "._Robo.love").write_bytes(b"x")
+    (store.folder(g) / "save.dat").write_bytes(b"s")
+    store.install(g, archive(tmp_path, {"Robo/Robo.love": b"love"}), {"etag": "2"})
+    assert sorted(p.name for p in store.folder(g).iterdir()) == ["Robo.love", "save.dat"]
+
+
 def test_a_bad_archive_installs_nothing(store, tmp_path):
     g = game()
     store.folder(g).mkdir(parents=True)

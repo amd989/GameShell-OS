@@ -54,6 +54,11 @@ def _trash(path, folder):
     path.rename(_free(folder, path.name))
 
 
+def _leftover(name):
+    """What a Mac leaves in a folder it packed: never part of a game."""
+    return name.startswith("._") or name == ".DS_Store"
+
+
 class Store:
     def __init__(self, data, home, known=KNOWN):
         self.data, self.home, self.known_file = Path(data), Path(home), Path(known)
@@ -162,12 +167,16 @@ class Store:
                     t.extractall(temp, filter="data")       # refuses names and links that lead out
             except (tarfile.TarError, OSError, EOFError) as x:
                 raise ValueError(x)
-            inner = temp / item.title
-            new = inner if inner.is_dir() and len(list(temp.iterdir())) == 1 else temp
+            for f in sorted(temp.rglob("*"), reverse=True):
+                if _leftover(f.name):
+                    shutil.rmtree(f) if f.is_dir() and not f.is_symlink() else f.unlink()
+            new = temp
+            while (new / item.title).is_dir() and len(list(new.iterdir())) == 1:     # the archive's own folder, twice in some
+                new = new / item.title
             if target.is_dir():
                 for f in sorted(target.rglob("*")):
                     keep = new / f.relative_to(target)
-                    if f.is_file() and not keep.exists():       # saves, scores: what the game wrote
+                    if f.is_file() and not keep.exists() and not _leftover(f.name):       # saves, scores: what the game wrote
                         keep.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(f, keep)
                 _trash(target, self.trash)

@@ -146,7 +146,7 @@ class Warehouse(ListPage):
             self.app.play(lambda: play.run_cart(item.type, self.store.where(item), data))
             return
         folder = self.store.folder(item)
-        love = sorted(folder.glob("*.love"))
+        love = sorted(f for f in folder.glob("*.love") if not f.name.startswith("."))      # not a Mac's "._" copy
         if love:
             self.app.play(lambda: play.run_love(love[0], item.title))
         else:

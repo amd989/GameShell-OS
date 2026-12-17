@@ -201,6 +201,18 @@ def test_an_installed_love_game_runs_through_love(app, monkeypatch):
     assert started == [("Robo.love", "Robo")]
 
 
+def test_a_macs_leftover_love_file_is_not_the_game(app, monkeypatch):
+    games(app)
+    app.store.folder(ROBO).mkdir(parents=True)
+    (app.store.folder(ROBO) / "._Robo.love").write_bytes(b"x")
+    (app.store.folder(ROBO) / "Robo.love").write_bytes(b"love")
+    app.page.enter()
+    started = []
+    monkeypatch.setattr(play, "run_love", lambda love, name: started.append(love.name) or play.Outcome(True, ""))
+    app.press(A)
+    assert started == ["Robo.love"]
+
+
 def test_a_changed_game_offers_an_update(app):
     games(app)
     app.store.folder(ROBO).mkdir(parents=True)

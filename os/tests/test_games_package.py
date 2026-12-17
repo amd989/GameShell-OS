@@ -51,3 +51,9 @@ def test_the_games_package_turns_gs_add_on():
     text = (SRC / "games/postinst").read_text()
     assert "systemctl enable gs-add.path gs-add.service" in text and "systemctl start gs-add.path" in text      # on a running device too
     assert "systemctl --no-block start gs-add.service" in text      # which makes the folder and its read-me at once
+
+
+def test_warehouse_python_games_find_python():
+    build = (SRC / "games/build.sh").read_text()
+    depends = next(l for l in build.splitlines() if l.startswith("Depends:"))
+    assert "python-is-python3" in depends and "python3-pygame" in depends      # Diner Mafia and Robosses start "python main.py"
