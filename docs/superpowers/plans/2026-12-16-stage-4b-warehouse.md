@@ -303,6 +303,29 @@ def test_warehouse_pictures(tmp_path): ...                     # the five pictur
 
 - [ ] **Step 2: Run**. Expected: FAIL. **Step 3: Implement** the page (rows as 0.5's `GameStoreListItem`: icon at x=4, label at 27, percent right; list wide on a TV), the Loading and Preview pages (0.5's "Loading" text and picture centred), and the two `play` functions. **Step 4: Run** the full suite; approve the new pictures after looking at them. **Step 5: Commit**: `feat(launcher): Warehouse`.
 
+### Task 7b: PICO-8 answers the keypad's A and B
+
+The owner's wish (2026-12-16, relayed from a side chat): PICO-8 listens only to Z and X out of the box, and the keypad's A and B type J and K, so A and B do nothing in a fresh PICO-8. The owner's 0.5 `config.txt` had `button_keys 0 0 0 0 13 14 0 0 0 0 0 0 0` (SDL scancodes: J = 13 for O, K = 14 for X); set by hand on the owner's GameShell, it works. PICO-8 rewrites `config.txt` when it ends, so the line is set before every start.
+
+**Files:**
+- Modify: `os/games/gsgames/apps.py` (`pico8_keys`), `os/games/gsgames/play.py` (call it before PICO-8 starts, from `run_app` and `run_cart`)
+- Test: `os/tests/test_apps.py`
+
+**Interfaces:**
+- Produces: `KEYS = "button_keys 0 0 0 0 13 14 0 0 0 0 0 0 0"`; `pico8_keys(home: Path) -> None`: in `home/.lexaloffle/pico-8/config.txt`, writes `KEYS` when the `button_keys` line is missing or all zeros (making the file when there is none); a line with any non-zero number is the player's and stays; every other line stays as it was.
+
+- [ ] **Step 1: Write the failing tests**
+
+```python
+def test_pico8_gets_the_keypads_a_and_b(tmp_path): ...             # no config.txt -> file with KEYS
+def test_pico8_keys_replace_only_all_zeros(tmp_path): ...           # "button_keys 0 0 0 0 0 0 0 0 0 0 0 0 0" -> KEYS; other lines kept in order
+def test_pico8_keeps_the_players_own_keys(tmp_path): ...            # "button_keys 0 0 0 0 29 27 0 0 0 0 0 0 0" -> unchanged
+def test_pico8_keys_are_set_before_it_starts(tmp_path): ...         # run_app(APPS["pico8"]) with a fake pico8_dyn that prints config.txt -> it shows KEYS
+```
+
+- [ ] **Step 2: Run** `bash os/build.sh test /src/tests/test_apps.py`. Expected: FAIL. **Step 3: Implement.** **Step 4: Run**, PASS. **Step 5: Commit**: `fix(games): PICO-8 answers the keypad's A and B`.
+- [ ] **Device check (in Task 8):** with the owner's hand-set line left as it is (it is non-zero, so it stays); and once with the line set to zeros (from `config.txt.before-keys` kept by the side chat), A and B work after a start.
+
 ### Task 8: Build, the owner's GameShell, and the record
 
 **Files:**
