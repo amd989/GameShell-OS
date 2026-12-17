@@ -420,3 +420,29 @@ def test_cave_story_takes_the_size_of_the_screen_also_after_a_save():
     # nxengine-evo writes its settings, size included, at every save: one save on a TV made it 1280x720 on the GameShell
     recipe = (SRC / "emulators/recipes/nxengine-evo.sh").read_text()
     assert re.search(r"input_set_mappings\(settings->input_mappings\);.*GS_NXENGINE_RESOLUTION", recipe)
+
+
+# ---- Warehouse's games (stage 4b part 3)
+def test_a_pico8_cart_runs_in_pico8(tmp_path, ran):
+    put(tmp_path / "games/PICO-8/pico-8/pico8_dyn")
+    cart = tmp_path / "home/.lexaloffle/pico-8/carts/du-pk.p8.png"
+    assert P.run_cart("pico8", cart, tmp_path, tmp_path / "home") == P.Outcome(True, "")
+    assert ran[0].argv == [str(tmp_path / "games/PICO-8/pico-8/pico8_dyn"), "-run", str(cart)]
+
+
+def test_a_pico8_cart_without_pico8_says_where_to_drop_it(tmp_path, ran):
+    o = P.run_cart("pico8", tmp_path / "c.p8.png", tmp_path, tmp_path / "home")
+    assert not o.ok and o.message.startswith("PICO-8 is not here yet.") and ran == []
+
+
+def test_a_tic80_cart_runs_in_tic80(tmp_path, ran):
+    cart = tmp_path / "games/TIC-80/robot_finally02.tic"
+    assert P.run_cart("tic80", cart, tmp_path, tmp_path / "home") == P.Outcome(True, "")
+    assert str(cart) in ran[0].argv and "--fullscreen" in ran[0].argv and not any(a.startswith("--cmd") for a in ran[0].argv)
+
+
+def test_a_love_game_runs_through_love(tmp_path, ran):
+    love = tmp_path / "games/Warehouse/Robo/Robo.love"
+    put(love)
+    assert P.run_love(love, "Robo") == P.Outcome(True, "")
+    assert ran[0].argv[-1] == str(love) and ran[0].env["LOVE_GRAPHICS_USE_OPENGLES"] == "1" and ran[0].cwd == love.parent

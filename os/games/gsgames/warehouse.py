@@ -104,6 +104,13 @@ class Store:
         except (KeyError, TypeError) as x:
             raise ValueError(x)
 
+    def read_quietly(self, item):
+        """As read, a broken list counting as not cached (for greying a row)."""
+        try:
+            return self.read(item)
+        except ValueError:
+            return None
+
     def forget(self, item):
         """Update at the top: the house's lists are fetched again. Pictures stay."""
         folder = self.cached(item.file).parent
