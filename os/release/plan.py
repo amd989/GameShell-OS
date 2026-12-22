@@ -66,8 +66,9 @@ def assets(out, parts):
     srcs = [f.name for f in (out / "sources").glob("*.tar.xz")] if (out / "sources").is_dir() else []
     found = {}
     for p in parts:
-        if p == "kernel":
+        if p == "kernel":                               # with the archive of our changes it was built from
             mine = [d for d in debs if re.match(r"gs-kernel(-[^_]+)?_", d)]
+            mine += [s for s in srcs if s.startswith("gs-kernel-changes-")]
         elif p in PACKAGES:
             mine = [d for d in debs if d.startswith(p + "_")]
         else:

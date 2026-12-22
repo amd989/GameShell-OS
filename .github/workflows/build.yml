@@ -41,10 +41,11 @@ jobs:
         id: plan
         run: |
           set -eu
-          prev=$(gh release list --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)
+          # a release that cannot be read stops the build: guessing "first build" would rebuild published versions
+          prev=$(gh release list --limit 1 --json tagName -q '.[0].tagName // ""')
           echo "previous=$prev" >> "$GITHUB_OUTPUT"
           mkdir -p prev
-          [ -z "$prev" ] || gh release download "$prev" -p manifest.tsv -D prev || true
+          if [ -n "$prev" ]; then gh release download "$prev" -p manifest.tsv -D prev; fi
           build=$(python3 os/release/plan.py build os prev/manifest.tsv)
           echo "to build: $build"
           echo "kernel=$(echo "$build" | jq 'index("kernel") != null')" >> "$GITHUB_OUTPUT"
@@ -109,6 +110,8 @@ jobs:
           set -eu
           bash os/build.sh uboot
           bash os/build.sh packages
+          mkdir -p fresh && cp os/out/packages/gs-games_*.deb os/out/packages/gs-launcher_*.deb \
+            os/out/packages/gs-base_*.deb os/out/packages/gs-apps_*.deb fresh/
       # A version packages.alejandro.md already has must come back byte for byte: what did not change replaces
       # what was just built (our packages) or was never built (the kernel, emulators), from the previous release.
       - name: Parts that did not change, from the previous release
@@ -119,9 +122,16 @@ jobs:
           if [ -n "$prev" ]; then
             gh release download "$prev" -p manifest.tsv -D prev
             for a in $(python3 os/release/plan.py reuse os prev/manifest.tsv); do
-              [ -e "parts/$a" ] || gh release download "$prev" -p "$a" -D parts
+              gh release download "$prev" -p "$a" -D parts --clobber
             done
           fi
+          # one of our packages changed without a new version would ship the old one: stop and say so
+          for f in fresh/*.deb; do
+            n=$(basename "$f")
+            if [ -e "parts/$n" ] && ! python3 os/release/pool.py same "$f" "parts/$n"; then
+              echo "::error::$n changed but kept its version: raise it in os/versions.env"; exit 1
+            fi
+          done
           find parts -name '*.deb' -exec mv -f {} os/out/packages/ \;
           find parts -name '*.tar.xz' -exec mv -f {} os/out/sources/ \;
       - name: Sources and the image
@@ -134,6 +144,7 @@ jobs:
         run: |
           set -eu
           tag=b$GS_BUILD
+          python3 os/release/pool.py check https://packages.alejandro.md/deb os/out/packages/*.deb
           python3 os/release/plan.py manifest os os/out > manifest.tsv
           tar -cJf licenses.tar.xz LICENSES docs/os/licenses.md
           prev=$(git describe --tags --abbrev=0 2>/dev/null || true)

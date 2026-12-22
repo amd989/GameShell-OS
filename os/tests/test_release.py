@@ -1,4 +1,5 @@
 """Stage 5: the first release. Scripts under os/release/, the release package and the workflows."""
+import os
 import subprocess
 
 import pytest
@@ -232,3 +233,79 @@ def test_the_checklist_covers_part_1():
     checklist = (DOCS / "os/stage-5-checklist.md").read_text()
     missing = sorted(n for n in part_1_names() if n.lower() not in checklist.lower())
     assert missing == []
+
+
+# ---- what is published already must come back byte for byte
+import pool                                                     # noqa: E402
+
+
+def test_the_pool_path_is_reprepros():
+    assert pool.path("gs-games_0.2.19_all.deb") == "pool/main/g/gs-games/gs-games_0.2.19_all.deb"
+    assert pool.path("libfoo1_1_armhf.deb") == "pool/main/libf/libfoo1/libfoo1_1_armhf.deb"
+
+
+def test_a_published_version_with_other_bytes_is_refused(tmp_path):
+    same, other, new = tmp_path / "gs-games_1_all.deb", tmp_path / "gs-base_1_all.deb", tmp_path / "gs-release_7_all.deb"
+    same.write_bytes(b"a"), other.write_bytes(b"mine"), new.write_bytes(b"n")
+    published = {"pool/main/g/gs-games/gs-games_1_all.deb": b"a", "pool/main/g/gs-base/gs-base_1_all.deb": b"theirs"}
+    assert pool.clashes([same, other, new], published.get) == ["gs-base_1_all.deb"]
+
+
+def make_deb(folder, name, files, when):
+    root = folder / ("root-%d" % len(list(folder.iterdir())))
+    (root / "DEBIAN").mkdir(parents=True)
+    (root / "DEBIAN/control").write_text("Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: x\nDescription: x\n" % name)
+    for f, data in files.items():
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_bytes(data)
+    for p in root.rglob("*"):
+        os.utime(p, (when, when))
+    out = folder / ("%s.deb" % root.name)
+    subprocess.run(["dpkg-deb", "--root-owner-group", "-b", str(root), str(out)], check=True, capture_output=True)
+    return out
+
+
+def test_the_same_files_built_again_are_the_same_package(tmp_path):
+    a = make_deb(tmp_path, "gs-games", {"usr/share/x": b"1"}, 1_000_000)
+    b = make_deb(tmp_path, "gs-games", {"usr/share/x": b"1"}, 2_000_000)
+    c = make_deb(tmp_path, "gs-games", {"usr/share/x": b"2"}, 1_000_000)
+    assert a.read_bytes() != b.read_bytes() and pool.same(a, b) and not pool.same(a, c)
+
+
+def steps(job):
+    w, _ = workflow("build.yml")
+    return w["jobs"][job]["steps"]
+
+
+def test_a_release_that_cannot_be_read_stops_the_build():
+    text = run_text({"steps": steps("plan")})
+    assert "|| true" not in text and "2>/dev/null" not in text
+
+
+def test_reused_files_always_come_from_the_release():
+    text = run_text({"steps": steps("release")})
+    assert "--clobber" in text and '[ -e "parts/$a" ]' not in text
+
+
+def test_nothing_goes_out_that_clashes_with_the_pool():
+    text = [s.get("run", "") for s in steps("release")]
+    check = next(i for i, t in enumerate(text) if "pool.py check https://packages.alejandro.md/deb" in t)
+    create = next(i for i, t in enumerate(text) if "gh release create" in t)
+    assert check < create or text[check].index("pool.py check") < text[check].index("gh release create")
+
+
+def test_our_reused_packages_must_be_what_was_just_built():
+    assert "pool.py same" in run_text({"steps": steps("release")})
+
+
+def test_the_kernel_comes_back_with_its_changes(tmp_path):
+    (tmp_path / "packages").mkdir(), (tmp_path / "sources").mkdir()
+    for f in ("packages/gs-kernel_6_armhf.deb", "sources/gs-kernel-changes-6.18.67-gs15.tar.xz", "sources/linux-6.18.67.tar.xz"):
+        (tmp_path / f).write_text("x")
+    assert plan.assets(tmp_path, ["kernel"])["kernel"] == ["gs-kernel-changes-6.18.67-gs15.tar.xz", "gs-kernel_6_armhf.deb"]
+
+
+def test_deploy_takes_the_online_source_away_before_it_updates():
+    text = (SRC / "deploy.sh").read_text()
+    assert "rm -f /etc/apt/sources.list.d/gameshell-online.sources" in text
+    assert text.index("gameshell-online.sources") < text.index("gs-update install")
