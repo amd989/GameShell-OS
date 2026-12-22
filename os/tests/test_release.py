@@ -39,3 +39,61 @@ def test_gs_release_carries_the_build_and_the_key(tmp_path):
     assert "Package: gs-release" in fields and "Version: 42" in fields
     files = subprocess.run(["dpkg-deb", "-c", str(deb)], capture_output=True, text=True).stdout
     assert "./usr/share/gameshell/build" in files and "./usr/share/keyrings/gameshell.gpg" in files
+
+
+# ---- what a release rebuilds
+import shutil
+import sys
+sys.path.insert(0, str(SRC / "release"))
+import plan                                                     # noqa: E402
+
+
+def names(table):
+    return {l.split("\t")[0] for l in (SRC / "emulators" / table).read_text().splitlines() if l and not l.startswith("#")}
+
+
+def test_every_emulator_and_app_is_a_part():
+    assert set(plan.inputs(SRC)) == {"kernel"} | names("sources.tsv") | names("apps.tsv")
+
+
+@pytest.fixture
+def tree(tmp_path):
+    t = tmp_path / "os"
+    shutil.copytree(SRC, t, ignore=shutil.ignore_patterns("out", "tests", "__pycache__"))
+    return t
+
+
+def test_a_changed_recipe_rebuilds_only_its_emulator(tree):
+    before = plan.inputs(tree)
+    with open(tree / "emulators/recipes/gpsp.sh", "a") as f:
+        f.write("\n# changed\n")
+    assert plan.to_build(plan.inputs(tree), before) == ["gpsp"]
+
+
+def test_a_changed_kernel_patch_rebuilds_the_kernel(tree):
+    before = plan.inputs(tree)
+    patch = next((tree / "kernel").rglob("*.patch"))
+    patch.write_text(patch.read_text() + "\n")
+    assert plan.to_build(plan.inputs(tree), before) == ["kernel"]
+
+
+def test_without_an_earlier_release_everything_is_built():
+    now = plan.inputs(SRC)
+    assert plan.to_build(now, {}) == sorted(now)
+
+
+def test_the_manifest_reads_back():
+    h = {"kernel": "ab", "gpsp": "cd"}
+    assert plan.read_manifest(plan.manifest(h, {"kernel": ["gs-kernel_1_armhf.deb"], "gpsp": []})) == h
+
+
+def test_notes_group_the_commits():
+    out = subprocess.run(["sh", str(SRC / "release/notes.sh"), "--testing"], capture_output=True, text=True,
+                         input="feat(warehouse): x\nfix(games): y\ndocs: z\nMerge branch 'a'\n").stdout
+    assert out.splitlines()[0] == "**Testing build, not tried by the owner yet.**"
+    assert "## New\n\n- x\n" in out and "## Fixed\n\n- y\n" in out and "z" not in out and "Merge" not in out
+
+
+def test_promoted_notes_say_nothing_of_testing():
+    out = subprocess.run(["sh", str(SRC / "release/notes.sh")], capture_output=True, text=True, input="perf: faster\n").stdout
+    assert "Testing" not in out and "## Other\n\n- faster\n" in out

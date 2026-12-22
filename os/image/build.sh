@@ -71,6 +71,9 @@ cp -r /tmp/p $R/tmp/
 chroot $R sh -c "apt-get -qq install -y --no-install-recommends /tmp/p/*.deb $EMULATORS" > /work/os/image-apt.log 2>&1 || { tail -30 /work/os/image-apt.log; exit 1; }
 grep -iE '^(gs-|warning|error)' /work/os/image-apt.log || true
 chroot $R ldconfig		# as Debian's part ended without eatmydata
+# what of Debian is on the card, and where each one's source is kept (published with every release)
+{ echo 'Source of each: https://snapshot.debian.org/package/<source>/<source version>/'
+  chroot $R dpkg-query -W -f '${Package} ${Version} ${source:Package} ${source:Version}\n' | grep -v '^gs-' | sort; } > /out/debian-packages.txt
 rm -rf $R/tmp/p
 mkdir -p $R/var/lib/gameshell/packages; cp /tmp/p/gs-emu-*.deb $R/var/lib/gameshell/packages/		# 13 MB: an emulator that was removed can be brought back, also without Wi-Fi
 took ours
