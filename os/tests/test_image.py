@@ -190,6 +190,11 @@ def test_licenses_and_our_changes_are_on_the_card(root):
     assert [f for f in ls(root, "/usr/share/doc/gs-emu-gearsystem/patches") if f.endswith(".patch")]
 
 
+def test_the_release_package_and_its_key_are_there(root):
+    for f in ("/usr/share/keyrings/gameshell.gpg", "/usr/share/gameshell/build"):
+        assert "Type: regular" in debugfs(root, "stat %s" % f), f
+
+
 def test_old_bios_path_is_a_link(root):
     assert "/data/bios" in debugfs(root, "stat /home/cpi/apps/emulators/bios")
 

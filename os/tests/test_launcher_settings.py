@@ -162,6 +162,14 @@ def test_about(app, tmp_path):
     assert dict(about.facts(tmp_path / "nothing", "x", "y")).keys() == {"Kernel:", "Launcher:"}
 
 
+def test_about_shows_the_build(tmp_path):
+    (tmp_path / "usr/share/gameshell").mkdir(parents=True)
+    (tmp_path / "usr/share/gameshell/build").write_text("42\n")
+    assert dict(about.facts(tmp_path, "x", "y"))["Build:"] == "42"
+    (tmp_path / "usr/share/gameshell/build").write_text("0\n")         # built on a PC, not by GitHub
+    assert "Build:" not in dict(about.facts(tmp_path, "x", "y"))
+
+
 # ---- time zone
 @pytest.fixture
 def zones(tmp_path, monkeypatch):
