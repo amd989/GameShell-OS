@@ -65,11 +65,13 @@ def test_on_after_a_question(app):
     assert asked(app, "tinycloud")[-1] == {"to": False}              # off needs no question
 
 
-def test_no_wifi_shows_the_usb_address_only(app):
+def test_no_wifi_shows_the_key_for_the_usb_cable(app, monkeypatch):
+    """The cable needs the same name and key, and no other page shows them."""
     app.cloud.update(on=True, key="k7m2-p9xq", address=None)
     tinycloud.open(app)
+    seen = written(app, monkeypatch)
+    assert {"cpi", "k7m2-p9xq", "192.168.10.1"} <= set(seen) and not any("None" in t for t in seen)
     picture("tinycloud-no-wifi", app)
-    assert app.page.cloud["address"] is None
 
 
 def test_b_goes_back(app):

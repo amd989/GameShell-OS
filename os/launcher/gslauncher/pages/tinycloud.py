@@ -63,14 +63,15 @@ class TinyCloud(Page):
             c.text((15, 163), tr("USB-Ethernet:"), *TEXT, "Text")
             c.text((112, 163), self.cloud["usb"], *TEXT, "URL")
             return
+        for (x, y), text, color in (((15, 11), "ID:", "Text"), ((36, 11), "cpi", "URL"), ((71, 11), tr("Key:"), "Text"), ((103, 11), self.cloud["key"], "URL")):
+            c.text((x, y), text, *TEXT, color, width=210)
         ip = self.cloud["address"]
-        if ip is None:
+        if ip is None:                              # the cable still works, with the same name and key
             c.icon(ICONS % "needwifi_bg", (160, 97.5), center=True)
             c.text((70, 163), tr("USB-Ethernet:"), *TEXT, "Text")
             c.text((167, 163), self.cloud["usb"], *TEXT, "URL")
             return
-        for (x, y), text, color in (((15, 11), "ID:", "Text"), ((36, 11), "cpi", "URL"), ((71, 11), tr("Key:"), "Text"), ((103, 11), self.cloud["key"], "URL"),
-                                    ((15, 38), tr("For ssh and scp:"), "Text"), ((15, 56), "ssh cpi@%s" % ip, "URL"),
+        for (x, y), text, color in (((15, 38), tr("For ssh and scp:"), "Text"), ((15, 56), "ssh cpi@%s" % ip, "URL"),
                                     # the address alone (owner): Windows then shows every shared folder
                                     ((15, 85), tr("For Windows network:"), "Text"), ((15, 103), "\\\\%s" % ip, "URL"),
                                     ((15, 132), tr("Airplay:"), "Text"), ((68, 132), self.cloud["name"], "URL"),
