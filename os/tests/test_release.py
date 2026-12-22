@@ -87,6 +87,26 @@ def test_the_manifest_reads_back():
     assert plan.read_manifest(plan.manifest(h, {"kernel": ["gs-kernel_1_armhf.deb"], "gpsp": []})) == h
 
 
+def test_unchanged_parts_name_their_assets():
+    now = {"kernel": "k1", "gpsp": "g2", "pcsx": "p1"}
+    before = plan.manifest({"kernel": "k1", "gpsp": "g1", "pcsx": "p1"},
+                           {"kernel": ["gs-kernel_1_armhf.deb"], "gpsp": ["gs-emu-gpsp_1_armhf.deb"], "pcsx": ["gs-emu-pcsx_1_armhf.deb", "pcsx-56fef013c5f0.tar.xz"]})
+    assert plan.reused(now, before) == ["gs-emu-pcsx_1_armhf.deb", "gs-kernel_1_armhf.deb", "pcsx-56fef013c5f0.tar.xz"]
+
+
+def test_the_manifest_names_each_parts_files(tmp_path):
+    (tmp_path / "packages").mkdir(), (tmp_path / "sources").mkdir()
+    for f in ("packages/gs-kernel_6_armhf.deb", "packages/gs-kernel-6.18-gs15_6_armhf.deb", "packages/gs-emu-gpsp_1_armhf.deb",
+              "packages/gs-emu-gpsp-standalone_1_armhf.deb", "packages/gs-app-2048_1_armhf.deb", "sources/gpsp-0cc75527568f.tar.xz",
+              "sources/gpsp-standalone-20f464bba5c5.tar.xz", "packages/gs-games_1_all.deb"):
+        (tmp_path / f).write_text("x")
+    a = plan.assets(tmp_path, ["kernel", "gpsp", "gpsp-standalone", "2048"])
+    assert a["kernel"] == ["gs-kernel-6.18-gs15_6_armhf.deb", "gs-kernel_6_armhf.deb"]
+    assert a["gpsp"] == ["gpsp-0cc75527568f.tar.xz", "gs-emu-gpsp_1_armhf.deb"]
+    assert a["gpsp-standalone"] == ["gpsp-standalone-20f464bba5c5.tar.xz", "gs-emu-gpsp-standalone_1_armhf.deb"]
+    assert a["2048"] == ["gs-app-2048_1_armhf.deb"]
+
+
 def test_notes_group_the_commits():
     out = subprocess.run(["sh", str(SRC / "release/notes.sh"), "--testing"], capture_output=True, text=True,
                          input="feat(warehouse): x\nfix(games): y\ndocs: z\nMerge branch 'a'\n").stdout
@@ -97,3 +117,45 @@ def test_notes_group_the_commits():
 def test_promoted_notes_say_nothing_of_testing():
     out = subprocess.run(["sh", str(SRC / "release/notes.sh")], capture_output=True, text=True, input="perf: faster\n").stdout
     assert "Testing" not in out and "## Other\n\n- faster\n" in out
+
+
+# ---- the workflows
+from pathlib import Path                                        # noqa: E402
+
+import yaml                                                     # noqa: E402
+
+WORKFLOWS = Path("/github/workflows")
+
+
+def workflow(name):
+    w = yaml.safe_load((WORKFLOWS / name).read_text())
+    return w, w.get("on", w.get(True))                          # YAML reads a bare on as true
+
+
+def run_text(job):
+    return "\n".join(s.get("run", "") for s in job["steps"])
+
+
+def test_documents_alone_make_no_release():
+    _, on = workflow("build.yml")
+    assert on["push"]["branches"] == ["main"] and {"docs/**", "**/*.md"} <= set(on["push"]["paths-ignore"])
+
+
+def test_every_build_is_a_prerelease_then_published():
+    w, _ = workflow("build.yml")
+    text = run_text(w["jobs"]["release"])
+    for needed in ("--prerelease", "manifest.tsv", "debian-packages.txt", "notes.sh --testing", "repos/amd989/packages/dispatches"):
+        assert needed in text, needed
+
+
+def test_emulators_build_side_by_side():
+    w, _ = workflow("build.yml")
+    job = w["jobs"]["emulators"]
+    assert "needs.plan.outputs.emulators" in str(job["strategy"]["matrix"]) and job["strategy"]["fail-fast"] is False
+
+
+def test_promoting_publishes_to_stable():
+    w, on = workflow("promote.yml")
+    assert on["release"]["types"] == ["released"]
+    text = "\n".join(run_text(j) for j in w["jobs"].values())
+    assert "notes.sh" in text and "--testing" not in text and "repos/amd989/packages/dispatches" in text

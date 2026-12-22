@@ -3,7 +3,10 @@ it, compared with the manifest of the previous release. A part whose hash is unc
 
     python3 plan.py inputs <os folder>                       the manifest of now, without assets
     python3 plan.py build <os folder> <previous manifest>    a JSON list of the parts to build (a missing file: all)
+    python3 plan.py reuse <os folder> <previous manifest>    the files of the previous release that stay, one a line
+    python3 plan.py manifest <os folder> <out folder>        the manifest of this release, with each part's files
 """
+import re
 import hashlib
 import json
 import sys
@@ -49,6 +52,33 @@ def to_build(now, before):
     return sorted(p for p, h in now.items() if before.get(p) != h)
 
 
+def reused(now, before_text):
+    """The files of the parts that did not change, as the previous release's manifest names them."""
+    out = []
+    for line in before_text.splitlines():
+        cols = line.split("\t")
+        if len(cols) >= 3 and now.get(cols[0]) == cols[1]:
+            out += [a for a in cols[2].split(",") if a]
+    return sorted(out)
+
+
+def assets(out, parts):
+    """Each part's files in out/packages and out/sources: the kernel's packages; an emulator's or app's package and the
+    archive of its source (named <name>-<12 characters of its commit>, so gpsp is not gpsp-standalone)."""
+    out = Path(out)
+    debs = [f.name for f in (out / "packages").glob("*.deb")]
+    srcs = [f.name for f in (out / "sources").glob("*.tar.xz")] if (out / "sources").is_dir() else []
+    found = {}
+    for p in parts:
+        if p == "kernel":
+            mine = [d for d in debs if re.match(r"gs-kernel(-[^_]+)?_", d)]
+        else:
+            mine = [d for d in debs if re.match(r"gs-(emu|app)-%s_" % re.escape(p), d)]
+            mine += [s for s in srcs if re.fullmatch(r"%s-[0-9a-f]{12}\.tar\.xz" % re.escape(p), s)]
+        found[p] = sorted(mine)
+    return found
+
+
 def manifest(hashes, assets):
     return "".join("%s\t%s\t%s\n" % (p, hashes[p], ",".join(assets.get(p, []))) for p in sorted(hashes))
 
@@ -63,6 +93,12 @@ def main(argv):
     elif argv[1] == "build":
         before = Path(argv[3]).read_text() if len(argv) > 3 and Path(argv[3]).is_file() else ""
         print(json.dumps(to_build(inputs(argv[2]), read_manifest(before))))
+    elif argv[1] == "reuse":
+        before = Path(argv[3]).read_text() if Path(argv[3]).is_file() else ""
+        print("\n".join(reused(inputs(argv[2]), before)))
+    elif argv[1] == "manifest":
+        now = inputs(argv[2])
+        sys.stdout.write(manifest(now, assets(argv[3], now)))
     return 0
 
 

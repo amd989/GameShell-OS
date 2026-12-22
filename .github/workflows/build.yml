@@ -1,0 +1,144 @@
+# Every push to main: test, build what changed, and publish a pre-release that packages.alejandro.md puts into
+# gameshell-testing. Parts whose inputs did not change (the kernel, each emulator) come from the previous release.
+# Promoting is unticking pre-release on GitHub: promote.yml takes it from there.
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nothing private in the tracked files
+        run: git ls-files | sh os/release/check-public.sh
+      - name: Tests
+        run: bash os/build.sh test
+
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      kernel: ${{ steps.plan.outputs.kernel }}
+      emulators: ${{ steps.plan.outputs.emulators }}
+      previous: ${{ steps.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What changed since the last release
+        id: plan
+        run: |
+          set -eu
+          prev=$(gh release list --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)
+          echo "previous=$prev" >> "$GITHUB_OUTPUT"
+          mkdir -p prev
+          [ -z "$prev" ] || gh release download "$prev" -p manifest.tsv -D prev || true
+          build=$(python3 os/release/plan.py build os prev/manifest.tsv)
+          echo "to build: $build"
+          echo "kernel=$(echo "$build" | jq 'index("kernel") != null')" >> "$GITHUB_OUTPUT"
+          echo "emulators=$(echo "$build" | jq -c 'map(select(. != "kernel"))')" >> "$GITHUB_OUTPUT"
+
+  kernel:
+    needs: [test, plan]
+    if: needs.plan.outputs.kernel == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash os/build.sh kernel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-kernel
+          path: os/out/packages/gs-kernel*.deb
+          if-no-files-found: error
+
+  emulators:
+    needs: [test, plan]
+    if: needs.plan.outputs.emulators != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.plan.outputs.emulators) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash os/build.sh emulators ${{ matrix.name }}
+        env:
+          GS_VOLUME: gs-work-${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.name }}
+          path: |
+            os/out/packages/gs-emu-${{ matrix.name }}_*.deb
+            os/out/packages/gs-app-${{ matrix.name }}_*.deb
+            os/out/sources/${{ matrix.name }}-????????????.tar.xz
+          if-no-files-found: error
+
+  release:
+    needs: [test, plan, kernel, emulators]
+    if: >-
+      always() && needs.test.result == 'success' && needs.plan.result == 'success' &&
+      (needs.kernel.result == 'success' || needs.kernel.result == 'skipped') &&
+      (needs.emulators.result == 'success' || needs.emulators.result == 'skipped')
+    runs-on: ubuntu-latest
+    env:
+      GS_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - name: Parts that did not change, from the previous release
+        run: |
+          set -eu
+          mkdir -p parts prev os/out/packages os/out/sources
+          prev="${{ needs.plan.outputs.previous }}"
+          if [ -n "$prev" ]; then
+            gh release download "$prev" -p manifest.tsv -D prev
+            for a in $(python3 os/release/plan.py reuse os prev/manifest.tsv); do
+              [ -e "parts/$a" ] || gh release download "$prev" -p "$a" -D parts
+            done
+          fi
+          find parts -name '*.deb' -exec mv {} os/out/packages/ \;
+          find parts -name '*.tar.xz' -exec mv {} os/out/sources/ \;
+      - name: Build the rest and the image
+        run: |
+          set -eu
+          bash os/build.sh uboot
+          bash os/build.sh packages
+          bash os/build.sh sources
+          bash os/build.sh image
+          bash os/build.sh test /src/tests/test_image.py
+      - name: Publish the pre-release
+        run: |
+          set -eu
+          tag=b$GS_BUILD
+          python3 os/release/plan.py manifest os os/out > manifest.tsv
+          tar -cJf licenses.tar.xz LICENSES docs/os/licenses.md
+          prev=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          git log --format=%s ${prev:+$prev..}HEAD | sh os/release/notes.sh --testing > notes.md
+          gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "Build $GS_BUILD" --notes-file notes.md \
+            os/out/packages/*.deb os/out/gameshell-os.img.xz os/out/gameshell-os.img.xz.sha256 os/out/sources/* \
+            os/out/debian-packages.txt manifest.tsv licenses.tar.xz
+          echo "tag=$tag" >> "$GITHUB_ENV"
+      - name: Tell packages.alejandro.md
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGES_DISPATCH_TOKEN }}
+        run: |
+          gh api repos/amd989/packages/dispatches -f event_type=publish \
+            -f "client_payload[repo]=${{ github.repository }}" -f "client_payload[tag]=$tag"

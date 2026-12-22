@@ -15,7 +15,7 @@ run() {	# run <extra docker options> -- <command...>
 	local opts=()
 	while [ "$1" != -- ]; do opts+=("$1"); shift; done; shift
 	docker run --rm --platform linux/amd64 "${opts[@]}" -e JOBS="${JOBS:-8}" -e GS_BUILD -e PYTHONDONTWRITEBYTECODE=1 \
-		-v $WORK:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/../LICENSES:/licenses:ro" -v "$HERE/out:/out" "${IMAGE:-gs-os-tools}" "$@"
+		-v $WORK:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/../LICENSES:/licenses:ro" -v "$HERE/../.github:/github:ro" -v "$HERE/out:/out" "${IMAGE:-gs-os-tools}" "$@"
 }
 cross() {	# the same with the emulators' compiler
 	docker build -q --platform linux/amd64 -t gs-os-emulators emulators >/dev/null

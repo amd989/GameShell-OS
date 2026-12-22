@@ -6,6 +6,6 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 
 	python3 python3-dev python3-setuptools python3-pyelftools python3-pytest python3-gi gir1.2-glib-2.0 \
 	device-tree-compiler u-boot-tools fdisk dosfstools mtools exfatprogs e2fsprogs \
 	retroarch libretro-core-info libarchive-tools \
-	python3-pygame python3-dbus-fast python3-dbusmock dbus fonts-noto-cjk ttf-bitstream-vera \
+	python3-pygame python3-dbus-fast python3-dbusmock python3-yaml dbus fonts-noto-cjk ttf-bitstream-vera \
 	apt-utils gnupg mmdebstrap qemu-user-binfmt arch-test debian-archive-keyring \
 	&& rm -rf /var/lib/apt/lists/*

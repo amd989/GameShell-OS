@@ -5,10 +5,14 @@
 set -e
 . /src/versions.env
 mkdir -p /out/sources
-for f in /work/linux-$KERNEL_VERSION.tar.xz /work/u-boot-$UBOOT_VERSION.tar.gz; do
-	[ -f "$f" ] || { echo "missing $f: build the kernel and U-Boot first" >&2; exit 1; }
-	cp "$f" /out/sources/
-done
+# on GitHub the kernel is built on another machine, or taken from the last release: then its archive is fetched here
+get() {	# get <file> <address> <sha256>
+	[ -f "$1" ] || curl -fsSL -o "$1" "$2"
+	echo "$3  $1" | sha256sum -c --quiet - || { echo "$1 is not the pinned archive" >&2; exit 1; }
+	cp "$1" /out/sources/
+}
+get /work/linux-$KERNEL_VERSION.tar.xz "$KERNEL_URL" "$KERNEL_SHA256"
+get /work/u-boot-$UBOOT_VERSION.tar.gz "$UBOOT_URL" "$UBOOT_SHA256"
 for part in kernel uboot; do
 	V=$([ $part = kernel ] && echo $KERNEL_VERSION-$KERNEL_REVISION || echo $UBOOT_VERSION)
 	rm -f /out/sources/gs-$part-changes-*.tar.xz
