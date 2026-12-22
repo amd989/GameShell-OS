@@ -17,7 +17,7 @@ Before: write the image with balenaEtcher or Raspberry Pi Imager, put `testing.t
 | Status bar: sound, Wi-Fi, battery and clock | |
 | Shift+Start and Shift+Select change the volume | |
 | Reload UI brings the menu back | |
-| The Konami code screen (**not built yet**: found while writing this list, see the stage 5 decisions) | |
+| The Konami code on Home (up, up, down, down, left, left, right, right, A, B): the credits screen; any key goes back | |
 | *measured:* the games part was made, the launcher runs, About shows the build number | |
 
 ## Retro Games

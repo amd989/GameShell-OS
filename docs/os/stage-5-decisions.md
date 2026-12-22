@@ -20,7 +20,6 @@ Choices made while building the first release, each with what it costs if it was
 
 ## The checklist
 
-4. **The Konami code screen of 0.5 is not built.** It is in the design's part 1 list ("Everywhere"), but no stage's plan
-   took it up, and no page of the launcher has it. Found while writing the stage 5 checklist; it stays on the list,
-   marked, for the owner to decide before the first stable build. *Until then the first release would lack one 0.5
-   feature.*
+4. **The Konami code screen was there all along**: stage 3 built it (`CODE` and `Credits` in `app.py`, tested in
+   `test_launcher_pages.py`), showing who made the old and the new launcher, where 0.5 showed ClockworkPi's "created by"
+   picture. A search under the wrong name had reported it missing; the checklist asks for it. *None.*
