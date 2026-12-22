@@ -51,3 +51,10 @@ There is no build 4: its run was stopped before the release job.
 - The first start on build 5: 23.5 seconds, the menu's program begins 3 seconds in, the games part is there, no failed
   service. The five TinyCloud folders open from Windows, and the owner's short round (names in Settings, Update, a ROM
   through `Add games here`, three games with sound, a theme, music) passed.
+
+## Build 5 made public
+
+The owner unticked pre-release on 22 December 2026 at 21:19 UTC. `promote.yml` took 16 seconds: it wrote the notes of
+everything so far and told packages.alejandro.md, whose run passed whole, its check of Cloudflare too. `gameshell` was
+signed at 21:21 and holds the release's 27 packages and the site's keyring; all 28 were downloaded and match.
+`/releases/latest` is `b5`.
