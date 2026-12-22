@@ -365,3 +365,9 @@ def test_everything_is_tested_again_once_it_is_built():
     image = next(t for t in text if "os/build.sh image" in t)
     after = image.split("os/build.sh image")[1]
     assert "bash os/build.sh test\n" in after + "\n"               # all of it: the kernel's and the image's tests skip without them
+
+
+def test_the_emulators_are_tested_where_they_are_there():
+    # their tests need the built emulators: not before the build, but always before publishing
+    assert "--ignore /src/tests/test_emulators.py" in run_text({"steps": steps("test")})
+    assert "--ignore" not in run_text({"steps": steps("release")})

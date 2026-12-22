@@ -30,8 +30,9 @@ jobs:
         run: git ls-files -s | sh os/release/check-modes.sh
       - name: The U-Boot that the boot script's tests run in
         run: bash os/build.sh uboot
+      # the emulators' tests need them built: the release job runs those, with all the others, before it publishes
       - name: Tests
-        run: bash os/build.sh test
+        run: bash os/build.sh test /src/tests --ignore /src/tests/test_emulators.py
 
   plan:
     runs-on: ubuntu-latest
