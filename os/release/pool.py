@@ -5,43 +5,43 @@ release goes out, every package must either be new there or be byte for byte the
     python3 pool.py same <deb> <deb>    exit 0 when two builds carry the same files (times aside), else 1
 """
 import hashlib
+import io
 import subprocess
 import sys
 import tarfile
-import urllib.error
 import urllib.request
 from pathlib import Path
 
 
-def path(deb_name, source=None):
-    """Where reprepro keeps a package: pool/main/<l or libl>/<source>/<file>."""
-    source = source or deb_name.split("_")[0]
-    prefix = source[:4] if source.startswith("lib") else source[0]
-    return "pool/main/%s/%s/%s" % (prefix, source, deb_name)
+SUITES = ("gameshell", "gameshell-testing")
 
 
-def _source(deb):
-    try:
-        field = subprocess.run(["dpkg-deb", "-f", str(deb), "Source"], capture_output=True, text=True).stdout.strip()
-    except OSError:
-        field = ""
-    return field.split(" ")[0] or None
+def clashes(debs, published):
+    """The packages whose version is published with other contents. published: file name -> sha256."""
+    debs = [Path(d) for d in debs]
+    return [d.name for d in debs if published.get(d.name, None) not in (None, hashlib.sha256(d.read_bytes()).hexdigest())]
 
 
-def clashes(debs, fetch, source=lambda deb: None):
-    """The packages whose version is published with other contents. fetch(pool path) gives its bytes, or None."""
-    found = []
-    for deb in debs:
-        deb = Path(deb)
-        there = fetch(path(deb.name, source(deb)))
-        if there is not None and there != deb.read_bytes():
-            found.append(deb.name)
+def published(base):
+    """What the two suites hold, from their indexes. Never by asking for a package: Cloudflare keeps a "not found" for
+    four hours, which would hide the package from every GameShell once it is published."""
+    found = {}
+    for suite in SUITES:
+        # with a name of its own: Cloudflare refuses Python's
+        ask = urllib.request.Request("%s/dists/%s/main/binary-armhf/Packages" % (base.rstrip("/"), suite),
+                                     headers={"User-Agent": "gameshell-os-release-check/1"})
+        with urllib.request.urlopen(ask, timeout=60) as r:
+            text = r.read().decode()
+        for entry in text.split("\n\n"):
+            fields = dict(l.split(": ", 1) for l in entry.splitlines() if ": " in l and not l.startswith(" "))
+            if "Filename" in fields:
+                found[fields["Filename"].rsplit("/", 1)[-1]] = fields["SHA256"]
     return found
 
 
 def _members(deb, part):
     out = subprocess.run(["dpkg-deb", part, str(deb)], capture_output=True, check=True).stdout
-    with tarfile.open(fileobj=__import__("io").BytesIO(out)) as t:
+    with tarfile.open(fileobj=io.BytesIO(out)) as t:
         return sorted((m.name, m.type, m.mode, m.linkname, hashlib.sha256(t.extractfile(m).read()).hexdigest() if m.isfile() else "")
                       for m in t.getmembers())
 
@@ -51,23 +51,9 @@ def same(a, b):
     return all(_members(a, part) == _members(b, part) for part in ("--ctrl-tarfile", "--fsys-tarfile"))
 
 
-def _fetch(base):
-    def get(p):
-        try:
-            # with a name of its own: Cloudflare refuses Python's
-            ask = urllib.request.Request("%s/%s" % (base.rstrip("/"), p), headers={"User-Agent": "gameshell-os-release-check/1"})
-            with urllib.request.urlopen(ask, timeout=60) as r:
-                return r.read()
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return None
-            raise
-    return get
-
-
 def main(argv):
     if argv[1] == "check":
-        found = clashes(argv[3:], _fetch(argv[2]), _source)
+        found = clashes(argv[3:], published(argv[2]))
         for name in found:
             print("%s: this version is published with other contents. Raise its version (versions.env, a recipe's "
                   "REVISION, KERNEL_REVISION) or take it from the last release." % name)

@@ -256,30 +256,35 @@ def test_the_checklist_covers_part_1():
 import pool                                                     # noqa: E402
 
 
-def test_the_pool_path_is_reprepros():
-    assert pool.path("gs-games_0.2.19_all.deb") == "pool/main/g/gs-games/gs-games_0.2.19_all.deb"
-    assert pool.path("libfoo1_1_armhf.deb") == "pool/main/libf/libfoo1/libfoo1_1_armhf.deb"
+def sha(data):
+    import hashlib
+    return hashlib.sha256(data).hexdigest()
 
 
 def test_a_published_version_with_other_bytes_is_refused(tmp_path):
     same, other, new = tmp_path / "gs-games_1_all.deb", tmp_path / "gs-base_1_all.deb", tmp_path / "gs-release_7_all.deb"
     same.write_bytes(b"a"), other.write_bytes(b"mine"), new.write_bytes(b"n")
-    published = {"pool/main/g/gs-games/gs-games_1_all.deb": b"a", "pool/main/g/gs-base/gs-base_1_all.deb": b"theirs"}
-    assert pool.clashes([same, other, new], published.get) == ["gs-base_1_all.deb"]
+    assert pool.clashes([same, other, new], {"gs-games_1_all.deb": sha(b"a"), "gs-base_1_all.deb": sha(b"theirs")}) == ["gs-base_1_all.deb"]
 
 
-def test_the_check_says_who_it_is(tmp_path):
-    # Cloudflare answers Python's own name with 403, before it even looks for the file
+def test_the_check_reads_the_index_and_asks_for_no_package(tmp_path):
+    # Cloudflare answers Python's own name with 403. And it keeps a "not found" for four hours: asking for a package
+    # before it is published hides it from every GameShell, and from the publisher's own check, for that long.
     import http.server, threading
+    asked = []
 
     class Site(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            code = 403 if "Python-urllib" in self.headers["User-Agent"] else 200 if "gs-games" in self.path else 404
-            self.send_response(code), self.end_headers(), self.wfile.write(b"a")
+            asked.append(self.path)
+            ok = "Python-urllib" not in self.headers["User-Agent"] and self.path in site.files
+            self.send_response(200 if ok else 403), self.end_headers(), self.wfile.write(site.files.get(self.path, b"") if ok else b"")
 
         def log_message(self, *a):
             pass
     site = http.server.HTTPServer(("127.0.0.1", 0), Site)
+    entry = "Package: gs-games\nFilename: pool/main/g/gs-games/gs-games_1_all.deb\nSize: 1\nSHA256: %s\nDescription: x\n\n"
+    site.files = {"/deb/dists/gameshell/main/binary-armhf/Packages": b"",
+                  "/deb/dists/gameshell-testing/main/binary-armhf/Packages": (entry % sha(b"a")).encode()}
     threading.Thread(target=site.serve_forever, daemon=True).start()
     base = "http://127.0.0.1:%d/deb" % site.server_port
     ours, new = tmp_path / "gs-games_1_all.deb", tmp_path / "gs-base_1_all.deb"
@@ -287,6 +292,10 @@ def test_the_check_says_who_it_is(tmp_path):
     assert pool.main(["pool.py", "check", base, str(ours), str(new)]) == 0
     ours.write_bytes(b"b")
     assert pool.main(["pool.py", "check", base, str(ours), str(new)]) == 1
+    assert set(asked) == set(site.files)
+    site.files.clear()
+    with pytest.raises(Exception):                      # an index that cannot be read stops the release
+        pool.main(["pool.py", "check", base, str(ours)])
     site.shutdown()
 
 
