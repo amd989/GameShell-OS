@@ -58,3 +58,6 @@ The owner unticked pre-release on 22 December 2026 at 21:19 UTC. `promote.yml` t
 everything so far and told packages.alejandro.md, whose run passed whole, its check of Cloudflare too. `gameshell` was
 signed at 21:21 and holds the release's 27 packages and the site's keyring; all 28 were downloaded and match.
 `/releases/latest` is `b5`.
+
+The owner's GameShell, without `testing.txt` and restarted, reads the suite `gameshell` without a warning and has
+nothing to install.

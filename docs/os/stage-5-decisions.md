@@ -36,3 +36,37 @@ Choices made while building the first release, each with what it costs if it was
    List" and "Retroarch cores manager", stay the keys in `langs/`, so the other nine languages show what they showed.
    Only `00_English.ini` says something else, and each page is now called what the list calls it. "Network gateway
    switch" became "Internet Connection". *Someone following a 0.5 guide has to look for the new name.*
+
+7. **A short round on the device instead of the whole checklist** before build 5 was made public: every line had been
+   seen in an earlier stage. *A fault of a single emulator that shows only on a fresh card is missed.*
+
+## Building and publishing
+
+8. **A part is rebuilt only when its version changes** (`plan.py`): the package server refuses other contents under a
+   version it has. *A change without a new version reaches no GameShell.*
+9. **GameShell's packages are published by the shared publisher as it is**, where one that cannot be added stops the
+   run. The check before each release finds such a clash first. *If it misses one, the owner's other projects wait too.*
+10. **The workflows were not checked with actionlint**, which would have been one more download. *A mistake in one shows
+    only when it runs; the first two runs showed some.*
+11. **The checklist's test compares only the names in Home, Indie Games, Settings and Retro Games** with the design.
+    *The lines on hardware and the rest are kept complete by hand.*
+12. **Our changes to U-Boot are published as source too**, and whole folders rather than patches alone. *None.*
+
+The versions raised, the service left as it was, the names of folders in the publisher and the order of going public
+cost nothing if wrong and are not listed one by one.
+
+## Left for later
+
+None of these keeps a GameShell from working.
+
+- `check-public.sh` does not refuse some game endings: `.sms .zip .7z .pce .adf .tzx .tap .z80 .dsk .a26 .ws .ngp .fds`.
+- If telling packages.alejandro.md fails, the build cannot simply be run again: its release exists already.
+- The build started by hand on another branch makes a release that the next one on `main` reuses.
+- `promote.yml` does not leave out drafts, and promoting a build older than the public one gives empty notes.
+- The notes leave out changes written as `feat(part)!:`.
+- Build numbers start again at 1 if the workflow is ever made anew.
+- Windows can hide that a file is called `testing.txt.txt`, which does nothing.
+- Every job of the build may write to the repository; only the last one needs to.
+- The publisher's weekly check looks at the last 20 releases; with more testing builds than that it misses the public one.
+- GitHub warns that `actions/...@v4` use an old Node.
+- Cloudflare's rule for how long it keeps a "not found" is not looked into; see the [findings](stage-5-findings.md).
