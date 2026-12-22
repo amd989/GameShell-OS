@@ -1,6 +1,11 @@
 [Unit]
 Description=Watch Add games here in the games share
+# out of the default order: watchers start before basic.target, gs-card after it, and a watcher after gs-card would
+# be a loop that systemd breaks by dropping gs-card (the games part not mounted)
+DefaultDependencies=no
 After=gs-card.service
+Conflicts=shutdown.target
+Before=shutdown.target
 
 [Path]
 # not DirectoryNotEmpty: the read-me is always there, it would start gs-add without end

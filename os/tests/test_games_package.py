@@ -40,6 +40,20 @@ def test_gs_add_watches_the_drop_folder():
     assert u["WantedBy"] == "multi-user.target" and "DirectoryNotEmpty" not in u     # the read-me is always there
 
 
+def test_no_path_unit_waits_for_a_service_that_waits_for_it():
+    # systemd starts .path, .socket and .timer units before basic.target, and a service waits for basic.target: a
+    # watcher ordered after such a service (gs-add.path after gs-card) is a loop, and systemd breaks it by dropping
+    # the service. The games part was then not mounted at start. Such a watcher must leave the default order.
+    services = {f.name: f.read_text() for f in SRC.glob("*/files/usr/lib/systemd/system/*.service")}
+    for f in [f for kind in ("path", "socket", "timer") for f in SRC.glob("*/files/usr/lib/systemd/system/*." + kind)]:
+        text = f.read_text()
+        after = [w for l in text.splitlines() if l.startswith("After=") for w in l[6:].split()]
+        waits = [a for a in after if a in services and "DefaultDependencies=no" not in services[a]]
+        assert not waits or "DefaultDependencies=no" in text, "%s waits for %s" % (f.name, waits)
+        if "DefaultDependencies=no" in text:
+            assert "Conflicts=shutdown.target" in text and "Before=shutdown.target" in text      # stopped at shutdown still
+
+
 def test_gs_add_runs_as_cpi_after_the_card():
     u = unit("gs-add.service")
     assert u["User"] == "cpi" and "gs-card.service" in u["After"] and u["ExecStart"] == "/usr/bin/gs-add"
