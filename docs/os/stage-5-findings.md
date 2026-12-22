@@ -48,3 +48,6 @@ There is no build 4: its run was stopped before the release job.
 - The owner's GameShell went from build 3 to build 5 through Settings > Update: three packages (`gs-base` 0.3.9,
   `gs-launcher` 0.3.22, `gs-release` 5), 101 seconds, nothing left half installed, no failed service. The menu started
   itself again; a restart of the GameShell is asked for only after a new kernel.
+- The first start on build 5: 23.5 seconds, the menu's program begins 3 seconds in, the games part is there, no failed
+  service. The five TinyCloud folders open from Windows, and the owner's short round (names in Settings, Update, a ROM
+  through `Add games here`, three games with sound, a theme, music) passed.
