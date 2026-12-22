@@ -51,6 +51,7 @@ before building are in the [plan](../superpowers/plans/2026-12-15-stage-4a-sound
 - The menu on a TV lags (owner, 2026-12-15): every picture is scaled 3x on the CPU. Stage 4b lets the display engine scale it, pixel look kept.
 - From the final review, not fixed now:
   - Without Wi-Fi the TinyCloud page shows no key, also when TinyCloud is on (the cable address works).
+    Fixed 2026-12-22: name and key show at the top, as with Wi-Fi.
   - The key is cpi's password, and cpi may use sudo: 8 characters (about 40 bits); 12 would cost nothing.
   - Choosing the Speaker by hand stays chosen: a headset that connects later does not take over.
   - Quick presses of the volume keys on a headset may land out of order.
