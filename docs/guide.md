@@ -53,6 +53,12 @@ ends any game. Shift+Start and Shift+Select change the volume.
 Pictures for games: `<name of the game>.png` or `.jpg` beside it. Deleted games go to the `.Trash` folder of their
 system until you empty it.
 
+## Themes
+
+Themes made for 0.5 work here. With the card in a PC, make a folder `skins` on `GAMES` (a new card has none) and copy
+each theme's whole folder into it, so that its `config.ini` is at `skins/<theme>/config.ini`. A 0.5 card has its own in
+`/home/cpi/skins`. Then choose one in Settings, Theme Manager. TinyCloud does not share this folder.
+
 ## BIOS files
 
 Some systems need a file from the console's maker (`coleco.rom`, for example), which we may not include. The list of
