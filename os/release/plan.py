@@ -1,5 +1,8 @@
-"""What a release has to build: one sha256 per part (the kernel, each emulator and app) over everything that makes
-it, compared with the manifest of the previous release. A part whose hash is unchanged is taken from that release.
+"""What a release has to build. A part (the kernel, each emulator and app, each of our packages) is built again only
+when what makes its version changes: packages.alejandro.md refuses a version it has with other contents, so a version
+is built once and then taken from the previous release byte for byte. One sha256 per part over what decides its
+version, compared with the manifest of the previous release. (A change needs a new version to reach a GameShell
+anyway: KERNEL_REVISION, a recipe's REVISION, the *_VERSION lines of versions.env.)
 
     python3 plan.py inputs <os folder>                       the manifest of now, without assets
     python3 plan.py build <os folder> <previous manifest>    a JSON list of the parts to build (a missing file: all)
@@ -12,7 +15,7 @@ import json
 import sys
 from pathlib import Path
 
-SHARED = ("build.sh", "fetch.sh", "load.c", "armhf.cmake", "Dockerfile")       # every emulator is built with these
+PACKAGES = {"gs-games": "GAMES_VERSION", "gs-launcher": "LAUNCHER_VERSION", "gs-base": "BASE_VERSION", "gs-apps": "APPS_VERSION"}
 
 
 def _rows(path, name=None):
@@ -27,24 +30,17 @@ def _hash(parts):
     return h.hexdigest()
 
 
-def _files(src, folder):
-    base = src / folder
-    return [(str(f.relative_to(src)), f.read_bytes()) for f in sorted(base.rglob("*")) if f.is_file()] if base.is_dir() else []
-
-
 def inputs(src):
     src = Path(src)
     e = src / "emulators"
-    versions = [l for l in (src / "versions.env").read_text().splitlines() if l.startswith("KERNEL_")]
-    out = {"kernel": _hash([("versions", "\n".join(versions).encode())] + _files(src, "kernel"))}
-    shared = [(n, (e / n).read_bytes()) for n in SHARED if (e / n).is_file()]
+    versions = (src / "versions.env").read_text().splitlines()
+    out = {"kernel": _hash([("versions", "\n".join(l for l in versions if l.startswith("KERNEL_")).encode())])}
+    for package, key in PACKAGES.items():
+        out[package] = _hash([("version", "\n".join(l for l in versions if l.startswith(key + "=")).encode())])
     for table in ("sources.tsv", "apps.tsv"):
         for name in sorted({l.split("\t")[0] for l in _rows(e / table)}):
-            recipe = e / "recipes" / (name + ".sh")
-            parts = shared + [("rows", "\n".join(_rows(e / "sources.tsv", name) + _rows(e / "apps.tsv", name)).encode()),
-                              ("revision", "\n".join(_rows(e / "revisions.tsv", name)).encode()),
-                              ("recipe", recipe.read_bytes() if recipe.is_file() else b"")]
-            out[name] = _hash(parts + _files(src, "emulators/patches/" + name))
+            out[name] = _hash([("rows", "\n".join(_rows(e / "sources.tsv", name) + _rows(e / "apps.tsv", name)).encode()),
+                               ("revision", "\n".join(_rows(e / "revisions.tsv", name)).encode())])
     return out
 
 
@@ -72,6 +68,8 @@ def assets(out, parts):
     for p in parts:
         if p == "kernel":
             mine = [d for d in debs if re.match(r"gs-kernel(-[^_]+)?_", d)]
+        elif p in PACKAGES:
+            mine = [d for d in debs if d.startswith(p + "_")]
         else:
             mine = [d for d in debs if re.match(r"gs-(emu|app)-%s_" % re.escape(p), d)]
             mine += [s for s in srcs if re.fullmatch(r"%s-[0-9a-f]{12}\.tar\.xz" % re.escape(p), s)]

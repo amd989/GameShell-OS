@@ -48,7 +48,8 @@ jobs:
           build=$(python3 os/release/plan.py build os prev/manifest.tsv)
           echo "to build: $build"
           echo "kernel=$(echo "$build" | jq 'index("kernel") != null')" >> "$GITHUB_OUTPUT"
-          echo "emulators=$(echo "$build" | jq -c 'map(select(. != "kernel"))')" >> "$GITHUB_OUTPUT"
+          # our own packages (gs-games and the others) are built by the release job, from versions.env
+          echo "emulators=$(echo "$build" | jq -c 'map(select(. != "kernel" and (startswith("gs-") | not)))')" >> "$GITHUB_OUTPUT"
 
   kernel:
     needs: [test, plan]
@@ -103,6 +104,13 @@ jobs:
           pattern: part-*
           path: parts
           merge-multiple: true
+      - name: Build U-Boot and our packages
+        run: |
+          set -eu
+          bash os/build.sh uboot
+          bash os/build.sh packages
+      # A version packages.alejandro.md already has must come back byte for byte: what did not change replaces
+      # what was just built (our packages) or was never built (the kernel, emulators), from the previous release.
       - name: Parts that did not change, from the previous release
         run: |
           set -eu
@@ -114,13 +122,11 @@ jobs:
               [ -e "parts/$a" ] || gh release download "$prev" -p "$a" -D parts
             done
           fi
-          find parts -name '*.deb' -exec mv {} os/out/packages/ \;
-          find parts -name '*.tar.xz' -exec mv {} os/out/sources/ \;
-      - name: Build the rest and the image
+          find parts -name '*.deb' -exec mv -f {} os/out/packages/ \;
+          find parts -name '*.tar.xz' -exec mv -f {} os/out/sources/ \;
+      - name: Sources and the image
         run: |
           set -eu
-          bash os/build.sh uboot
-          bash os/build.sh packages
           bash os/build.sh sources
           bash os/build.sh image
           bash os/build.sh test /src/tests/test_image.py

@@ -52,8 +52,8 @@ def names(table):
     return {l.split("\t")[0] for l in (SRC / "emulators" / table).read_text().splitlines() if l and not l.startswith("#")}
 
 
-def test_every_emulator_and_app_is_a_part():
-    assert set(plan.inputs(SRC)) == {"kernel"} | names("sources.tsv") | names("apps.tsv")
+def test_every_emulator_app_and_package_is_a_part():
+    assert set(plan.inputs(SRC)) == {"kernel", "gs-games", "gs-launcher", "gs-base", "gs-apps"} | names("sources.tsv") | names("apps.tsv")
 
 
 @pytest.fixture
@@ -63,18 +63,34 @@ def tree(tmp_path):
     return t
 
 
-def test_a_changed_recipe_rebuilds_only_its_emulator(tree):
+# packages.alejandro.md refuses a version it has with other contents: a part is built again only with a new version
+def test_a_new_revision_rebuilds_only_its_emulator(tree):
     before = plan.inputs(tree)
-    with open(tree / "emulators/recipes/gpsp.sh", "a") as f:
-        f.write("\n# changed\n")
+    rev = tree / "emulators/revisions.tsv"
+    rev.write_text(rev.read_text() + "gpsp\t99\tnew\n")
     assert plan.to_build(plan.inputs(tree), before) == ["gpsp"]
 
 
-def test_a_changed_kernel_patch_rebuilds_the_kernel(tree):
+def test_a_new_kernel_revision_rebuilds_the_kernel(tree):
     before = plan.inputs(tree)
+    v = tree / "versions.env"
+    v.write_text(v.read_text().replace("KERNEL_REVISION=", "KERNEL_REVISION=x"))
+    assert plan.to_build(plan.inputs(tree), before) == ["kernel"]
+
+
+def test_a_new_package_version_rebuilds_that_package(tree):
+    before = plan.inputs(tree)
+    v = tree / "versions.env"
+    v.write_text(v.read_text().replace("GAMES_VERSION=", "GAMES_VERSION=9"))
+    assert plan.to_build(plan.inputs(tree), before) == ["gs-games"]
+
+
+def test_a_change_without_a_new_version_rebuilds_nothing(tree):
+    before = plan.inputs(tree)
+    (tree / "emulators/build.sh").write_text((tree / "emulators/build.sh").read_text() + "\n")
     patch = next((tree / "kernel").rglob("*.patch"))
     patch.write_text(patch.read_text() + "\n")
-    assert plan.to_build(plan.inputs(tree), before) == ["kernel"]
+    assert plan.to_build(plan.inputs(tree), before) == []
 
 
 def test_without_an_earlier_release_everything_is_built():
@@ -98,9 +114,10 @@ def test_the_manifest_names_each_parts_files(tmp_path):
     (tmp_path / "packages").mkdir(), (tmp_path / "sources").mkdir()
     for f in ("packages/gs-kernel_6_armhf.deb", "packages/gs-kernel-6.18-gs15_6_armhf.deb", "packages/gs-emu-gpsp_1_armhf.deb",
               "packages/gs-emu-gpsp-standalone_1_armhf.deb", "packages/gs-app-2048_1_armhf.deb", "sources/gpsp-0cc75527568f.tar.xz",
-              "sources/gpsp-standalone-20f464bba5c5.tar.xz", "packages/gs-games_1_all.deb"):
+              "sources/gpsp-standalone-20f464bba5c5.tar.xz", "packages/gs-games_1_all.deb", "packages/gs-games-extra_1_all.deb"):
         (tmp_path / f).write_text("x")
-    a = plan.assets(tmp_path, ["kernel", "gpsp", "gpsp-standalone", "2048"])
+    a = plan.assets(tmp_path, ["kernel", "gpsp", "gpsp-standalone", "2048", "gs-games"])
+    assert a["gs-games"] == ["gs-games_1_all.deb"]
     assert a["kernel"] == ["gs-kernel-6.18-gs15_6_armhf.deb", "gs-kernel_6_armhf.deb"]
     assert a["gpsp"] == ["gpsp-0cc75527568f.tar.xz", "gs-emu-gpsp_1_armhf.deb"]
     assert a["gpsp-standalone"] == ["gpsp-standalone-20f464bba5c5.tar.xz", "gs-emu-gpsp-standalone_1_armhf.deb"]
@@ -159,3 +176,18 @@ def test_promoting_publishes_to_stable():
     assert on["release"]["types"] == ["released"]
     text = "\n".join(run_text(j) for j in w["jobs"].values())
     assert "notes.sh" in text and "--testing" not in text and "repos/amd989/packages/dispatches" in text
+
+
+def test_our_packages_are_not_built_as_emulators():
+    w, _ = workflow("build.yml")
+    assert 'startswith("gs-")' in run_text(w["jobs"]["plan"])
+
+
+def test_unchanged_parts_replace_what_was_just_built():
+    w, _ = workflow("build.yml")
+    names = [s.get("name", "") for s in w["jobs"]["release"]["steps"]]
+    text = [s.get("run", "") for s in w["jobs"]["release"]["steps"]]
+    packages = next(i for i, t in enumerate(text) if "os/build.sh packages" in t)
+    reuse = next(i for i, t in enumerate(text) if "plan.py reuse" in t)
+    image = next(i for i, t in enumerate(text) if "os/build.sh image" in t)
+    assert packages < reuse < image, names
