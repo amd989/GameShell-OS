@@ -191,3 +191,44 @@ def test_unchanged_parts_replace_what_was_just_built():
     reuse = next(i for i, t in enumerate(text) if "plan.py reuse" in t)
     image = next(i for i, t in enumerate(text) if "os/build.sh image" in t)
     assert packages < reuse < image, names
+
+
+# ---- the guide and the checklist
+import re                                                       # noqa: E402
+
+DOCS = Path("/docs")
+GUIDE = ["Write the card", "First start", "Add games", "BIOS files", "Updates", "Testing builds", "SSH", "Bluetooth",
+         "What differs from 0.5", "Licenses"]
+
+
+def test_the_guide_has_its_sections():
+    headings = re.findall(r"^## (.+)$", (DOCS / "guide.md").read_text(), re.M)
+    assert [h for h in headings if h in GUIDE] == GUIDE
+
+
+def test_the_guide_says_never_sold():
+    text = (DOCS / "guide.md").read_text()
+    for needed in ("never be sold", "testing.txt", "ssh-key.txt"):
+        assert needed in text, needed
+
+
+# Part 1 of the design: every entry of Home, Retro Games, Indie Games and Settings is somewhere on the checklist.
+LEFT_OUT = {"Bean",                                     # owner, 2026-12-16: kept out
+            "GPU driver switch (one good driver now)", "Switch to LauncherGo (no license)"}     # dropped in the design
+
+
+def part_1_names():
+    design = (DOCS / "superpowers/specs/2026-12-12-gameshell-os-design.md").read_text()
+    part = design.split("## Feature list, part 1")[1].split("## Feature list, part 2")[0]
+    names = set()
+    for label in ("Home**, in 0.5's order:", "Indie Games:**", "Settings:**"):
+        line = re.split(r"\n\*\*|\n\n|Dropped with", part.split(label)[1])[0].replace("\n", " ")
+        names |= {n.strip(" .") for n in re.split(r",(?![^(]*\))", line)}
+    names |= {row.split("|")[1].strip() for row in part.splitlines() if row.startswith("| ") and not row.startswith("| Entry")}
+    return {re.sub(r" \(.*\)$", "", n) for n in names if n and n not in LEFT_OUT and not n.startswith("---")}
+
+
+def test_the_checklist_covers_part_1():
+    checklist = (DOCS / "os/stage-5-checklist.md").read_text()
+    missing = sorted(n for n in part_1_names() if n.lower() not in checklist.lower())
+    assert missing == []

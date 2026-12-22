@@ -1,17 +1,20 @@
 # GameShell OS
 
 A current system for the [ClockworkPi GameShell](https://github.com/clockworkpi/GameShell): Debian 13, Linux 6.18, and
-everything ClockworkOS 0.5 can do.
+everything ClockworkOS 0.5 can do, with updates from Settings.
 
-**Not ready yet.** It is being built in stages. The base system, the games and the launcher are there; music, the other programs of
-ClockworkOS 0.5 and a place to download it from are not. There is nothing to install at the moment.
+**[Download the latest release](https://github.com/amd989/GameShell-OS/releases/latest)**, then read
+[the guide](docs/guide.md): writing the card, adding games, updates, SSH, and what differs from 0.5. Releases marked
+"Pre-release" are testing builds nobody has tried yet.
 
-- [What it will be](docs/superpowers/specs/2026-12-12-gameshell-os-design.md)
+- [The guide](docs/guide.md)
+- [What it is meant to be](docs/superpowers/specs/2026-12-12-gameshell-os-design.md)
 - [How to build it](os/README.md)
-- What was measured on a real GameShell: [base](docs/os/stage-1-findings.md), [games](docs/os/stage-2-findings.md),
-  [launcher](docs/os/stage-3-findings.md)
+- [Who made the emulators, and their licenses](docs/os/licenses.md)
+- What was measured on a real GameShell: the findings of each stage in [docs/os](docs/os)
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE). Files that name another license, such as the kernel and U-Boot parts (GPL-2.0), keep it.
-Not affiliated with ClockworkPi.
+GPL-3.0, see [LICENSE](LICENSE). Files that name another license, such as the kernel and U-Boot parts (GPL-2.0), keep
+it. The emulators keep their own licenses; several may only be passed on free of charge, so a card or an image with
+GameShell OS on it must never be sold. Not affiliated with ClockworkPi.

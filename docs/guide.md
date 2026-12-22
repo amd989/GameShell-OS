@@ -1,0 +1,103 @@
+# GameShell OS: the guide
+
+For someone with a ClockworkPi GameShell who knows ClockworkOS 0.5. GameShell OS does what 0.5 does, on Debian 13 and
+Linux 6.18, and gets updates from Settings, Update.
+
+## Write the card
+
+1. Download `gameshell-os.img.xz` from the [latest release](https://github.com/amd989/GameShell-OS/releases/latest).
+   Builds marked "Pre-release" are testing builds nobody has tried yet; take the latest one that is not.
+2. Keep what you want from your 0.5 card first: your games, saves and, for Bluetooth, the file
+   `/lib/firmware/brcm/bcm43438a1.hcd` (see [Bluetooth](#bluetooth)).
+3. Write the image to a card of 8 GB or more with balenaEtcher or Raspberry Pi Imager. Everything on the card is
+   replaced.
+4. If Windows offers to format a part of the card, always say no: that part is the system itself.
+
+The card has three parts:
+
+- `GAMESHELL`, the small part any PC can read: settings files (`wifi.txt`, `ssh-key.txt`, `testing.txt`), the kernel and
+  `gs-log.txt`. `README.txt` there says what each file does.
+- the system.
+- `GAMES`, made the first time the GameShell starts, as large as the card allows: `games` (one folder for each system,
+  as on 0.5), `saves`, `bios` and `music`.
+
+## First start
+
+Put the card in and switch the GameShell on. A logo shows until the menu is there; the first start takes longer, while
+`GAMES` is made. Connect to Wi-Fi in Settings, Wi-Fi, or put a `wifi.txt` on `GAMESHELL` before:
+
+```
+ssid=My network
+psk=my password
+country=US
+```
+
+The menu is 0.5's: Home, Retro Games, Indie Games, Warehouse, RetroArch, the other programs, Settings. Holding MENU
+ends any game. Shift+Start and Shift+Select change the volume.
+
+## Add games
+
+- **Add games here.** Drop a file into the folder `games/Add games here` and the GameShell puts it where it belongs: a
+  ROM into its system's folder, a zip of ROMs unpacked there, a PICO-8 or TIC-80 cart into its place, PICO-8's own
+  `pico-8_*_raspi.zip` unpacked (the old one is kept). What it cannot place stays, with the reason in `Not sorted.txt`.
+  A file is left alone until it has stopped growing.
+- **Over the network.** Turn on TinyCloud (Home). It shows the address of the games share, for example
+  `\\192.168.1.20\games` from Windows. Drop files into `Add games here` there.
+- **With the card in a PC.** The `GAMES` part opens like a USB stick. Copy a 0.5 card's games folders as they are.
+- **Warehouse.** Games from ClockworkPi's warehouse and any other you add by its GitHub address, as on 0.5. A few of
+  them do not run here; the page says why.
+- **Programs you bring yourself.** PICO-8 is sold by Lexaloffle and cannot be included: drop its zip as above. No.909,
+  FloppyBird, NyanCat, Planet-Busters and GSPLauncher's games come from your 0.5 card's `games` folder. When something
+  is missing, its menu entry says where to drop it.
+
+Pictures for games: `<name of the game>.png` or `.jpg` beside it. Deleted games go to the `.Trash` folder of their
+system until you empty it.
+
+## BIOS files
+
+Some systems need a file from the console's maker (`coleco.rom`, for example), which we may not include. The list of
+games says which one. Put it into `bios` on `GAMES`, as you had it on 0.5.
+
+## Updates
+
+Settings, Update looks for new builds of GameShell OS and Debian's security updates and installs them together. They
+come from packages.alejandro.md, signed. A build reaches you only after it was tried on a GameShell. A new kernel
+keeps the one before it; if a GameShell does not start after an update, put `kernel=prev` into `gs.txt` on `GAMESHELL`.
+
+## Testing builds
+
+To try builds before they are promoted, put an empty file `testing.txt` on `GAMESHELL` and restart. Updates then come
+from the testing builds. Remove the file to go back: what is installed stays until the next tried build is newer.
+Please tell what you find on the ClockworkPi forum or in a GitHub issue.
+
+## SSH
+
+Off unless you turn it on. Either put your SSH public key into a file `ssh-key.txt` on `GAMESHELL` and restart, then
+`ssh cpi@<address>`; or turn on TinyCloud, which shows a key made for this GameShell only. There are no passwords to
+log in with. A PC at the USB port finds the GameShell at 192.168.10.1.
+
+## Bluetooth
+
+Headsets pair in Settings, Bluetooth. Sound to a headset has fewer cuts with the chip maker's patch
+file, which we may not pass on: copy `/lib/firmware/brcm/bcm43438a1.hcd` from a 0.5 card onto `GAMESHELL` (older
+GameShells: `bcm43438a0.hcd`) and keep it there.
+
+## What differs from 0.5
+
+- TinyCloud is off on a new card and has a key of its own on every GameShell, not `cpi` for everyone.
+- SSH works with keys only.
+- Saves live in `saves` beside `games`; they are found and moved there when a game starts. PocketSNES, PCSX and
+  mupen64 kept theirs elsewhere on 0.5: copy those by hand (`README.txt` on `GAMESHELL` says from where). Saved states
+  of 0.5 do not load.
+- New: `Add games here`, updates from Settings, the wide menu on a TV, PICO-8 with A and B set.
+- Left out: Bean, the GPU driver switch (one driver works) and LauncherGo (no license to pass it on).
+- Not yet: sound over HDMI. On a TV the sound comes from the speaker or the headphones.
+
+## Licenses
+
+GameShell OS is GPL-3.0. The emulators and programs on the card keep their own licenses, listed in
+[licenses.md](os/licenses.md) and on the card in `/usr/share/doc/`. Several may only be passed on free of charge, so a
+card or an image with GameShell OS on it must **never be sold**. Each release carries the source it was built from and
+the list of Debian's packages in it, whose source Debian keeps at snapshot.debian.org.
+
+Not affiliated with ClockworkPi.

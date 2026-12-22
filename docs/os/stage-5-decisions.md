@@ -17,3 +17,10 @@ Choices made while building the first release, each with what it costs if it was
    stays as it is). *None.*
 3. **`.md` is not refused as a game ending** by `check-public.sh`: it is every document here; Mega Drive games also
    come as `.gen` and `.smd`, which are refused. *A Mega Drive game named `.md` would get through the check.*
+
+## The checklist
+
+4. **The Konami code screen of 0.5 is not built.** It is in the design's part 1 list ("Everywhere"), but no stage's plan
+   took it up, and no page of the launcher has it. Found while writing the stage 5 checklist; it stays on the list,
+   marked, for the owner to decide before the first stable build. *Until then the first release would lack one 0.5
+   feature.*
