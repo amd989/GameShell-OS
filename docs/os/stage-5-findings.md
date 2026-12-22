@@ -31,7 +31,20 @@ About 35 minutes from push to release with nothing to reuse. The release has 56 
   and the other suites are as before.
 - An armhf Debian 13 with `gs-release` and the source `gs-setup` writes reads both suites without a warning, and with
   `testing.txt` sees `gs-base`, `gs-kernel` and `gs-release` 3.
-- **Cloudflare keeps a "not found" for four hours.** Our release check asked for every package just before it was
-  published, so for four hours the site said "not found" for files that were there, and the publisher's own last check
-  failed. The check now reads the suites' indexes, which Cloudflare does not keep.
+- **Cloudflare keeps a "not found" for a long time.** Our release check asked for every package just before it was
+  published, so the site went on saying "not found" for files that were there, and the publisher's own last check
+  failed. It lasts longer than the four hours the site's headers name: more than five hours were seen, and it ended only
+  when the owner cleared the 24 addresses in Cloudflare. A HEAD request looks right all the while; only a real download
+  shows it. The check now reads the suites' indexes, which Cloudflare does not keep.
 - Cloudflare answers Python's default name (`Python-urllib`) with 403, so the check gives a name of its own.
+
+## Build 5, the first update
+
+There is no build 4: its run was stopped before the release job.
+
+- The kernel and the emulators were reused: 29 minutes from push to release instead of 35 (tests 6.2, the last job 22.5).
+- After Cloudflare was cleared, all 27 packages of `gameshell-testing` were downloaded from the public address, and each
+  is byte for byte the release's.
+- The owner's GameShell went from build 3 to build 5 through Settings > Update: three packages (`gs-base` 0.3.9,
+  `gs-launcher` 0.3.22, `gs-release` 5), 101 seconds, nothing left half installed, no failed service. The menu started
+  itself again; a restart of the GameShell is asked for only after a new kernel.
