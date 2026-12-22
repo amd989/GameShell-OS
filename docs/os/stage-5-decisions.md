@@ -35,4 +35,4 @@ Choices made while building the first release, each with what it costs if it was
 6. **Settings has clearer English names** (owner, 2026-12-22). 0.5's names, such as "BackLight Brightness", "Setting
    List" and "Retroarch cores manager", stay the keys in `langs/`, so the other nine languages show what they showed.
    Only `00_English.ini` says something else, and each page is now called what the list calls it. "Network gateway
-   switch" became "Internet Source". *Someone following a 0.5 guide has to look for the new name.*
+   switch" became "Internet Connection". *Someone following a 0.5 guide has to look for the new name.*

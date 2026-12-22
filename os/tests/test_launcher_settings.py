@@ -39,7 +39,7 @@ def test_settings_list_is_0_5s(app):
 
 # 0.5's names stay the keys, so its translations keep working. This is what English shows for them.
 SHOWN = ["Airplane Mode", "Power Options", "Wi-Fi", "Bluetooth", "Volume", "Brightness", "Storage", "Time Zone", "Language", "Notifications", "Update",
-         "RetroArch Cores", "About", "Power Off", "Button Layout", "Themes", "Internet Source"]
+         "RetroArch Cores", "About", "Power Off", "Button Layout", "Themes", "Internet Connection"]
 
 
 def test_settings_reads_well_in_english(app):
