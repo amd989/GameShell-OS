@@ -22,9 +22,10 @@ def facts(root, kernel, launcher):
     cores = re.findall(r"^processor\s*: (\d+)$", cpu, re.M)
     speed = _read(root / "sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq").strip()
     debian = _read(root / "etc/debian_version").strip()
+    build = _read(root / "usr/share/gameshell/build").strip()            # gs-release: GitHub's build number
     found = [("Processor:", line("model name")), ("CPU cores:", str(int(cores[-1]) + 1) if cores else ""), ("CPU Mhz:", str(int(speed) // 1000) if speed.isdigit() else ""),
              ("Features:", line("Features")), ("Memory:", "%d MB" % (int(memory[1]) // 1024) if memory else ""), ("Kernel:", "Linux " + kernel), ("Launcher:", launcher),
-             ("OS Image:", "Debian " + debian if debian else "")]
+             ("Build:", build if build not in ("", "0") else ""), ("OS Image:", "Debian " + debian if debian else "")]
     return [f for f in found if f[1]]
 
 

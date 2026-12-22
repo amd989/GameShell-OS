@@ -8,6 +8,10 @@ ssh-key.txt   your SSH *public* key. Then: ssh cpi@<address shown on the screen>
 Without ssh-key.txt SSH stays off. There are no passwords to log in with.
 Anyone holding this card can read wifi.txt.
 
+Updates: Settings, Update. They come from packages.alejandro.md, only builds that were tried first. To try newer
+ones before that, make an empty file testing.txt here and restart; remove it to go back (what is installed stays
+until the next tried build is newer).
+
 Fewer cuts in Bluetooth sound: copy /lib/firmware/brcm/bcm43438a1.hcd from ClockworkOS 0.5 to this place and keep it
 here (older GameShells: bcm43438a0.hcd). It belongs to the chip's maker, so we cannot include it.
 

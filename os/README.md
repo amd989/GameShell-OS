@@ -37,6 +37,21 @@ One emulator: `os/build.sh emulators <name>`. Its source is pinned in `emulators
 
 Versions and checksums of everything that is downloaded are in `versions.env`.
 
+## Releases
+
+GitHub builds every push to `main` (`.github/workflows/build.yml`): tests, then the kernel and each emulator whose
+inputs changed since the last release (`release/plan.py`; the rest is taken from that release), then the image. It
+publishes a pre-release `b<number>` with every package, the image, the sources (`release/sources.sh`, and each
+emulator's from `emulators/fetch.sh`), the list of Debian's packages in the image, the licenses and notes made from the
+commit subjects (`release/notes.sh`). packages.alejandro.md puts a pre-release into the suite `gameshell-testing`.
+
+To promote a build, untick "Set as a pre-release" on GitHub. `promote.yml` rewrites its notes to cover everything since
+the last promoted build, and packages.alejandro.md puts it into `gameshell`, where GameShells update from. A GameShell
+with `testing.txt` on its card's first part updates from `gameshell-testing` instead. A build is never promoted
+untried, a kernel never without running it on a GameShell.
+
+`os/deploy.sh` keeps working as before: a GameShell it feeds updates only from this PC.
+
 ## Credits
 
 Device tree base, U-Boot settings and Wi-Fi settings: [PSPExp](https://github.com/pleft/PSPExp) (MIT, `LICENSES/PSPExp-MIT.txt`).

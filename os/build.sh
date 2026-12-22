@@ -14,8 +14,8 @@ tools() { docker build -q --platform linux/amd64 -t gs-os-tools tools >/dev/null
 run() {	# run <extra docker options> -- <command...>
 	local opts=()
 	while [ "$1" != -- ]; do opts+=("$1"); shift; done; shift
-	docker run --rm --platform linux/amd64 "${opts[@]}" -e JOBS="${JOBS:-8}" -e PYTHONDONTWRITEBYTECODE=1 \
-		-v $WORK:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/../LICENSES:/licenses:ro" -v "$HERE/out:/out" "${IMAGE:-gs-os-tools}" "$@"
+	docker run --rm --platform linux/amd64 "${opts[@]}" -e JOBS="${JOBS:-8}" -e GS_BUILD -e PYTHONDONTWRITEBYTECODE=1 \
+		-v $WORK:/work -v "$HERE:/src:ro" -v "$HERE/../docs:/docs:ro" -v "$HERE/../LICENSES:/licenses:ro" -v "$HERE/../.github:/github:ro" -v "$HERE/out:/out" "${IMAGE:-gs-os-tools}" "$@"
 }
 cross() {	# the same with the emulators' compiler
 	docker build -q --platform linux/amd64 -t gs-os-emulators emulators >/dev/null
@@ -30,9 +30,10 @@ target() {
 	emulators) cross bash /src/emulators/build.sh "${@:2}" ;;
 	kernel)   run -- sh /src/kernel/build.sh ;;
 	uboot)    run -- sh /src/uboot/build.sh ;;
-	packages) run -- sh -c 'sh /src/games/build.sh && sh /src/launcher/build.sh && sh /src/base/build.sh && sh /src/apps/build.sh' ;;
+	packages) run -- sh -c 'sh /src/games/build.sh && sh /src/launcher/build.sh && sh /src/base/build.sh && sh /src/apps/build.sh && sh /src/release/package.sh' ;;
 	image)    run --privileged -- sh /src/image/build.sh ;;
 	repo)     run -- sh /src/repo.sh ;;
+	sources)  run -- sh /src/release/sources.sh ;;
 	all)      for t in kernel uboot emulators packages image; do target $t; done ;;
 	*) echo "usage: $0 test|kernel|uboot|emulators|packages|image|repo|all" >&2; exit 2 ;;
 	esac

@@ -12,4 +12,5 @@ tar -C "$HERE/out/repo" -cf - . | ssh "cpi@$1" '
 	[ -f $K ] || sudo install -m 644 $D.new/key.asc $K	# trusted once; from then on only this key counts
 	sudo rm -rf $D; sudo mv $D.new $D
 	printf "Types: deb\nURIs: file:%s\nSuites: testing\nComponents: main\nSigned-By: %s\n" $D $K | sudo tee /etc/apt/sources.list.d/gameshell.sources >/dev/null
+	sudo rm -f /etc/apt/sources.list.d/gameshell-online.sources	# this PC only: the same versions from two places differ
 	sudo gs-update install'

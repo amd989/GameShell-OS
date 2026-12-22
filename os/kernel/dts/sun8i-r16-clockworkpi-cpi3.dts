@@ -7,6 +7,8 @@
  * Based on the PSPExp project's device tree for this board
  * (github.com/pleft/PSPExp, which leaves those three out); the LCD, backlight,
  * speaker and keypad parts come from ClockworkPi's 5.15 one (Code/Kernel/v0.6 in github.com/clockworkpi/GameShell).
+ *
+ * Copyright (c) 2018 Clockwork (the parts from ClockworkPi's tree, which offers GPL-2.0+ or the MIT terms)
  */
 
 /dts-v1/;

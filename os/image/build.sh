@@ -20,7 +20,7 @@ rm -rf $R $W $B; mkdir -p $W $B $C/debs
 # ours and U-Boot, read from Windows' disk first: once the disk cache fills the machine's memory, reading from there can fail
 cp -r /out/uboot /tmp/; ls /tmp/uboot/boot.scr /tmp/uboot/u-boot-sunxi-with-spl.bin >/dev/null
 mkdir -p /tmp/p; cp /out/packages/gs-base_${BASE_VERSION}_all.deb /out/packages/gs-games_${GAMES_VERSION}_all.deb /out/packages/gs-launcher_${LAUNCHER_VERSION}_all.deb \
-	/out/packages/gs-emu-*.deb /out/packages/gs-apps_${APPS_VERSION}_all.deb /out/packages/gs-app-*.deb \
+	/out/packages/gs-emu-*.deb /out/packages/gs-apps_${APPS_VERSION}_all.deb /out/packages/gs-app-*.deb /out/packages/gs-release_*_all.deb \
 	/out/packages/gs-kernel-${REL}_${V}_armhf.deb /out/packages/gs-kernel_${V}_armhf.deb /tmp/p/
 OURS=$(ls /tmp/p/*.deb)
 EMULATORS=$(dpkg-deb -f /tmp/p/gs-games_${GAMES_VERSION}_all.deb Recommends | tr -d ,)		# may be removed by the player, so no package insists on them
@@ -71,6 +71,9 @@ cp -r /tmp/p $R/tmp/
 chroot $R sh -c "apt-get -qq install -y --no-install-recommends /tmp/p/*.deb $EMULATORS" > /work/os/image-apt.log 2>&1 || { tail -30 /work/os/image-apt.log; exit 1; }
 grep -iE '^(gs-|warning|error)' /work/os/image-apt.log || true
 chroot $R ldconfig		# as Debian's part ended without eatmydata
+# what of Debian is on the card, and where each one's source is kept (published with every release)
+{ echo 'Source of each: https://snapshot.debian.org/package/<source>/<source version>/'
+  chroot $R dpkg-query -W -f '${Package} ${Version} ${source:Package} ${source:Version}\n' | grep -v '^gs-' | sort; } > /out/debian-packages.txt
 rm -rf $R/tmp/p
 mkdir -p $R/var/lib/gameshell/packages; cp /tmp/p/gs-emu-*.deb $R/var/lib/gameshell/packages/		# 13 MB: an emulator that was removed can be brought back, also without Wi-Fi
 took ours
