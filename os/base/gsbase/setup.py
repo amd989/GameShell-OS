@@ -1,4 +1,5 @@
-"""Wi-Fi and SSH from the card's first part, which any PC can write: wifi.txt and ssh-key.txt."""
+"""Wi-Fi, SSH and the source of updates from the card's first part, which any PC can write: wifi.txt, ssh-key.txt and
+testing.txt."""
 import base64
 import binascii
 import os
@@ -80,7 +81,36 @@ def _read(f):
         return b""
 
 
-def apply(boot, nm_dir, home, run):
+SOURCE = """Types: deb
+URIs: https://packages.alejandro.md/deb
+Suites: %s
+Components: main
+Signed-By: /usr/share/keyrings/gameshell.gpg
+"""
+APT = Path("/etc/apt/sources.list.d")
+
+
+def apt_source(boot, apt_dir):
+    """Updates from packages.alejandro.md: the suite gameshell, or gameshell-testing while testing.txt is on the card (any
+    case: Windows writes names its own way). A GameShell that os/deploy.sh feeds (gameshell.sources) gets nothing from
+    there, since the same versions from two places would not be the same files. The suite written, or None."""
+    f = apt_dir / "gameshell-online.sources"
+    if (apt_dir / "gameshell.sources").exists():
+        f.unlink(missing_ok=True)
+        return None
+    try:
+        testing = any(p.name.lower() == "testing.txt" for p in boot.iterdir())
+    except OSError:
+        testing = False
+    suite = "gameshell-testing" if testing else "gameshell"
+    text = SOURCE % suite
+    if _read(f) != text.encode():
+        apt_dir.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    return suite
+
+
+def apply(boot, nm_dir, home, run, apt_dir=APT):
     wifi = parse_wifi(_read(boot / "wifi.txt"))
     if "ssid" in wifi:
         f = nm_dir / "card.nmconnection"
@@ -92,6 +122,7 @@ def apply(boot, nm_dir, home, run):
     if install_ssh_key(_read(boot / "ssh-key.txt"), home):
         run("ssh-keygen", "-A")
         run("systemctl", "start", "--no-block", "ssh.service")
+    apt_source(boot, apt_dir)
 
 
 def main():

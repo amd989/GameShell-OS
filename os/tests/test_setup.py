@@ -95,14 +95,15 @@ def test_whole_setup(tmp_path):
         d.mkdir()
     (boot / "wifi.txt").write_bytes(b"ssid=Home\npsk=secret123\ncountry=US\n")
     (boot / "ssh-key.txt").write_bytes(KEY)
-    setup.apply(boot, nm, home, calls)
+    setup.apply(boot, nm, home, calls, apt_dir=tmp_path / "apt")
+    assert (tmp_path / "apt/gameshell-online.sources").exists()
     f = nm / "card.nmconnection"
     assert stat.S_IMODE(f.stat().st_mode) == 0o600
     assert "ssh-keygen -A" in calls and any("start" in c and "ssh" in c for c in calls) and any("reg set US" in c for c in calls)
 
     (boot / "wifi.txt").unlink(), (boot / "ssh-key.txt").unlink()
     calls.clear()
-    setup.apply(boot, nm, home, calls)
+    setup.apply(boot, nm, home, calls, apt_dir=tmp_path / "apt")
     assert not any("ssh" in c for c in calls)           # no key file: SSH stays off
     assert f.exists()                                   # the network that was set up once is still known
 
@@ -114,3 +115,57 @@ def test_unreadable_wifi_file_does_not_block_ssh(tmp_path):
     (boot / "ssh-key.txt").write_bytes(KEY)
     setup.apply(boot, tmp_path / "nm", tmp_path / "home", calls)
     assert any("start" in c and "ssh" in c for c in calls)
+
+
+# ---- where updates come from
+STABLE = """Types: deb
+URIs: https://packages.alejandro.md/deb
+Suites: gameshell
+Components: main
+Signed-By: /usr/share/keyrings/gameshell.gpg
+"""
+
+
+def card(tmp_path):
+    boot, apt = tmp_path / "boot", tmp_path / "apt"
+    boot.mkdir(), apt.mkdir()
+    return boot, apt
+
+
+def test_a_new_card_updates_from_stable(tmp_path):
+    boot, apt = card(tmp_path)
+    assert setup.apt_source(boot, apt) == "gameshell"
+    assert (apt / "gameshell-online.sources").read_text() == STABLE
+
+
+def test_testing_txt_switches_to_testing_and_back(tmp_path):
+    boot, apt = card(tmp_path)
+    (boot / "testing.txt").write_text("yes\n")
+    assert setup.apt_source(boot, apt) == "gameshell-testing"
+    assert "Suites: gameshell-testing\n" in (apt / "gameshell-online.sources").read_text()
+    (boot / "testing.txt").unlink()
+    setup.apt_source(boot, apt)
+    assert (apt / "gameshell-online.sources").read_text() == STABLE
+
+
+def test_testing_txt_counts_however_it_was_written(tmp_path):
+    boot, apt = card(tmp_path)
+    (boot / "TESTING.TXT").write_bytes(b"")                     # empty, and named by Windows
+    assert setup.apt_source(boot, apt) == "gameshell-testing"
+
+
+def test_a_local_source_from_deploy_keeps_the_online_one_away(tmp_path):
+    boot, apt = card(tmp_path)
+    (apt / "gameshell.sources").write_text("Types: deb\nURIs: file:/var/lib/gs-repo\n")
+    (apt / "gameshell-online.sources").write_text(STABLE)
+    assert setup.apt_source(boot, apt) is None
+    assert not (apt / "gameshell-online.sources").exists() and (apt / "gameshell.sources").exists()
+
+
+def test_the_source_is_not_rewritten_when_it_is_the_same(tmp_path):
+    boot, apt = card(tmp_path)
+    setup.apt_source(boot, apt)
+    f = apt / "gameshell-online.sources"
+    before = f.stat().st_mtime_ns
+    setup.apt_source(boot, apt)
+    assert f.stat().st_mtime_ns == before
