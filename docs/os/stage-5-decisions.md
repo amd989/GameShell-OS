@@ -22,4 +22,5 @@ Choices made while building the first release, each with what it costs if it was
 
 4. **The Konami code screen was there all along**: stage 3 built it (`CODE` and `Credits` in `app.py`, tested in
    `test_launcher_pages.py`), showing who made the old and the new launcher, where 0.5 showed ClockworkPi's "created by"
-   picture. A search under the wrong name had reported it missing; the checklist asks for it. *None.*
+   picture. A search under the wrong name had reported it missing; the checklist asks for it. The owner keeps ours
+   (2026-12-22: "Keep ours"). *None.*
