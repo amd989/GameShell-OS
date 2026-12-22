@@ -54,7 +54,9 @@ def same(a, b):
 def _fetch(base):
     def get(p):
         try:
-            with urllib.request.urlopen("%s/%s" % (base.rstrip("/"), p), timeout=60) as r:
+            # with a name of its own: Cloudflare refuses Python's
+            ask = urllib.request.Request("%s/%s" % (base.rstrip("/"), p), headers={"User-Agent": "gameshell-os-release-check/1"})
+            with urllib.request.urlopen(ask, timeout=60) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:

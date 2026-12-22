@@ -268,6 +268,28 @@ def test_a_published_version_with_other_bytes_is_refused(tmp_path):
     assert pool.clashes([same, other, new], published.get) == ["gs-base_1_all.deb"]
 
 
+def test_the_check_says_who_it_is(tmp_path):
+    # Cloudflare answers Python's own name with 403, before it even looks for the file
+    import http.server, threading
+
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            code = 403 if "Python-urllib" in self.headers["User-Agent"] else 200 if "gs-games" in self.path else 404
+            self.send_response(code), self.end_headers(), self.wfile.write(b"a")
+
+        def log_message(self, *a):
+            pass
+    site = http.server.HTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=site.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d/deb" % site.server_port
+    ours, new = tmp_path / "gs-games_1_all.deb", tmp_path / "gs-base_1_all.deb"
+    ours.write_bytes(b"a"), new.write_bytes(b"n")
+    assert pool.main(["pool.py", "check", base, str(ours), str(new)]) == 0
+    ours.write_bytes(b"b")
+    assert pool.main(["pool.py", "check", base, str(ours), str(new)]) == 1
+    site.shutdown()
+
+
 def make_deb(folder, name, files, when):
     root = folder / ("root-%d" % len(list(folder.iterdir())))
     (root / "DEBIAN").mkdir(parents=True)
