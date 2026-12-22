@@ -46,7 +46,7 @@ def test_nothing_new(app):
     assert app.message == "Everything is up to date." and isinstance(app.page, update.Update)
 
 
-@pytest.mark.parametrize("why, says", [("offline", "Wi-Fi"), ("untrusted", "trusted"), ("list", "failed")])
+@pytest.mark.parametrize("why, says", [("offline", "Wi-Fi"), ("untrusted", "trusted"), ("list", "Could not check")])
 def test_why_it_could_not_look(app, why, says):
     app.found = {"why": why, "count": 0, "bytes": 0}
     update.open(app)

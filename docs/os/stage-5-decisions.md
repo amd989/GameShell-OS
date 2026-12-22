@@ -31,3 +31,8 @@ Choices made while building the first release, each with what it costs if it was
    that whoever opens it in Windows sees every folder (owner, 2026-12-22). 0.5 shared `games` and `music` and named
    both. Not the system: a file changed there can keep the GameShell from starting. Every card gets an empty `skins`.
    *Someone who types `\\address\games` by habit still gets there; someone with the key can now also delete saves.*
+
+6. **Settings has clearer English names** (owner, 2026-12-22). 0.5's names, such as "BackLight Brightness", "Setting
+   List" and "Retroarch cores manager", stay the keys in `langs/`, so the other nine languages show what they showed.
+   Only `00_English.ini` says something else, and each page is now called what the list calls it. "Network gateway
+   switch" became "Internet Source". *Someone following a 0.5 guide has to look for the new name.*

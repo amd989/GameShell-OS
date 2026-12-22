@@ -65,16 +65,16 @@ One game each, a minute with sound, MENU held to end it.
 | Power options: the four profiles dim, turn the screen off and power off on time; the power light blinks with the screen off | |
 | Wi-Fi: connect to a network | |
 | Bluetooth: pair a headset, sound plays in it | |
-| Sound volume and Brightness | |
+| Volume and Brightness | |
 | Storage | |
 | Time zone | |
-| Languages: Japanese, Korean, Simplified and Traditional Chinese, Spanish, French, German, Bulgarian, Russian, English | |
+| Language: Japanese, Korean, Simplified and Traditional Chinese, Spanish, French, German, Bulgarian, Russian, English | |
 | Notifications | |
 | RetroArch cores | |
 | Update: with `testing.txt` it finds the second testing build; after promoting and removing the file, "up to date" | |
-| Buttons layout: xbox and snes | |
-| Skins: a 0.5 skin from `skins` | |
-| Gateway: Wi-Fi and USB | |
+| Button Layout: xbox and snes | |
+| Themes: a 0.5 skin from `skins` | |
+| Internet Source: Wi-Fi and USB | |
 | About | |
 | Power off | |
 | On-screen keyboard (a Wi-Fi password, a warehouse address) | |

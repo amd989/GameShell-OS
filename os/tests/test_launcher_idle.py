@@ -156,7 +156,7 @@ def test_power_options(app):
 def test_power_options_detail(app):
     power_options.open(app)
     app.press(Y)
-    assert [(r.label, r.value) for r in app.page.rows] == [("Screen dimming", "10 seconds"), ("Screen OFF", "30 seconds"), ("Power OFF", "2 minutes")]
+    assert [(r.label, r.value) for r in app.page.rows] == [("Screen Dimming", "10 seconds"), ("Screen Off", "30 seconds"), ("Power Off", "2 minutes")]
     app.press(B, DOWN, DOWN, Y)
     assert [r.value for r in app.page.rows] == ["40 seconds", "2 minutes", "Never"]
 

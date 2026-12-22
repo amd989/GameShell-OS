@@ -37,6 +37,26 @@ def test_settings_list_is_0_5s(app):
                            "Network gateway switch"]
 
 
+# 0.5's names stay the keys, so its translations keep working. This is what English shows for them.
+SHOWN = ["Airplane Mode", "Power Options", "Wi-Fi", "Bluetooth", "Volume", "Brightness", "Storage", "Time Zone", "Language", "Notifications", "Update",
+         "RetroArch Cores", "About", "Power Off", "Button Layout", "Themes", "Internet Source"]
+
+
+def test_settings_reads_well_in_english(app):
+    settings.open(app)
+    assert [app.tr(l) for l in labels(app)] == SHOWN
+    assert sorted(set(labels(app)) - set(Lang(LANGS, "00_English.ini").texts)) == []        # translators find them all
+
+
+@pytest.mark.parametrize("at", range(len(SHOWN)))
+def test_a_page_is_called_what_the_list_calls_it(app, monkeypatch, at):
+    settings.open(app)
+    app.page.choose(at)
+    monkeypatch.setattr(app, "do", lambda *a, **k: None)                                     # the helper has not answered yet
+    app.press(A)
+    assert app.tr(app.page.title) == SHOWN[at]
+
+
 def test_a_page_that_cannot_be_loaded(app, monkeypatch):
     def broken(name): raise SyntaxError("as planned")
     monkeypatch.setattr(settings.importlib, "import_module", broken)

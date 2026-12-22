@@ -58,7 +58,7 @@ system until you empty it.
 
 Themes made for 0.5 work here. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on
 `GAMES`), so that its `config.ini` is at `skins/<theme>/config.ini`. A 0.5 card has its own in `/home/cpi/skins`. Then
-choose one in Settings, Theme Manager.
+choose one in Settings, Themes.
 
 ## BIOS files
 
