@@ -27,6 +27,23 @@ def test_a_public_key_is_fine():
     assert public("keys/id_ed25519.pub").returncode == 0
 
 
+# ---- programs are marked executable in git: Windows cannot show that they are not
+def modes(*lines):
+    return subprocess.run(["sh", str(SRC / "release/check-modes.sh")], input="".join(l + "\n" for l in lines), capture_output=True, text=True)
+
+
+def test_programs_must_be_executable_in_git():
+    r = modes("100644 aaaa 0\tos/games/files/usr/bin/gs-play", "100755 aaaa 0\tos/base/files/usr/sbin/gs-card", "100644 aaaa 0\tos/launcher/postinst",
+              "100644 aaaa 0\tos/build.sh")
+    assert r.returncode == 1
+    assert "os/games/files/usr/bin/gs-play" in r.stdout and "os/launcher/postinst" in r.stdout and "os/build.sh" in r.stdout
+    assert "gs-card" not in r.stdout
+
+
+def test_other_files_need_not_be():
+    assert modes("100644 aaaa 0\tos/README.md", "100644 aaaa 0\tos/emulators/recipes/gpsp.sh", "100755 aaaa 0\tos/deploy.sh").returncode == 0
+
+
 # ---- gs-release: the build number and the key of the updates
 def test_the_key_is_the_owners():
     out = subprocess.run(["gpg", "--show-keys", "--with-colons", str(SRC / "release/alejandro-md.asc")], capture_output=True, text=True).stdout
@@ -309,3 +326,20 @@ def test_deploy_takes_the_online_source_away_before_it_updates():
     text = (SRC / "deploy.sh").read_text()
     assert "rm -f /etc/apt/sources.list.d/gameshell-online.sources" in text
     assert text.index("gameshell-online.sources") < text.index("gs-update install")
+
+
+def test_the_boot_script_tests_find_their_u_boot():
+    text = [s.get("run", "") for s in steps("test")]
+    uboot = next(i for i, t in enumerate(text) if "os/build.sh uboot" in t)
+    assert uboot < next(i for i, t in enumerate(text) if "os/build.sh test" in t)
+
+
+def test_programs_are_checked_before_the_tests():
+    assert "check-modes.sh" in run_text({"steps": steps("test")})
+
+
+def test_everything_is_tested_again_once_it_is_built():
+    text = [s.get("run", "") for s in steps("release")]
+    image = next(t for t in text if "os/build.sh image" in t)
+    after = image.split("os/build.sh image")[1]
+    assert "bash os/build.sh test\n" in after + "\n"               # all of it: the kernel's and the image's tests skip without them

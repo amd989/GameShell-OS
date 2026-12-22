@@ -26,6 +26,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Nothing private in the tracked files
         run: git ls-files | sh os/release/check-public.sh
+      - name: Programs are marked executable
+        run: git ls-files -s | sh os/release/check-modes.sh
+      - name: The U-Boot that the boot script's tests run in
+        run: bash os/build.sh uboot
       - name: Tests
         run: bash os/build.sh test
 
@@ -139,7 +143,8 @@ jobs:
           set -eu
           bash os/build.sh sources
           bash os/build.sh image
-          bash os/build.sh test /src/tests/test_image.py
+          # all of it again: the tests of the packages, the emulators and the image skip while those are not built
+          bash os/build.sh test
       - name: Publish the pre-release
         run: |
           set -eu
