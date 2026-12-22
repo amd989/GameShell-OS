@@ -1,0 +1,19 @@
+# Stage 5, the first release: decisions made while building
+
+Choices made while building the first release, each with what it costs if it was wrong. The design is
+[2026-12-21-stage-5-first-release-design.md](../superpowers/specs/2026-12-21-stage-5-first-release-design.md).
+
+## Ready to be public
+
+1. **The device tree's license line stands: `(GPL-2.0+ OR MIT)`.** Its parts come from PSPExp's tree (the same SPDX
+   line; the repository is MIT) and from ClockworkPi's 5.15 tree (Code/Kernel/v0.6/515_dts.patch), whose header offers
+   GPL-2.0+ or the MIT permission text, the boilerplate the kernel itself writes as `(GPL-2.0+ OR MIT)`. The MIT terms
+   ask that the copyright notice stays, and ours had dropped it: `Copyright (c) 2018 Clockwork` is back in
+   `sun8i-r16-clockworkpi-cpi3.dts`. The HDMI tree is ours, drawn from the schematic. *If ClockworkPi meant something
+   else by "the X11 license", the GPL-2.0+ half still covers every use.*
+2. **The current documents already name none of the owner's own games**: the speed tables say "A, Super Nintendo" and
+   so on, as stage 1 asked. Mario and Pacman in them are GSPLauncher's bundled web examples, Doom the free engines
+   (Chocolate Doom, FreeDM). Older commits still name the timed games (owner, 2026-12-21: "Keep my email", the history
+   stays as it is). *None.*
+3. **`.md` is not refused as a game ending** by `check-public.sh`: it is every document here; Mega Drive games also
+   come as `.gen` and `.smd`, which are refused. *A Mega Drive game named `.md` would get through the check.*
