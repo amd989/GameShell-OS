@@ -53,7 +53,7 @@ One game each, a minute with sound, MENU held to end it.
 | Indie Games: Planet-Busters, OpenTyrian, No.909, FloppyBird, NyanCat, 2048, Hurrican, GSPLauncher (those from your 0.5 card copied over) | |
 | Utils: DinguxCommander copies and deletes a file | |
 | Music Player: library, playlist, the spectrum; the music goes on while you move through the menus | |
-| TinyCloud: address, name and key shown; the games share opens from a PC; AirPlay plays from a phone | |
+| TinyCloud: address, name and key shown; the address opened in Windows shows games, music, bios, saves and skins; AirPlay plays from a phone | |
 | Warehouse: open a house, preview, install, play, update and remove a game; add a warehouse by its address | |
 | Add games here: a ROM dropped over the network lands in its system's folder and the menu says so | |
 

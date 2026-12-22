@@ -58,7 +58,7 @@ class TinyCloud(Page):
         tr = c.lang.tr
         if not self.cloud["on"]:
             for i, l in enumerate(c.wrapped(tr("TinyCloud is off. Turned on, a computer on the same network can log in over SSH, "
-                                               "open the drives games and music, and play sound here over AirPlay."), *TEXT, 290)[:6]):
+                                               "open its folders for games, music, saves and more, and play sound here over AirPlay."), *TEXT, 290)[:6]):
                 c.text((15, 15 + 19 * i), l, *TEXT, "Text")
             c.text((15, 163), tr("USB-Ethernet:"), *TEXT, "Text")
             c.text((112, 163), self.cloud["usb"], *TEXT, "URL")
@@ -70,9 +70,10 @@ class TinyCloud(Page):
             c.text((167, 163), self.cloud["usb"], *TEXT, "URL")
             return
         for (x, y), text, color in (((15, 11), "ID:", "Text"), ((36, 11), "cpi", "URL"), ((71, 11), tr("Key:"), "Text"), ((103, 11), self.cloud["key"], "URL"),
-                                    ((15, 36), tr("For ssh and scp:"), "Text"), ((15, 54), "ssh cpi@%s" % ip, "URL"),
-                                    ((15, 80), tr("For Windows network:"), "Text"), ((15, 97), "\\\\%s\\games" % ip, "URL"), ((15, 115), "\\\\%s\\music" % ip, "URL"),
-                                    ((15, 140), tr("Airplay:"), "Text"), ((68, 140), self.cloud["name"], "URL"),
+                                    ((15, 38), tr("For ssh and scp:"), "Text"), ((15, 56), "ssh cpi@%s" % ip, "URL"),
+                                    # the address alone (owner): Windows then shows every shared folder
+                                    ((15, 85), tr("For Windows network:"), "Text"), ((15, 103), "\\\\%s" % ip, "URL"),
+                                    ((15, 132), tr("Airplay:"), "Text"), ((68, 132), self.cloud["name"], "URL"),
                                     ((15, 163), tr("USB-Ethernet:"), "Text"), ((112, 163), self.cloud["usb"], "URL")):
             c.text((x, y), text, *TEXT, color, width=210)
         c.icon(ICONS % "online", (266, 99), center=True)

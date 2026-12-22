@@ -38,6 +38,7 @@ if [ "\$1" = configure ]; then
 	python3 -c "from gsbase import bootstate; bootstate.main_script()"
 	systemctl enable $UNITS >/dev/null 2>&1 || true
 	rm -f /etc/systemd/system/multi-user.target.wants/gs-test.service	# up to 0.1.7 it was the program on the screen
+	! mountpoint -q /data || mkdir -p /data/skins || true	# shared by TinyCloud; a card made before 0.3.9 has none until it starts again
 	[ ! -d /run/systemd/system ] || { systemctl daemon-reload; systemctl start gs-sound.service || true; }
 fi
 C

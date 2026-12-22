@@ -30,6 +30,28 @@ def test_off(app):
     picture("tinycloud-off", app)
 
 
+def written(app, monkeypatch):
+    """What the page writes, as it is drawn."""
+    seen, text = [], app.canvas.text
+    monkeypatch.setattr(app.canvas, "text", lambda pos, t, *a, **k: seen.append(t) or text(pos, t, *a, **k))
+    app.page.draw(app.canvas)
+    return seen
+
+
+def test_windows_gets_the_address_alone(app, monkeypatch):
+    """Opened in Windows it shows every shared folder (owner, 2026-12-22)."""
+    app.cloud.update(on=True, key="k7m2-p9xq")
+    tinycloud.open(app)
+    seen = written(app, monkeypatch)
+    assert "\\\\192.168.1.117" in seen and not any(t.startswith("\\\\192.168.1.117\\") for t in seen)
+
+
+def test_off_does_not_name_two_folders_only(app, monkeypatch):
+    tinycloud.open(app)
+    text = " ".join(written(app, monkeypatch))
+    assert "games and music" not in text and "folders" in text
+
+
 def test_on_after_a_question(app):
     tinycloud.open(app)
     app.press(A)

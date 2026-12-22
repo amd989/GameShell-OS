@@ -41,8 +41,9 @@ ends any game. Shift+Start and Shift+Select change the volume.
   ROM into its system's folder, a zip of ROMs unpacked there, a PICO-8 or TIC-80 cart into its place, PICO-8's own
   `pico-8_*_raspi.zip` unpacked (the old one is kept). What it cannot place stays, with the reason in `Not sorted.txt`.
   A file is left alone until it has stopped growing.
-- **Over the network.** Turn on TinyCloud (Home). It shows the address of the games share, for example
-  `\\192.168.1.20\games` from Windows. Drop files into `Add games here` there.
+- **Over the network.** Turn on TinyCloud (Home). It shows an address, for example `\\192.168.1.20`. Open
+  it in Windows, log in with the name and key on the same page, and you see the folders `games`, `music`, `bios`,
+  `saves` and `skins`. Drop files into `games`, `Add games here`.
 - **With the card in a PC.** The `GAMES` part opens like a USB stick. Copy a 0.5 card's games folders as they are.
 - **Warehouse.** Games from ClockworkPi's warehouse and any other you add by its GitHub address, as on 0.5. A few of
   them do not run here; the page says why.
@@ -55,9 +56,9 @@ system until you empty it.
 
 ## Themes
 
-Themes made for 0.5 work here. With the card in a PC, make a folder `skins` on `GAMES` (a new card has none) and copy
-each theme's whole folder into it, so that its `config.ini` is at `skins/<theme>/config.ini`. A 0.5 card has its own in
-`/home/cpi/skins`. Then choose one in Settings, Theme Manager. TinyCloud does not share this folder.
+Themes made for 0.5 work here. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on
+`GAMES`), so that its `config.ini` is at `skins/<theme>/config.ini`. A 0.5 card has its own in `/home/cpi/skins`. Then
+choose one in Settings, Theme Manager.
 
 ## BIOS files
 

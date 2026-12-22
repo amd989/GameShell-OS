@@ -24,3 +24,10 @@ Choices made while building the first release, each with what it costs if it was
    `test_launcher_pages.py`), showing who made the old and the new launcher, where 0.5 showed ClockworkPi's "created by"
    picture. A search under the wrong name had reported it missing; the checklist asks for it. The owner keeps ours
    (2026-12-22: "Keep ours"). *None.*
+
+## Found in the card test
+
+5. **TinyCloud shares `bios`, `saves` and `skins` too, and its page shows the address alone** (`\\192.168.1.20`), so
+   that whoever opens it in Windows sees every folder (owner, 2026-12-22). 0.5 shared `games` and `music` and named
+   both. Not the system: a file changed there can keep the GameShell from starting. Every card gets an empty `skins`.
+   *Someone who types `\\address\games` by habit still gets there; someone with the key can now also delete saves.*

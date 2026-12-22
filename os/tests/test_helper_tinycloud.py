@@ -121,7 +121,10 @@ def test_the_key_never_reaches_the_log(tc, caplog):
 def test_settings_of_the_services():
     from conftest import SRC
     smb = (SRC / "launcher/files/usr/share/gameshell/smb.conf").read_text()
-    for share, path in (("games", "/data/games"), ("music", "/data/music")):
+    # 0.5 shared games and music; bios, saves and skins came with the first release (owner, 2026-12-22). Not the system.
+    assert re.findall(r"^\[(.+)\]$", smb, re.M) == ["global", "games", "music", "bios", "saves", "skins"]
+    for share in ("games", "music", "bios", "saves", "skins"):
+        path = "/data/" + share
         part = smb.split("[%s]" % share)[1].split("\n[")[0]
         assert re.search(r"path = %s" % path, part) and "valid users = cpi" in part and "read only = no" in part and "force user = cpi" in part
     assert "map to guest = never" in smb and "private dir = /var/lib/gameshell/samba/private" in smb
