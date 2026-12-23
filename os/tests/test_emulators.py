@@ -8,10 +8,11 @@ from pathlib import Path
 import pytest
 from conftest import OUT, SRC, run
 from gsgames.systems import ENTRIES
+from gslauncher import menu
 
 pytestmark = pytest.mark.skipif(not shutil.which("qemu-arm"), reason="runs in the emulators' container")
 COLUMNS = ("name", "part", "url", "commit", "license", "share", "texts", "out")
-ROWS = [dict(zip(COLUMNS, l.split("\t")), kind=kind) for list_, kind in (("sources.tsv", "gs-emu"), ("apps.tsv", "gs-app"))
+ROWS = [dict(zip(COLUMNS, l.split("\t")), kind=kind) for list_, kind in (("sources.tsv", "gs-emu"), ("apps.tsv", "gs-app"), ("extras.tsv", "gs-extra"))
         for l in (SRC / "emulators" / list_).read_text().splitlines() if l[0] != "#"]
 NAMES = list(dict.fromkeys(r["name"] for r in ROWS))
 KIND = {r["name"]: r["kind"] for r in ROWS}         # programs that are not emulators are gs-app- packages
@@ -62,6 +63,25 @@ def test_retroarch_can_load_it(package):
 def test_stripped(package):
     for p in programs(package):
         assert ".debug_info" not in run("readelf", "-S", "-W", p)
+
+
+def test_extras_bring_their_marker(package, name):
+    """The marker is what "added" means; the games package holds the table that knows what to do with it."""
+    marks = [p.name for p in package.glob("usr/share/gameshell/extras/*")]
+    assert marks == ([name] if KIND[name] == "gs-extra" else [])
+    if marks:
+        assert re.search(r"^Depends: .*\bgs-games\b", (package / "DEBIAN/control").read_text(), re.M)
+
+
+def test_lowres_brings_its_entry_of_home(package, name):
+    if name != "lowres-nx":
+        assert not (package / "usr/share/gameshell/menu").exists()
+        return
+    e = menu.emulator(package / "usr/share/gameshell/menu/52_LowResNX")
+    assert (e.folder, e.types) == ("LowResNX", ("nx",))
+    program = "/usr/lib/gameshell/lowres-nx/LowResNX"
+    assert e.run == "own:%s -disabledev yes -fullscreen yes -zoom 1 -mapping 1 -disabledelay yes" % program
+    assert (package / program[1:]).stat().st_mode & 0o111
 
 
 def test_license_travels_along(package, name):

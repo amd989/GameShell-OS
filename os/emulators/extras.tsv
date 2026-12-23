@@ -1,1 +1,3 @@
 # The extras of Settings > Extras that we build, as sources.tsv: gs-extra-<name>. Never on the image.
+pcsx-rearmed	.	https://github.com/notaz/pcsx_rearmed	56fef013c5f06ee231ebefafb5897abd047a54ee	GPL-2.0	freely	COPYING	-
+lowres-nx	.	https://github.com/timoinutilis/lowres-nx	63d5988f74e1eea2ecd6ea0445a8ce260b0a9822	zlib	freely	LICENSE	platform/GameShell/home/cpi/games

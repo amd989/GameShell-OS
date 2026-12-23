@@ -47,13 +47,25 @@ Debian's own packages are used for Chocolate Doom, FreeDM, LÖVE, cage and cog. 
 | hurrican | https://github.com/HurricanGame/Hurrican | `0d91d1f2d40f38d21e7f41afc01369ee55649fb6` | MIT code; game data by Eiswuxe, free of charge | free of charge only |
 | chailove | https://github.com/libretro/libretro-chailove | `16b533f1af5b19a9c03ef7c492587018d69d4a6f` | MIT | freely |
 
+## The extras
+
+What Settings, Extras can add. The two that we build are packages `gs-extra-<name>`, never on a card unasked. ScummVM,
+Chocolate Doom and the WonderSwan and Virtual Boy emulators are Debian's own packages. DraStic is a closed program: it is
+not in GameShell OS, not in a package and not linked. The player copies their own.
+
+| Package | Source | Commit | License | May be passed on |
+| --- | --- | --- | --- | --- |
+| pcsx-rearmed (PCSX) | https://github.com/notaz/pcsx_rearmed | `56fef013c5f06ee231ebefafb5897abd047a54ee` (r26) | GPL-2.0 | freely |
+| lowres-nx (LowRes NX) | https://github.com/timoinutilis/lowres-nx | `63d5988f74e1eea2ecd6ea0445a8ce260b0a9822` | zlib. Its example games are left out | freely |
+
 # The launcher's pictures, fonts and translations
 
 | What | From | License |
 | --- | --- | --- |
 | `skins/default/Menu`, `sys.py`, `wallpaper` | [clockworkpi/launcher](https://github.com/clockworkpi/launcher), commit `e15f615`, `skin/default` and `sys.py/gameshell/wallpaper`. From `about_bg.png` only the drawing at the right; the company logo and test marks are left out | GPL-3.0 |
 | `skins/default/Menu/GameShell/21_Indie Games/{OpenTyrian,FloppyBird,GSPLauncher}.png`, `60_Utils/*.png` | ours, drawn in the style of 0.5's icons (its ring) | GPL-3.0 |
-| `langs/*.ini` | the same, `sys.py/langs`. Sentences below "new, please check" are ours | GPL-3.0 |
+| `skins/default/Menu/GameShell/20_Retro Games/{SCUMMVM,id,Wswan,Virtual Boy,PCSX,Drastic+}.png`, `LowResNX.png` | [clockworkpi/launcher_deot](https://github.com/clockworkpi/launcher_deot), commit `0d20568`, `skin/DEOT` and `skin/default`. The first six drawn into 0.5's ring | GPL-3.0 |
+| `langs/*.ini` | the first row's source, `sys.py/langs`. Sentences below "new, please check" are ours | GPL-3.0 |
 | `skins/default/truetype/VarelaRound-Regular.ttf` | [Varela Round](https://github.com/alefalefalef/Varela-Round-Hebrew/), by Joe Prince and Avraham Cornfeld | SIL Open Font License 1.1, `LICENSES/OFL-1.1.txt` |
 | Bitstream Vera Mono, Noto Sans CJK | Debian's packages `ttf-bitstream-vera`, `fonts-noto-cjk` | Bitstream Vera license, SIL Open Font License 1.1 |
 

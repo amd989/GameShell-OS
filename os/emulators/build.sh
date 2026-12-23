@@ -1,6 +1,7 @@
 #!/bin/bash
 # build.sh [name...]   Builds emulators and makes one package of each: /out/packages/gs-emu-<name>_*_armhf.deb.
 # Programs that are not emulators (apps.tsv) become gs-app-<name>, so the games package and its lists leave them out.
+# Those of Settings > Extras (extras.tsv) become gs-extra-<name> with the marker that says "added" (gsgames/extras.py).
 # A recipe (recipes/<name>.sh) says how: build() in a fresh copy of the source, install_to() puts files into $P.
 set -eo pipefail
 T=arm-linux-gnueabihf
@@ -12,10 +13,11 @@ $T-gcc -o /tmp/load /src/emulators/load.c
 core() { install -D -m 644 "$1" "$P/usr/lib/$T/libretro/$(basename "$1")"; }	# for RetroArch
 alone() { install -D -m 755 "$1" "$P/usr/lib/gameshell/$NAME/${2:-$(basename "$1")}"; }	# a program of its own
 
-LISTS="/src/emulators/sources.tsv /src/emulators/apps.tsv"
+LISTS="/src/emulators/sources.tsv /src/emulators/apps.tsv /src/emulators/extras.tsv"
 one() {
 	local NAME=$1 P=/tmp/pack-$1 W=/work/emu/$1 REVISION= V f KIND=gs-emu
 	! grep -qP "^$NAME\t" /src/emulators/apps.tsv || KIND=gs-app
+	! grep -qP "^$NAME\t" /src/emulators/extras.tsv || KIND=gs-extra
 	bash /src/emulators/fetch.sh "$NAME"
 	. "/src/emulators/recipes/$NAME.sh"
 	rm -rf "$W/build" "$P"; cp -r "$W/source" "$W/build"; mkdir -p "$P/DEBIAN" "$P/usr/share/doc/$KIND-$NAME"
@@ -23,6 +25,7 @@ one() {
 	for f in /src/emulators/patches/"$NAME"/*.patch; do [ ! -e "$f" ] || patch -s -p1 -F0 < "$f"; done
 	build > "$W/build.log" 2>&1 || { tail -40 "$W/build.log"; echo "FAILED: $NAME, all of it in $W/build.log"; return 1; }
 	install_to
+	[ $KIND != gs-extra ] || { install -D -m 644 /dev/null "$P/usr/share/gameshell/extras/$NAME"; local NEEDS="gs-games${NEEDS:+, $NEEDS}"; }
 	find "$P" -type f -exec sh -c 'file -b "$1" | grep -q "^ELF" && '$T'-strip --strip-unneeded "$1"' _ {} \; || true
 	for f in "$P/usr/lib/$T"/libretro/*.so; do [ ! -e "$f" ] || qemu-arm -L / /tmp/load "$f"; done
 	{

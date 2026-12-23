@@ -4,7 +4,7 @@
 set -eo pipefail
 D=/work/emu/$1/source
 # the address book decides: a changed line means a new checkout
-WANT=$(grep -hP "^$1\t" /src/emulators/sources.tsv /src/emulators/apps.tsv) || { echo "no such emulator in sources.tsv or apps.tsv: $1" >&2; exit 1; }
+WANT=$(grep -hP "^$1\t" /src/emulators/{sources,apps,extras}.tsv) || { echo "no such emulator in sources.tsv, apps.tsv or extras.tsv: $1" >&2; exit 1; }
 HERE=$(head -1 <<<"$WANT" | cut -f4)
 [ "$(cat "$D.pin" 2>/dev/null)" = "$WANT" ] && [ -f "/out/sources/$1-${HERE:0:12}.tar.xz" ] && exit 0
 rm -rf "$D" "$D.pin"; mkdir -p "$D" /out/sources
