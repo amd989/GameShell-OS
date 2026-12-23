@@ -14,7 +14,7 @@ class Entry:
     types: tuple                        # file name endings, lower case
     run: str
     run_for: Mapping = field(default_factory=dict)      # another emulator for some endings
-    hide: tuple = ()                    # files in the folder that are not games
+    hide: tuple = ()                    # files and folders in the folder that are not games
     also: tuple = ()                    # more folders in games/, where D.E.O.T. V2 kept some of these games
 
 

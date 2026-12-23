@@ -19,9 +19,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from gsgames import add, apps, saves, settings, standalone
+from gsgames import add, apps, extra_start, extras, saves, settings, standalone
 from gsgames.standalone import CannotStart
-from gsgames.systems import emulator, ending, entry
+from gsgames.systems import ENTRIES, emulator, ending
 
 CORES = Path("/usr/lib/arm-linux-gnueabihf/libretro")
 RETROARCH = "retroarch"
@@ -45,6 +45,7 @@ class Command:
     env: dict
     temp: Path | None = None            # to be removed after the game
     group: bool = False                 # in a process group of its own, ended as a whole (cage and its program)
+    fallback: str = ""                  # as standalone.Start's
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,9 @@ def command(e, game, home, data):
     if kind == "alone":
         s = standalone.start(name, game, home, data, target)
         return Command(s.argv, s.cwd, dict(_environment(), **s.env), s.temp)
+    if kind == "extra":
+        s = extra_start.start(name, game, home, data, target)
+        return Command(s.argv, s.cwd, dict(_environment(), **s.env), s.temp, fallback=s.fallback)
     if kind == "own":                   # a program the player added, with its own idea of where saves go
         return own_command(name, game, home)
     c = retroarch_command(name, game if e else None, home, data, target, menu=not e)     # refuses a missing core first
@@ -183,7 +187,8 @@ def retroarch_command(name, game, home, data, target, menu=False):
     if core and not core.exists():
         core = home / "apps/emulators" / core.name          # the player's own
     if core and not core.exists():
-        raise CannotStart("The emulator for this game is not installed (%s). It can be brought back in Settings, Retroarch cores manager." % name)
+        raise CannotStart("The emulator for this game is not installed (%s). %s" % (name,
+            extra_start.AGAIN if "core:" + name in extras.RUNS else "It can be brought back in Settings, Retroarch cores manager."))
     bios = _coleco(data / "bios") if name == "bluemsx" else data / "bios"
     mine = settings.user_config(home, TEMPLATE)
     one = home / ".config/gameshell/run.cfg"
@@ -316,6 +321,9 @@ def play(e, game, home=None, data=Path("/data")):
         c = command(e, game, home, data)
         full = shutil.disk_usage(data).free < LITTLE
         code, seconds, menu = _run(c)
+        if c.fallback == "cage" and code and seconds < QUICK and not menu.asked:       # its SDL found no screen it can use
+            argv, env = _caged(c.argv, c.env)
+            code, seconds, menu = _run(Command(argv, c.cwd, env, group=True))
     except CannotStart as x:
         return Outcome(False, str(x))
     except OSError as x:
@@ -415,7 +423,8 @@ def main(argv):
         r = play(None, None)
     elif len(argv) == 2:
         try:
-            r = play(entry(argv[0]), Path(argv[1]).absolute())
+            known = {e.name: e for e in (*extras.entries(), *ENTRIES)}
+            r = play(known[argv[0]], Path(argv[1]).absolute())
         except KeyError:
             r = Outcome(False, "There is no entry called %s." % argv[0])
     else:

@@ -24,6 +24,7 @@ class Start:
     cwd: Path
     env: dict = field(default_factory=dict)
     temp: Path | None = None            # to be removed after the game
+    fallback: str = ""                  # "cage": started again inside cage when it ends at once with an error
 
 
 def _link(link, target):

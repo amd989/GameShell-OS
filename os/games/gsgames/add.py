@@ -9,6 +9,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from gsgames import extras
 from gsgames.systems import ENTRIES
 
 DROP = "Add games here"
@@ -21,6 +22,16 @@ for _e in ENTRIES:
     for _t in _e.types:
         if _t not in UNSURE:
             HOMES.setdefault(_t, _e.folder)       # the first entry that lists it: the folder the menu shows first
+
+
+def homes(marks=None):
+    """{ending: folder}, with those of the extras that are added."""
+    found = dict(HOMES)
+    for x in extras.added(marks):
+        found.update(x.drops)
+    return found
+
+
 PICO8 = re.compile(r"pico-8_(.+?)_raspi\.zip", re.I)
 CARTS = ".lexaloffle/pico-8/carts"
 
@@ -43,7 +54,7 @@ def _ending(name):
 
 
 def _folders(ending):
-    return [e.folder for e in ENTRIES if ending in e.types]
+    return [e.folder for e in (*ENTRIES, *extras.entries()) if ending in e.types]
 
 
 def _unique(items):
@@ -62,9 +73,10 @@ def _zip(f, games):
         if "pico-8/pico8_dyn" in names:
             return Place("pico8", games / "PICO-8/pico-8", "PICO-8 " + found.group(1))
         return "%s: there is no PICO-8 for Raspberry Pi in it." % f.name
-    homes = {HOMES.get(_ending(n)) for n in names}
-    if names and len(homes) == 1 and None not in homes:
-        folder = homes.pop()
+    known = homes()
+    into = {known.get(_ending(n)) for n in names}
+    if names and len(into) == 1 and None not in into:
+        folder = into.pop()
         return Place("roms-zip", games / folder, folder)
     return "%s: a zip of files the GameShell does not know; unpack it into the folder of its console yourself." % f.name
 
@@ -83,8 +95,9 @@ def place(f, data, home):
         return Place("p8", home / CARTS, "PICO-8")
     if ending == "tic":
         return Place("tic", games / "TIC-80", "TIC-80")
-    if ending in HOMES:
-        return Place("rom", games / HOMES[ending], HOMES[ending])
+    folder = homes().get(ending)
+    if folder:
+        return Place("rom", games / folder, folder)
     if ending in UNSURE:
         could = _unique(_folders(ending))
         if could:

@@ -22,7 +22,7 @@ def listing(e, games, sub=""):
                     if p.name.lower() not in e.hide and p.is_file():
                         found.append(p.name)
                         continue
-                if p.name not in NOT_GAMES and p.is_dir():
+                if p.name not in NOT_GAMES and p.name.lower() not in e.hide and p.is_dir():
                     folders.append(p.name)
     except OSError as x:                # not there, or damaged: the other systems are still shown
         if not isinstance(x, FileNotFoundError):

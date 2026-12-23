@@ -7,6 +7,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from gsgames import extras
 from gsgames.systems import ENTRIES, Entry
 
 GAMES = ("/home/cpi/games/", "/data/games/")
@@ -108,10 +109,11 @@ def emulator(folder):
     return Entry(shown(folder.name), rom, types, run, hide=tuple(x.strip().lower() for x in said.get("EXCLUDE", "").split(",") if x.strip()))
 
 
-def systems(users):
-    """[(entry, icon)]: 0.5's fifteen, and what the user added to their own "20_Retro Games"."""
-    found = [(e, "Menu/GameShell/20_Retro Games/%s.png" % e.name) for e in ENTRIES]
-    have = {e.name.casefold() for e in ENTRIES}
+def systems(users, marks=None):
+    """[(entry, icon)]: 0.5's fifteen, the added extras, and what the user added to their own "20_Retro Games"."""
+    ours = (*ENTRIES, *extras.entries(marks))
+    found = [(e, "Menu/GameShell/20_Retro Games/%s.png" % e.name) for e in ours]
+    have = {e.name.casefold() for e in ours}
     for m in read([Path("/nowhere"), users / RETRO]):
         if m.kind == "emulator" and m.name.casefold() not in have:
             found.append((emulator(m.path), m.icon))

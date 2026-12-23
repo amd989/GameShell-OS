@@ -43,7 +43,7 @@ EXTRAS = (
     Extra("pcsx-rearmed", "PlayStation (RetroArch)", (), (_e("PCSX", "PCSX", "bin cue img mdf pbp toc cbn m3u chd", "core:pcsx_rearmed"),),
           folders=("PCSX",), drops={"chd": "PCSX"}, built=True),
     # a closed program that we may not pass on: the player's own copy
-    Extra("drastic", "Nintendo DS", (), (_e("Drastic+", "NDS", "nds zip 7z", "extra:drastic"),), folders=("NDS",),
+    Extra("drastic", "Nintendo DS", (), (_e("Drastic+", "NDS", "nds zip 7z", "extra:drastic", hide=("drastic",)),), folders=("NDS",),
           drops={"nds": "NDS"}, note="not tested"),
     # its entry of Home comes in its package
     Extra("lowres-nx", "LowRes NX", (), folders=("LowResNX",), drops={"nx": "LowResNX"}, built=True),
@@ -51,7 +51,15 @@ EXTRAS = (
 BY_ID = {x.id: x for x in EXTRAS}
 
 
+RUNS = {e.run for x in EXTRAS for e in x.entries}      # emulators that come back from the Extras page
+
+
 def added(marks=None):
     """The extras that are there, in the table's order."""
     marks = MARKS if marks is None else Path(marks)
     return tuple(x for x in EXTRAS if (marks / x.id).exists())
+
+
+def entries(marks=None):
+    """The entries of Retro Games that the added extras bring."""
+    return tuple(e for x in added(marks) for e in x.entries)
