@@ -35,7 +35,7 @@ def scumm(tmp_path):
 
         def ready(self):
             before = len(self.ran)
-            scummvm.ready(self.home, self.data, self.run)
+            assert scummvm.ready(self.home, self.data, self.run) == []
             return [a[-1].rpartition("/")[2] for a in self.ran[before:]]
 
         def section(self, name):
@@ -76,14 +76,18 @@ def test_a_game_taken_off_the_list_does_not_come_back(scumm):
     assert scumm.ready() == []
 
 
-def test_a_search_that_hangs_is_given_up_and_tried_again(scumm):
-    scumm.folder("Tentacle")
+def test_a_search_that_takes_too_long_is_not_repeated_at_every_start(scumm):
+    scumm.folder("Tentacle"), scumm.folder("Everything")
 
     def hangs(argv, **more):
         assert more["timeout"]
-        raise subprocess.TimeoutExpired(argv, more["timeout"])
-    scummvm.ready(scumm.home, scumm.data, hangs)
-    assert scumm.ready() == ["Tentacle"]
+        if argv[-1].endswith("Everything"):
+            raise subprocess.TimeoutExpired(argv, more["timeout"])
+        return scumm.run(argv, **more)
+    assert scummvm.ready(scumm.home, scumm.data, hangs) == ["Everything"]           # to tell the player
+    assert scumm.ready() == []
+    scumm.folder("Everything", ("A.DAT", "B.DAT"))
+    assert scumm.ready() == ["Everything"]                      # changed since
 
 
 def test_a_broken_note_of_what_was_looked_at_is_no_trouble(scumm):
@@ -161,15 +165,27 @@ def test_no_games_yet_still_opens_it(scumm):
 # ---- opening it
 def test_it_opens_with_our_saves_folder(dev, monkeypatch):
     opened = []
-    monkeypatch.setattr(scummvm, "ready", lambda home, data: opened.append((home, data)))
+    monkeypatch.setattr(scummvm, "PROGRAM", "/bin/true")
+    monkeypatch.setattr(scummvm, "ready", lambda home, data: opened.append((home, data)) or slow)
+    slow = []
     monkeypatch.setattr(P, "_run", lambda c: opened.append(c) or (0, 9, type("M", (), {"killed": False, "asked": 1, "pressed": True})()))
     assert P.run_extra(extras.BY_ID["scummvm"], dev.data, dev.home).ok
     assert opened[0] == (dev.home, dev.data)
     assert opened[1].argv == ["scummvm", "--savepath=%s/saves/SCUMMVM" % dev.data] and opened[1].cwd == dev.home
     assert (dev.data / "saves/SCUMMVM").is_dir()
+    slow.append("Everything")
+    r = P.run_extra(extras.BY_ID["scummvm"], dev.data, dev.home)
+    assert r.ok and r.message == "Looking through Everything took too long. Give each game a folder of its own."
 
 
-def test_a_card_that_cannot_be_written_is_said(dev):
+def test_without_the_program_it_names_the_extras_page(dev, monkeypatch):
+    monkeypatch.setattr(scummvm, "PROGRAM", str(dev.tmp / "nothing"))
+    r = P.run_extra(extras.BY_ID["scummvm"], dev.data, dev.home)
+    assert not r.ok and r.message == "ScummVM is not installed. It can be added again in Settings, Extras."
+
+
+def test_a_card_that_cannot_be_written_is_said(dev, monkeypatch):
+    monkeypatch.setattr(scummvm, "PROGRAM", "/bin/true")
     (dev.data / "saves").rmdir() if (dev.data / "saves").is_dir() else None
     (dev.data / "saves").write_text("not a folder")
     r = P.run_extra(extras.BY_ID["scummvm"], dev.data, dev.home)

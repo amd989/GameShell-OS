@@ -149,16 +149,19 @@ def unknown_folders(folder, ini, looked):
 
 
 def ready(home, data, run=subprocess.run):
-    """Everything before ScummVM opens: new games on its list, and keys for all of them."""
+    """Everything before ScummVM opens: new games on its list, and keys for all of them. Returns the names of folders that
+    took too long to look through; they wait until something in them has changed."""
     ini, looked = home / ".config/scummvm/scummvm.ini", home / ".local/share/gameshell/scummvm/looked.json"
     _set_keys(ini)
+    slow = []
     env = dict(os.environ, HOME=str(home), SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     for folder, state in unknown_folders(data / "games/SCUMMVM", ini, looked).items():
         try:
             run([PROGRAM, "--add", "--recursive", "--path=%s" % folder], env=env, stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=LOOK)
         except subprocess.TimeoutExpired:
-            continue
+            slow.append(folder.name)
         looked.parent.mkdir(parents=True, exist_ok=True)
         looked.write_text(json.dumps({**_looked(looked), folder.name: state}))
     _set_keys(ini)
+    return slow

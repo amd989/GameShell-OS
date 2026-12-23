@@ -173,25 +173,26 @@ def test_only_our_emulators_can_be_removed(up):
 
 
 # ---- extras
-@pytest.fixture
-def marks(tmp_path, monkeypatch):
-    folder = tmp_path / "marks"
-    folder.mkdir()
-    monkeypatch.setattr(extras, "MARKS", folder)
-    return folder
+def there(up, *ids, unfinished=()):
+    """What dpkg-query says about their packages; it knows nothing of the others."""
+    up.runs.answers["dpkg-query"] = 1, "".join("gs-extra-%s installed\n" % i for i in ids) + "".join("gs-extra-%s unpacked\n" % i for i in unfinished)
 
 
-def test_extras_are_listed(up, marks):
-    (marks / "vb").touch()
-    found = up.extras()
+def started(up):
+    return [c for c in up.runs.commands if c[0] != "dpkg-query"]
+
+
+def test_extras_are_listed(up):
+    there(up, "vb", unfinished=["id"])                  # its setup did not finish: it can be added again
+    found = do(up.extras())
     assert [e["id"] for e in found] == [x.id for x in extras.EXTRAS] and [e["id"] for e in found if e["added"]] == ["vb"]
     assert next(e for e in found if e["id"] == "drastic") == {"id": "drastic", "label": "Nintendo DS", "note": "not tested", "added": False}
 
 
-def test_extra_size(up, marks):
+def test_extra_size(up):
     up.runs.answers["gs-update extra-size"] = 0, 'No connection\n{"why": "", "bytes": 5, "room": true}\n'
     assert do(up.extra_size("id")) == {"why": "", "bytes": 5, "room": True}
-    assert up.runs.commands == [("gs-update", "extra-size", "gs-extra-id")]
+    assert started(up) == [("gs-update", "extra-size", "gs-extra-id")]
     up.runs.answers["gs-update extra-size"] = 1, "Traceback"
     with pytest.raises(Refused):
         do(up.extra_size("id"))
@@ -200,12 +201,12 @@ def test_extra_size(up, marks):
         do(up.extra_size("id"))
 
 
-def test_only_the_tables_ids(up, marks):
+def test_only_the_tables_ids(up):
     for bad in ("gs-extra-id", "../id", "", "-y", "id wswan"):
         for f in (up.extra_size, up.extra_add, up.extra_remove):
             with pytest.raises(Refused, match="not possible"):
                 do(f(bad))
-    assert not up.runs.commands
+    assert not started(up)
     do(up.extra_add("id"))
     assert up.runs.commands[-1][-3:] == ("--tell", "extra-add", "gs-extra-id")
     up.file.unlink()
@@ -213,26 +214,24 @@ def test_only_the_tables_ids(up, marks):
     assert up.runs.commands[-1][-3:] == ("--tell", "extra-remove", "gs-extra-id")
 
 
-def test_all_means_those_not_added_yet(up, marks):
-    for x in extras.EXTRAS[:-2]:
-        (marks / x.id).touch()
+def test_all_means_those_not_added_yet(up):
+    there(up, *(x.id for x in extras.EXTRAS[:-3]), unfinished=[extras.EXTRAS[-3].id])
     do(up.extra_add("all"))
-    assert up.runs.commands[-1][-3:] == ("extra-add", *(x.package for x in extras.EXTRAS[-2:]))
+    assert up.runs.commands[-1][-4:] == ("extra-add", *(x.package for x in extras.EXTRAS[-3:]))
     up.file.unlink()
-    for x in extras.EXTRAS:
-        (marks / x.id).touch()
+    there(up, *(x.id for x in extras.EXTRAS))
     with pytest.raises(Refused):
         do(up.extra_add("all"))
 
 
-def test_all_cannot_be_removed(up, marks):
+def test_all_cannot_be_removed(up):
     with pytest.raises(Refused, match="not possible"):
         do(up.extra_remove("all"))
-    assert not up.runs.commands
+    assert not started(up)
 
 
-def test_an_extra_needs_power_too(up, marks):
+def test_an_extra_needs_power_too(up):
     up.battery.update(battery=5, usb=False)
     with pytest.raises(Refused, match="charg"):
         do(up.extra_add("id"))
-    assert not up.runs.commands
+    assert not started(up)

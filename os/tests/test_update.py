@@ -13,7 +13,7 @@ from gsbase import update
 SOURCES = Path("/etc/apt/sources.list.d")
 
 
-def package(d, name, version, postinst=None, depends=""):
+def package(d, name, version, postinst=None, depends="", preinst=None):
     p = d / "build"
     shutil.rmtree(p, ignore_errors=True)
     (p / "DEBIAN").mkdir(parents=True), (p / "usr/share" / name).mkdir(parents=True)
@@ -21,6 +21,8 @@ def package(d, name, version, postinst=None, depends=""):
     (p / "DEBIAN/control").write_text("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: x\n%sDescription: test\n" % (name, version, "Depends: %s\n" % depends if depends else ""))
     if postinst:
         (p / "DEBIAN/postinst").write_text("#!/bin/sh\n" + postinst), (p / "DEBIAN/postinst").chmod(0o755)
+    if preinst:
+        (p / "DEBIAN/preinst").write_text("#!/bin/sh\n" + preinst), (p / "DEBIAN/preinst").chmod(0o755)
     deb = d / "packages" / ("%s_%s_all.deb" % (name, version))
     deb.parent.mkdir(exist_ok=True)
     run("dpkg-deb", "--root-owner-group", "-b", p, deb)
@@ -314,6 +316,49 @@ def test_adding_and_removing_every_extra_leaves_the_same_packages(extras, told):
     assert all_installed() == before | {"gs-extra-a", "gs-extra-b", "lib-a", "lib-ab"} and came() == {"lib-a", "lib-ab"}
     assert update.extra_remove(["gs-extra-a"]) == 0 and all_installed() == before | {"gs-extra-b", "lib-ab"} and came() == {"lib-ab"}
     assert update.main(["--tell", "extra-remove", "gs-extra-b"]) == 0 and all_installed() == before and not came()
+
+
+@pytest.fixture
+def cut(extras, tmp_path, monkeypatch):
+    """The power goes while lib-a is being unpacked, the first time only: dpkg is killed where a real cut leaves it, and
+    gs-update does not live to repair it."""
+    extras.debs[0] = extras.add("lib-a", "1.0", preinst="[ -e %s/cut ] || { touch %s/cut; kill -9 $PPID; }\n" % (tmp_path, tmp_path))
+    extras.publish()
+    extras.before = all_installed()
+    with monkeypatch.context() as m:
+        m.setattr(update, "_failed", lambda: [])
+        assert update.extra_add(["gs-extra-a"]) == 1
+    assert "half-installed" in installed("lib-a") and "lib-a" in came()
+    return extras
+
+
+def test_adding_works_after_a_power_cut_while_unpacking(cut):
+    assert update.extra_size(["gs-extra-a"])["why"] == ""       # the page asks this first
+    assert update.extra_add(["gs-extra-a"]) == 0
+    assert all_installed() == cut.before | {"gs-extra-a", "lib-a", "lib-ab"} and came() == {"lib-a", "lib-ab"}
+    assert update.extra_remove(["gs-extra-a"]) == 0 and all_installed() == cut.before and not came()
+
+
+def test_a_newer_version_also_repairs_it(cut):
+    (cut.dir.parent / "packages/lib-a_1.0_all.deb").unlink()
+    cut.add("lib-a", "1.1"), cut.publish()
+    assert update.extra_add(["gs-extra-a"]) == 0 and installed("lib-a") == "1.1 installed"
+
+
+def test_removing_works_after_a_power_cut_too(cut):
+    assert update.extra_remove(["gs-extra-a"]) == 0
+    assert all_installed() == cut.before and not came() and installed("lib-a") in ("", " not-installed")
+
+
+def test_removing_works_after_a_power_cut_without_wifi(cut):
+    f = SOURCES / "gameshell.sources"
+    f.write_text(f.read_text().replace("file:%s" % cut.dir, "http://nowhere.invalid/repo"))
+    assert update.extra_remove(["gs-extra-a"]) == 0
+    assert all_installed() == cut.before and not came() and installed("lib-a") in ("", " not-installed")
+
+
+def test_an_update_repairs_it_too(cut):
+    assert update.install() == 0 and installed("lib-a") == "1.0 installed"
 
 
 def test_what_something_else_needs_by_now_stays(extras):

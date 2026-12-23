@@ -101,16 +101,20 @@ def _planned():
 
 
 def _failed():
-    """[package=version] whose own setup failed, not those only waiting for them."""
+    """[package=version] whose own setup failed, or that were being unpacked when the power went; not those only waiting
+    for them."""
     out = _run(["dpkg-query", "-W", "-f", "${db:Status-Status} ${binary:Package}=${Version}\n"])[1]
-    return re.findall(r"^half-configured (\S+)$", out, re.M)
+    return re.findall(r"^half-(?:configured|installed) (\S+)$", out, re.M)
 
 
 def _unpack_again(failed):
     """The same versions, fetched and unpacked once more (apt itself will not reinstall a half set up package)."""
     with tempfile.TemporaryDirectory() as d:
         os.chmod(d, 0o755)
-        subprocess.run(["apt-get", "-q", "download"] + failed, cwd=d, env=ENV, stdin=subprocess.DEVNULL, capture_output=True)
+        for p in failed:
+            for wanted in (p, p.partition("=")[0]):         # that version may be gone from the source by now
+                if subprocess.run(["apt-get", "-q", "download", wanted], cwd=d, env=ENV, stdin=subprocess.DEVNULL, capture_output=True).returncode == 0:
+                    break
         debs = sorted(str(p) for p in Path(d).glob("*.deb"))
         if debs:
             _run(["dpkg", "--force-confdef", "--force-confold", "-i"] + debs)
@@ -222,9 +226,11 @@ def _note(packages):
     os.replace(part, CAME)
 
 
-def _there(packages):
+def _states(packages):
+    """{package: state} of those that dpkg knows, half installed ones too."""
     out = _run(["dpkg-query", "-W", "-f", "${Package} ${db:Status-Status}\n", *packages])[1] if packages else ""
-    return {l.split()[0] for l in out.splitlines() if l.endswith(" installed")}
+    states = dict(l.split() for l in out.splitlines() if re.fullmatch(r"[a-z0-9][a-z0-9+.-]+ [a-z-]+", l))
+    return {p: s for p, s in states.items() if s not in ("not-installed", "config-files")}
 
 
 def extra_size(names):
@@ -261,15 +267,22 @@ def extra_remove(names, tell=silent):
         return {p.partition(":")[0] for p in re.findall(r"^Remv (\S+)", _run(APT + ["-s", *options])[1], re.M)}
 
     def before():
+        # unpacking was cut off by the power: apt takes such a package away only when it has its file again
+        if broken := [p.partition("=")[0].partition(":")[0] for p in _failed()]:
+            _unpack_again(_failed())
+            still = [p for p, s in _states({*names, *_came()} & set(broken)).items() if s == "half-installed"]
+            if still:                               # no Wi-Fi. It is on its way out anyway
+                _run(["dpkg", "--force-remove-reinstreq", "--force-depends", "--remove", *still])
+        here = sorted(_states(names))               # adding may have stopped before the extra itself
         # apt knows what nobody needs any more; of that only what extras brought may go
         unneeded = goes("-o", "APT::AutoRemove::RecommendsImportant=false", "-o", "APT::AutoRemove::SuggestsImportant=false",
-                        "--auto-remove", "remove", *names)
+                        "--auto-remove", "remove", *here)
         along = sorted(unneeded & _came() - set(names))
-        if not goes("remove", *names, *along) <= {*names, *along}:       # something else would go with them
+        if not goes("remove", *here, *along) <= {*names, *along}:       # something else would go with them
             along = []
-        return "", ("remove", *names, *along)
+        return "", ("remove", *here, *along)
     code = _work(tell, "remove", *names, before=before)
-    _note(_there(_came()))
+    _note(_states(_came()))
     return code
 
 

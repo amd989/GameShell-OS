@@ -425,14 +425,19 @@ def run_app(app, data=Path("/data"), home=None):
 def run_extra(x, data=Path("/data"), home=None):
     """An extra whose entry opens a program in place of a list of games: ScummVM."""
     home = home or Path.home()
+    if not Path(scummvm.PROGRAM).exists():
+        return Outcome(False, "%s is not installed. %s" % (x.app.name, extra_start.AGAIN))
     try:
         _saves_folder(data / "saves/SCUMMVM")
-        scummvm.ready(home, data)
+        slow = scummvm.ready(home, data)
     except CannotStart as e:
         return Outcome(False, str(e))
     except OSError as e:
         return Outcome(False, "%s could not be started: %s" % (x.app.name, e.strerror))
-    return run_app(x.app, data, home)
+    r = run_app(x.app, data, home)
+    if slow and not r.message:
+        return Outcome(r.ok, "Looking through %s took too long. Give each game a folder of its own." % ", ".join(slow))
+    return r
 
 
 def main(argv):

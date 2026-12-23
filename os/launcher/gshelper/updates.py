@@ -106,15 +106,21 @@ class Updates:
         await self._start("add", package)
 
     # ---- extras (gsgames/extras.py)
+    async def _added(self):
+        """Those that are installed. Not by their marker file: it is there before the setup, and what did not finish can be
+        added again."""
+        out = (await self.run("dpkg-query", "-W", "-f", "${Package} ${db:Status-Status}\n", *(x.package for x in extras.EXTRAS)))[1]
+        ready = {l.split()[0] for l in out.splitlines() if l.endswith(" installed")}
+        return [x for x in extras.EXTRAS if x.package in ready]
+
     @command("extras")
-    def extras(self):
-        there = extras.added()
+    async def extras(self):
+        there = await self._added()
         return [{"id": x.id, "label": x.label, "note": x.note, "added": x in there} for x in extras.EXTRAS]
 
-    @staticmethod
-    def _packages(extra):
+    async def _packages(self, extra):
         """The packages of one extra, or of "all" that are not added yet. Nothing but the table's gets through."""
-        there = extras.added()
+        there = await self._added() if extra == "all" else ()
         found = [x.package for x in extras.EXTRAS if x.id == extra or extra == "all" and x not in there]
         if not found:
             raise Refused("That is not possible.")
@@ -122,7 +128,7 @@ class Updates:
 
     @command("extra-size", extra=Text(40))
     async def extra_size(self, extra):
-        packages = self._packages(extra)
+        packages = await self._packages(extra)
         if self.busy:
             raise Refused("An update is running already.")
         code, out = await self.run("gs-update", "extra-size", *packages)
@@ -135,13 +141,13 @@ class Updates:
 
     @command("extra-add", extra=Text(40))
     async def extra_add(self, extra):
-        await self._start("extra-add", *self._packages(extra))
+        await self._start("extra-add", *await self._packages(extra))
 
     @command("extra-remove", extra=Text(40))
     async def extra_remove(self, extra):
         if extra == "all":
             raise Refused("That is not possible.")
-        await self._start("extra-remove", *self._packages(extra))
+        await self._start("extra-remove", *await self._packages(extra))
 
     # ---- how far it is
     async def look(self, check=False):
