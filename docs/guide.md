@@ -81,8 +81,9 @@ short press of MENU skips a scene. Holding MENU ends it all. In a few games A do
 no key for it: Rise of the Dragon and the other Dynamix games, Eye of the Beholder and Grim Fandango.
 
 **Heretic, Hexen, Strife.** The file has to be called `heretic`, `hexen` or `strife` with `.wad` at the end;
-`hexdd.wad` needs `hexen.wad` beside it, and Strife takes its speech from `voices.wad`. MENU opens the game's menu,
-holding it ends the game.
+`hexdd.wad` needs `hexen.wad` beside it, and Strife takes its speech from `voices.wad`. The free versions of Heretic and
+Hexen run too; the demo of Strife does not. MENU opens the game's menu, holding it ends the game. While Hexen is still
+loading, a short press of MENU ends it, as Escape did on a PC.
 
 | Button | Heretic | Hexen and Strife |
 | --- | --- | --- |
@@ -94,6 +95,8 @@ holding it ends the game.
 | START | use the chosen item | use the chosen item |
 | Shift+X, Shift+Y | item to the left, to the right | item to the left, to the right |
 | Shift+A, Shift+B | weapon before, next | Hexen: weapon before, next. Strife: next weapon, drop the item |
+
+**Virtual Boy** games run at about four fifths of their speed.
 
 **Nintendo DS.** DraStic is a program you buy, so it cannot be included or downloaded here. Copy your own `drastic`
 folder, all of it, to `games/NDS/drastic`. Nobody has tried it on GameShell OS yet: please tell whether it works.

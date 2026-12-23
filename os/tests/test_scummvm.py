@@ -103,7 +103,7 @@ def test_a_broken_note_of_what_was_looked_at_is_no_trouble(scumm):
 # ---- keys
 def test_the_pointer_is_on_the_d_pad(scumm):
     scumm.ready()
-    assert scumm.section("scummvm") == {"fullscreen": "true"}
+    assert scumm.section("scummvm") == {"fullscreen": "true", "kbdmouse_speed": "1"}        # a tap moves it 10 pixels, not 25
     keys = scumm.section("keymapper")
     assert [keys["keymap_global_VMOUSE" + d].split()[-1] for d in ("UP", "DOWN", "LEFT", "RIGHT")] == ["UP", "DOWN", "LEFT", "RIGHT"]
     assert "RETURN" in keys["keymap_global_MENU"].split() and "j" in keys["keymap_gui_INTRCT"].split()

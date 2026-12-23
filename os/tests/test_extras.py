@@ -140,10 +140,15 @@ def ids(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("name, program", [("heretic.wad", "heretic"), ("HERETIC1.WAD", "heretic"), ("hexen.wad", "hexen"),
-                                           ("strife1.wad", "strife"), ("strife0.wad", "strife")])
+                                           ("strife1.wad", "strife")])
 def test_the_program_comes_from_the_name(ids, tmp_path, name, program):
     s = ids(name)
     assert s.argv == [str(ids.programs / ("chocolate-" + program)), "-iwad", str(ids.folder / name), "-savedir", str(tmp_path / "saves/id")]
+
+
+def test_strifes_demo_is_not_for_this_program(ids):
+    with pytest.raises(P.CannotStart, match="The demo of Strife does not run in this program. It plays the full game, strife1.wad, version 1.2 or later."):
+        ids("STRIFE0.WAD")
 
 
 def test_hexens_second_part_needs_the_first(ids):

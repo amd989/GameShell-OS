@@ -15,7 +15,7 @@ LOOK = 120                              # seconds to look through one folder; a 
 LEFT, RIGHT = "MOUSE_LEFT JOY_A j", "MOUSE_RIGHT JOY_B k"
 NONE = "NONE"                           # no key: it ignores names it does not know, but does not save an empty line
 GLOBAL = {
-    "scummvm": {"fullscreen": "true"},
+    "scummvm": {"fullscreen": "true", "kbdmouse_speed": "1"},      # half of its own speed: buttons are 13 pixels high
     "keymapper": {
         "keymap_global_VMOUSEUP": "JOY_LEFT_STICK_Y- UP", "keymap_global_VMOUSEDOWN": "JOY_LEFT_STICK_Y+ DOWN",
         "keymap_global_VMOUSELEFT": "JOY_LEFT_STICK_X- LEFT", "keymap_global_VMOUSERIGHT": "JOY_LEFT_STICK_X+ RIGHT",

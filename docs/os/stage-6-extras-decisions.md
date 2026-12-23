@@ -29,7 +29,6 @@ removing leaves exactly the packages that were there before, for each one and fo
    a folder there would be hidden by the card later. *None: the page makes it the next time it is opened.*
 5. **The emergency list on the text screen knows only 0.5's fifteen.** `gs-play` starts the extras too. *With a broken
    launcher they are not in the list.*
-
 6. **A power cut while unpacking is repaired** when the extra is added again, by a system update, or when it is removed,
    without Wi-Fi too. dpkg leaves such a package in a state that apt alone never gets out of. ScummVM unpacks for minutes,
    so this is where a cut would hit. *None.*
@@ -50,13 +49,39 @@ removing leaves exactly the packages that were there before, for each one and fo
 12. **A folder that takes longer than two minutes to look through is left alone** until something in it changes, and the
     player is told which one. *A whole collection in a single folder is not found; each game needs a folder of its own.*
 
+13. **The pointer moves at half of ScummVM's own speed.** At its own a short press moved it 25 pixels, and its buttons are
+    13 high; now it is 10, and 2.4 seconds across the screen. *Slower on the way; ScummVM's own options change it.*
+
 ## Heretic, Hexen, Strife
 
-13. **Weapons change with Shift+A and Shift+B** (Strife: Shift+A only, Shift+B drops the item). The design's table had no
+14. **Weapons change with Shift+A and Shift+B** (Strife: Shift+A only, Shift+B drops the item). The design's table had no
     button for it. *None: those did nothing.*
+
+15. **The free demo of Strife is refused with a sentence.** Chocolate Strife plays only the full game, version 1.2 or
+    later, and ends with a missing picture. So Strife itself is not tried: the names of its keys were compared with the
+    program's source. *A slip there shows only with the full game.*
 
 ## Looks
 
-14. **D.E.O.T.'s icons are drawn into the default skin's grey ring.** *None; a skin may bring its own.*
-15. **The other folders of D.E.O.T.** (`GBA`, `GB`, `GBC`, `MegaDrive`) show on the text screen's list too: both read the
+16. **D.E.O.T.'s icons are drawn into the default skin's grey ring.** *None; a skin may bring its own.*
+17. **The other folders of D.E.O.T.** (`GBA`, `GB`, `GBC`, `MegaDrive`) show on the text screen's list too: both read the
     same. *None.*
+
+## Measured on the GameShell
+
+2026-12-23, kernel gs16, over Wi-Fi, started from the menu. The free games were on the card only.
+
+| | Pictures a second | Needed | Hottest |
+| --- | --- | --- | --- |
+| PlayStation, 240p Test Suite | 59.5 | 60 | 48 °C after 8 hours |
+| WonderSwan, WonderCell | 75.5 | 75.5 | 46 °C |
+| Virtual Boy, Capitan Sevilla 3D, in a level | 40 to 42 (once 36) | 50.3 | 49 °C |
+| Heretic, its own timed demo, without sound | 56 | 35 | 49 °C |
+
+- ScummVM with Beneath a Steel Sky: half of one core, 47 °C; about 15 seconds to the list the first time, with one new
+  game.
+- Adding everything took 260 seconds, taking ScummVM away and then the other six less than a minute each. After that the
+  installed packages and what apt counts as automatic were the same as before.
+- The installation of ScummVM was killed while it unpacked. "Add everything" on the page repaired it.
+- Always running in Hexen, by the position in its save files: 281 units back in half a second, 151 with it off.
+- Not tried: Strife (full game only), DraStic (nobody here has it), PlayStation with a heavy 3D game.

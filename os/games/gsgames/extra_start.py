@@ -21,6 +21,8 @@ def _id(game, home, save_dir):
     program = next((p for start, p in WADS.items() if name.startswith(start)), None)
     if not program:
         raise CannotStart("This entry plays Heretic, Hexen and Strife. The file's name has to begin with heretic, hexen or strife.")
+    if name.startswith("strife0"):                              # it ends with a missing picture; its makers do not support it
+        raise CannotStart("The demo of Strife does not run in this program. It plays the full game, strife1.wad, version 1.2 or later.")
     if not (GAMES / ("chocolate-" + program)).exists():
         raise CannotStart("The program for this game is not installed (chocolate-%s). %s" % (program, AGAIN))
     files = ["-iwad", str(game)]
