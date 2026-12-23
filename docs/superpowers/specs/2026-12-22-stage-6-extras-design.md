@@ -1,6 +1,6 @@
 # Stage 6 part 1: the Extras page and the extra games
 
-Status: draft, waiting for the owner's approval. The owner chose the Extras page on 2026-12-22.
+Status: approved by the owner on 2026-12-22, without FinalBurn Neo (see "Left out"). The owner chose the Extras page.
 
 ## Intent
 
@@ -40,8 +40,6 @@ Stage 6 has three parts, each designed, built and released by itself:
   commits. Nothing is pushed or released without the owner's word.
 - Every download comes from Debian or from the project's package site. Our own builds are pinned by commit in
   `os/emulators/sources.tsv` or `apps.tsv`, with their license.
-- **FinalBurn Neo's license** forbids selling it, and forbids asking for donations for any project that uses its source.
-  The project does neither today. Once it is offered, it never can. (Already noted in the first design.)
 - The system part of the card is 4 GB.
 
 ## Approaches
@@ -60,7 +58,6 @@ Extras
   Add everything from D.E.O.T.
   ScummVM                     Add
   Heretic, Hexen, Strife      Added
-  FinalBurn Neo               Add
   WonderSwan                  Add
   Virtual Boy (slow)          Add
   PlayStation (RetroArch)     Add
@@ -77,7 +74,7 @@ Extras
 - The names are translatable like other launcher text; languages without a translation show English.
 
 **Where they appear once added:** the systems, ScummVM and `id` in Retro Games after 0.5's fifteen, under D.E.O.T.'s names
-(SCUMMVM, id, FBNeo, Wswan, Virtual Boy, PCSX, Drastic+). LowRes NX is in Home next to TIC-80.
+(SCUMMVM, id, Wswan, Virtual Boy, PCSX, Drastic+). LowRes NX is in Home next to TIC-80.
 
 If the player already has an entry of the same name in their own `20_Retro Games` folder, ours is shown once it is added,
 and theirs again after it is removed.
@@ -88,10 +85,9 @@ and theirs again after it is removed.
 | --- | --- | --- | --- | --- |
 | ScummVM | Debian `scummvm` | `SCUMMVM`, one folder for each game | folders | about 115 MB to download, the largest |
 | id | Debian `chocolate-doom`, already on the card | `id` | wad | Heretic, Hexen, Strife |
-| FBNeo | our build of `libretro/FBNeo` | `FBNeo` | zip 7z | the full set of games, not one maker's |
 | Wswan | Debian `libretro-beetle-wswan` | `WSWAN` | ws wsc zip 7z | D.E.O.T. used the same core |
 | Virtual Boy | Debian `libretro-beetle-vb` | `VB` | vb vboy zip 7z | D.E.O.T. itself said it "runs TERRIBLY" |
-| PCSX | our build of `libretro/pcsx_rearmed` as a core | `PCSX`, shared with Pcsx+ | as Pcsx+, and chd | next to the standalone one |
+| PCSX | our build of `notaz/pcsx_rearmed` as a core, from the source Pcsx+ has | `PCSX`, shared with Pcsx+ | as Pcsx+, and chd | next to the standalone one |
 | Drastic+ | the player's own copy | `NDS` | nds zip 7z | see below |
 | LowRes NX | our build of `timoinutilis/lowres-nx` (zlib license) | `LowResNX`, shown as a list | nx | its picture is larger than the screen: it must fit whole |
 
@@ -122,6 +118,9 @@ and theirs again after it is removed.
 
 **Left out, with the reason:**
 
+- **FinalBurn Neo** (arcade): its license forbids asking for donations for any project that uses its source. The owner
+  keeps that possible and left it out for now (2026-12-22). MAME stays the entry for arcade games. A player's own core
+  in `apps/emulators` with their own entry in `20_Retro Games` works as every added emulator does.
 - **SamplerBox** plays sounds from a USB music keyboard. It needs a kernel with USB MIDI, an adapter and such a keyboard
   to test with. It can come later when someone asks for it.
 - **BatMon** has no source or license that we could find. Part 2's battery display takes its place.
@@ -153,8 +152,10 @@ does today. "Add games here" keeps sorting into 0.5's folders.
 - **One small package for each extra**, `gs-extra-<id>`, from the project's package site. It depends on what the extra
   needs, for example `gs-extra-scummvm` on Debian's `scummvm`. "Added" means that this package is installed, so
   `id` and Drastic+, which need no download of their own, work like the rest.
-- Our two new builds are `gs-emu-fbneo` and `gs-emu-pcsx-core`, and LowRes NX is `gs-app-lowres-nx`. A new column or list
-  keeps them off the image and out of what `gs-games` and `gs-apps` recommend or need.
+- Our two new builds, the PlayStation core and LowRes NX, are such packages themselves: `gs-extra-pcsx-rearmed` and
+  `gs-extra-lowres-nx`. They have a list of their own, `os/emulators/extras.tsv`. The image takes only `gs-emu-*` and
+  `gs-app-*`, so nothing called `gs-extra-*` can get onto it. (Simpler than the draft's `gs-emu-...` and `gs-app-...`
+  names, which would have needed exceptions in four places.)
 - **Removing** takes the extra's package and only those packages that came with it and that nothing else needs. What came
   with it is written down when it is added. A test proves that adding and then removing every extra leaves the same list
   of packages as before.
@@ -162,7 +163,8 @@ does today. "Add games here" keeps sorting into 0.5's folders.
   the table, as it accepts only our emulators today. The work runs through `gs-update`, with its progress, its battery
   check and its protection against switching off.
 - "Retroarch cores manager" does not list the extras, so there is one place for each thing.
-- The release chain builds the new packages like the others. A `gs-extra` package gets a new version when its row changes.
+- The release chain builds the new packages like the others. The small packages share one version, `EXTRAS_VERSION`, raised when any
+  of them changes; the two builds have a recipe with a `REVISION`, as every emulator.
 
 ## Checking it
 
@@ -171,7 +173,7 @@ does today. "Add games here" keeps sorting into 0.5's folders.
 - On the owner's GameShell: every extra added and removed. One free game or demo for each system that has one, among
   them the Heretic, Hexen and Strife demo files, ScummVM's free games, and homebrew for WonderSwan, Virtual Boy and
   PlayStation. Each download is named to the owner before it is fetched.
-- Speed is measured for FBNeo and Virtual Boy, and the guide says what to expect.
+- Speed is measured for Virtual Boy and the PlayStation core, and the guide says what to expect.
 - The guide gets a section "Coming from D.E.O.T.": what to copy, what to add, what is missing and why.
 - It goes out as a normal update: a pre-release first, public when the owner says so.
 
@@ -181,4 +183,3 @@ does today. "Add games here" keeps sorting into 0.5's folders.
 - What is cleaned up when adding an extra fails all the same.
 - How ScummVM's pointer is bound to the D-pad, as long as the keys above come out.
 - How the size of a download is found, and how the image build leaves the extras out.
-- Whether FBNeo is built whole or without parts that this chip can never run at full speed.

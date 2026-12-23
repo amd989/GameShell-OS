@@ -98,11 +98,11 @@ From build 200903, its last, and the release notes in its forum thread. "Extras"
 | --- | --- | --- |
 | SCUMMVM | Point-and-click adventures | Debian's ScummVM. Needs a pointer: the D-pad moves it |
 | id | Heretic, Hexen, Strife | Chocolate Doom's other games; the user adds the game files |
-| FBNeo | Arcade | Current FinalBurn Neo in place of the old FBA |
+| FBNeo | Arcade | Left out for now (owner, 2026-12-22): its license would rule out donations for good |
 | Wswan | WonderSwan | beetle-wswan |
 | Virtual Boy | Virtual Boy | D.E.O.T. called its own "TERRIBLE": kept, marked slow |
 | PCSX | PlayStation | RetroArch's version, next to 0.5's standalone one |
-| Fceux+, Ohboy+ | NES, Game Boy | D.E.O.T.'s author found RetroArch runs these better. Kept only if they build today; Nestopia and mGBA cover the same games |
+| Fceux+, Ohboy+ | NES, Game Boy | Left out (2026-12-22, see the stage 6 design). D.E.O.T.'s author found RetroArch runs these better. Kept only if they build today; Nestopia and mGBA cover the same games |
 | Drastic+ | Nintendo DS | Closed program, no right to share found. Like PICO-8: the menu entry stays, the user adds their own copy |
 
 **More programs:** LowRes NX (free license, current), SamplerBox (share-alike license), BatMon, and the Abbaye des Morts
@@ -275,9 +275,9 @@ someone promotes new builds.**
 - GitHub Actions builds the same thing, runs the checks and attaches the image to a release.
 - Every source is pinned to a version and a checksum. No ROMs, BIOS files or passwords in the image: a check in the
   build fails if a set password or a known BIOS file is found.
-- Each release carries the license texts and says where the source is. MAME 2003-Plus and FinalBurn Neo may only be
-  shared free of charge, so the image must never be sold, and FinalBurn Neo's license also rules out asking for
-  donations for a project that uses it.
+- Each release carries the license texts and says where the source is. MAME 2003-Plus may only be shared free of
+  charge, so the image must never be sold. FinalBurn Neo's license also rules out asking for donations for a project
+  that uses it; it is left out for now (owner, 2026-12-22).
 
 ## Checking it
 
