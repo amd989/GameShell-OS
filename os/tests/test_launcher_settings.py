@@ -80,6 +80,17 @@ def test_sound(app):
     assert asked(app, "headphones")[-1] == {"to": False}
 
 
+def test_no_headphones_button_for_hdmi():
+    from gslauncher.pages.sound import Sound
+    page = Sound()
+    page.outputs, page.at = [{"id": 46, "name": "Speaker", "kind": "chip"}, {"id": 50, "name": "HDMI", "kind": "hdmi"}], 1
+    page._hints()
+    assert "a" not in page.hints
+    page.at = 0
+    page._hints()
+    assert "a" in page.hints
+
+
 def test_sound_shows_and_chooses_the_output(app):
     outs = [{"id": 46, "name": "Speaker", "kind": "chip", "active": True, "level": 6}, {"id": 90, "name": "KAKAO FRIENDS", "kind": "bluetooth", "active": False, "level": 4}]
     app.helper.answers.update(volume={"ok": True, "value": 6}, headphones={"ok": True, "value": False}, outputs={"ok": True, "value": outs})

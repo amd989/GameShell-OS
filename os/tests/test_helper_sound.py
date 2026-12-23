@@ -25,9 +25,24 @@ def headset(id=90):
     return n
 
 
-def default(name):
+CHIP_NAME, HDMI_NAME = "alsa_output.platform-sound.playback.0.0", "alsa_output.platform-sound-hdmi.playback.0.0"
+
+
+def hdmi(id=50, volumes=(1.0, 1.0)):
+    """As on the owner's GameShell with a monitor (2026-12-22). It has no volumes until something has played there."""
+    n = copy.deepcopy(next(o for o in CHIP if o["id"] == 46))
+    n["id"] = id
+    n["info"]["props"].update({"node.name": HDMI_NAME, "api.alsa.card.name": "HDMI", "object.id": id})
+    n["info"].setdefault("params", {})["Props"] = [{"channelVolumes": list(volumes)}]
+    return n
+
+
+def default(name, chosen=None):
+    """chosen: what the player picked, now or on an earlier day; WirePlumber keeps it."""
     m = copy.deepcopy(next(o for o in CHIP if (o.get("props") or {}).get("metadata.name") == "default"))
     m["metadata"][0]["value"] = {"name": name}
+    if chosen:
+        m["metadata"].append({"subject": 0, "key": "default.configured.audio.sink", "type": "Spa:String:JSON", "value": {"name": chosen}})
     return m
 
 
@@ -41,7 +56,7 @@ class Runs(list):
 def snd(tmp_path):
     m = Mixer({HP: "50", SPEAKER: "on"})
     v = Volume(State(tmp_path / "s.json"), m, keypads=lambda: [], plugged=lambda: False)
-    s = Sound(v, State(tmp_path / "s.json"), Runs(), cmdline="gs.kernel=new gs.video=lcd")
+    s = Sound(v, State(tmp_path / "s.json"), Runs())
     s.told = []
     s.tell = s.told.append
     v.sound = s
@@ -61,11 +76,97 @@ def test_outputs_from_pipewire(snd):
     assert snd.active()["kind"] == "bluetooth"
 
 
-def test_the_chip_stays_the_speaker_on_a_tv_until_hdmi_has_sound(tmp_path):
-    """Sound over HDMI comes in stage 4b; until then a TV start still plays from the speaker."""
-    s = Sound(Volume(State(tmp_path / "s.json"), Mixer({HP: "50"}), keypads=lambda: []), State(tmp_path / "s.json"), Runs(), cmdline="gs.video=hdmi")
-    s.feed(CHIP)
-    assert s.outputs()[0]["kind"] == "chip" and s.outputs()[0]["name"] == "Speaker"
+def test_hdmi_is_an_output_of_its_own(snd):
+    snd.feed([hdmi(), default(HDMI_NAME)])
+    assert [(o["kind"], o["name"], o["active"]) for o in snd.outputs()] == [("chip", "Speaker", False), ("hdmi", "HDMI", True)]
+
+
+def test_the_volume_keys_leave_the_speaker_alone_on_hdmi(snd):
+    snd.feed([hdmi(), default(HDMI_NAME)])
+    chip, level = dict(snd.volume.mixer), snd.active()["level"]
+    snd.volume.key(-1)
+    assert snd.active()["level"] == level - 1 and snd.volume.mixer == chip
+    assert snd.run[-1] == ("wpctl", "set-volume", "50", "%.2f" % ((level - 1) / 9))
+
+
+def test_hdmi_does_not_start_at_full_volume(snd):
+    """PipeWire has a new output at 100 percent."""
+    snd.feed([hdmi(), default(HDMI_NAME)])
+    assert snd.active()["level"] == 6 and ("wpctl", "set-volume", "50", "%.2f" % (6 / 9)) in snd.run
+
+
+def silence(run):
+    return [c for c in run if "pw-play" in c]
+
+
+def test_silence_first_so_that_hdmi_takes_a_volume(snd):
+    """Until something has played there, PipeWire answers "ok" to a volume and forgets it: the first game would be at
+    100 percent (owner's GameShell, 2026-12-22)."""
+    snd.feed([hdmi(volumes=()), default(HDMI_NAME)])
+    assert len(silence(snd.run)) == 1 and "/dev/zero" in silence(snd.run)[0] and HDMI_NAME in silence(snd.run)[0]
+    snd.run.clear()
+    snd.feed([hdmi()])                                             # now it has one: 100 percent
+    assert snd.run == [("wpctl", "set-volume", "50", "%.2f" % (6 / 9))]
+    snd.run.clear()
+    snd.feed([hdmi(volumes=[(6 / 9) ** 3] * 2)])
+    assert not snd.run
+
+
+def test_a_headset_on_a_tv_needs_no_silence(snd):
+    snd.feed([hdmi(volumes=()), headset(), default(BT_NAME)])
+    assert not silence(snd.run)
+
+
+def test_the_speaker_is_the_first_in_the_list(snd):
+    snd.feed([hdmi(12), headset(11), default(HDMI_NAME)])          # PipeWire's numbers come in any order
+    assert [o["kind"] for o in snd.outputs()] == ["chip", "hdmi", "bluetooth"]
+
+
+def test_hdmi_keeps_its_level_over_a_restart(snd, tmp_path):
+    snd.feed([hdmi(), default(HDMI_NAME)])
+    snd.volume.key(-1)
+    s = Sound(snd.volume, State(tmp_path / "s.json"), Runs())
+    s.feed(CHIP + [hdmi(), default(HDMI_NAME)])
+    assert s.active()["level"] == 5 and ("wpctl", "set-volume", "50", "%.2f" % (5 / 9)) in s.run
+
+
+def choose(name):
+    """Not wpctl set-default: on 32-bit ARM, WirePlumber 0.5.8's answers "Node not found" for every output."""
+    return ("pw-metadata", "0", "default.configured.audio.sink", json.dumps({"name": name}), "Spa:String:JSON")
+
+
+TO_HDMI = choose(HDMI_NAME)
+
+
+def test_a_start_on_a_tv_plays_there_even_when_the_speaker_was_chosen_once(snd):
+    snd.feed([hdmi(), default(CHIP_NAME, chosen=CHIP_NAME)])
+    assert snd.run.count(TO_HDMI) == 1
+    snd.feed([hdmi(), default(CHIP_NAME, chosen=CHIP_NAME)])       # the speaker again, chosen on the TV: it stays
+    assert snd.run.count(TO_HDMI) == 1
+
+
+def test_the_parts_of_the_sound_system_come_in_any_order(snd):
+    """The first start on gs16 stayed on the speaker: HDMI was there before the saved choice (2026-12-23)."""
+    chip = [o for o in CHIP if o["id"] == 46]
+    parts = {"hdmi": [hdmi()], "chip": chip, "ready": [default(HDMI_NAME)], "saved": [default(CHIP_NAME, chosen=CHIP_NAME)]}
+    for order in (("hdmi", "ready", "saved", "chip"), ("ready", "hdmi", "chip", "saved"), ("hdmi", "ready", "chip", "saved"),
+                  ("chip", "saved", "hdmi"), ("saved", "hdmi", "chip"), ("chip", "hdmi", "saved")):
+        s = Sound(snd.volume, snd.state, Runs())
+        for part in order:
+            s.feed(parts[part])
+        assert s.run.count(TO_HDMI) == 1, order
+
+
+def test_the_speaker_chosen_on_a_tv_stays(snd):
+    snd.feed([hdmi(), default(HDMI_NAME)])                         # by its rank, nothing to do
+    do(snd.output(46))
+    snd.feed([default(CHIP_NAME, chosen=CHIP_NAME)])
+    assert TO_HDMI not in snd.run
+
+
+def test_a_chosen_headset_stays_on_a_tv(snd):
+    snd.feed([hdmi(), headset(), default(BT_NAME, chosen=BT_NAME)])
+    assert TO_HDMI not in snd.run
 
 
 def test_a_headset_that_goes_away(snd):
@@ -103,11 +204,6 @@ def test_the_title_bar_shows_the_level_of_the_output_in_use(snd):
     assert snd.told[-1] == {"event": "output", "id": 90, "kind": "bluetooth", "name": "KAKAO FRIENDS", "level": snd.active()["level"]}
 
 
-def choose(name):
-    """Not wpctl set-default: on 32-bit ARM, WirePlumber 0.5.8's answers "Node not found" for every output."""
-    return ("pw-metadata", "0", "default.configured.audio.sink", json.dumps({"name": name}), "Spa:String:JSON")
-
-
 def test_choosing_an_output_moves_what_plays(snd):
     snd.feed([headset()])
     do(snd.output(90))
@@ -118,7 +214,7 @@ def test_choosing_an_output_moves_what_plays(snd):
 
 def test_pipewire_not_there_is_the_chip(tmp_path):
     v = Volume(State(tmp_path / "s.json"), Mixer({HP: "50", SPEAKER: "on"}), keypads=lambda: [])
-    s = Sound(v, State(tmp_path / "s.json"), Runs(), cmdline="")
+    s = Sound(v, State(tmp_path / "s.json"), Runs())
     v.sound = s
     assert [o["kind"] for o in s.outputs()] == ["chip"]
     v.key(1)

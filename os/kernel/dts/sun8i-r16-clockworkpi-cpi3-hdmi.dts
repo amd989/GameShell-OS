@@ -28,12 +28,58 @@
 		regulator-max-microvolt = <1200000>;
 		vin-supply = <&reg_dcdc1>;
 	};
+
+	/*
+	 * Sound on the TV, a card of its own next to the speaker's. The HDMI chip listens on PB4 to PB6. The sound chip's
+	 * second port (AIF2) and the processor's own I2S0 can both drive these pins; I2S0 needs nothing from the speaker's
+	 * card. 32 clocks for each sample, whatever its size: 16-bit sound was tried with that and heard.
+	 */
+	sound-hdmi {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "HDMI";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,mclk-fs = <256>;
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s0>;
+			dai-tdm-slot-num = <2>;
+			dai-tdm-slot-width = <32>;
+		};
+
+		simple-audio-card,codec {
+			sound-dai = <&it66121>;
+		};
+	};
+
+	soc {
+		/* not in the A33's tree; the same place, clocks and DMA line as in the A23, A33 and H3 */
+		i2s0: i2s@1c22000 {
+			#sound-dai-cells = <0>;
+			compatible = "allwinner,sun6i-a31-i2s";
+			reg = <0x01c22000 0x200>;
+			interrupts = <GIC_SPI 13 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&ccu CLK_BUS_I2S0>, <&ccu CLK_I2S0>;
+			clock-names = "apb", "mod";
+			resets = <&ccu RST_BUS_I2S0>;
+			dmas = <&dma 3>, <&dma 3>;
+			dma-names = "rx", "tx";
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2s0_pins>;
+		};
+	};
+};
+
+&pio {
+	i2s0_pins: i2s0-pins {
+		pins = "PB4", "PB5", "PB6";	/* SYNC, BCLK, DOUT */
+		function = "i2s0";
+	};
 };
 
 &i2c0 {
 	status = "okay";
 
-	hdmi@4c {
+	it66121: hdmi@4c {
 		compatible = "ite,it66121";
 		reg = <0x4c>;
 		vcn33-supply = <&reg_eldo1>;

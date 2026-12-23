@@ -1,0 +1,71 @@
+it66121: send the audio infoframe
+
+HDMI wants a message about the sound (channels, speakers) next to the sound itself. The driver never sent it. The owner's
+monitor (ASUS PA279) plays without it; a TV may stay silent.
+
+--- a/drivers/gpu/drm/bridge/ite-it66121.c
++++ b/drivers/gpu/drm/bridge/ite-it66121.c
+@@ -175,6 +175,12 @@
+ #define IT66121_AVIINFO_DB11_REG		0x163
+ #define IT66121_AVIINFO_DB12_REG		0x164
+ #define IT66121_AVIINFO_DB13_REG		0x165
++
++#define IT66121_AUD_INFO_DB1_REG		0x168
++#define IT66121_AUD_INFO_CSUM_REG		0x16D
++#define IT66121_AUD_INFO_PKT_REG		0xCE
++#define IT66121_AUD_INFO_PKT_ON			BIT(0)
++#define IT66121_AUD_INFO_PKT_RPT		BIT(1)
+ 
+ #define IT66121_AVI_INFO_PKT_REG		0xCD
+ #define IT66121_AVI_INFO_PKT_ON			BIT(0)
+@@ -1225,6 +1231,29 @@
+ 	return ret;
+ }
+ 
++/* tells the TV how many channels come, and which speakers they are for */
++static int it66121_set_audio_infoframe(struct it66121_ctx *ctx, struct hdmi_audio_infoframe *frame)
++{
++	u8 buf[HDMI_INFOFRAME_SIZE(AUDIO)];
++	int ret;
++
++	ret = hdmi_audio_infoframe_pack(frame, buf, sizeof(buf));
++	if (ret < 0)
++		return ret;
++
++	/* the chip has room for data bytes 1 to 5; the others are always 0 */
++	ret = regmap_bulk_write(ctx->regmap, IT66121_AUD_INFO_DB1_REG, &buf[HDMI_INFOFRAME_HEADER_SIZE], 5);
++	if (ret)
++		return ret;
++
++	ret = regmap_write(ctx->regmap, IT66121_AUD_INFO_CSUM_REG, buf[3]);
++	if (ret)
++		return ret;
++
++	return regmap_write(ctx->regmap, IT66121_AUD_INFO_PKT_REG,
++			    IT66121_AUD_INFO_PKT_ON | IT66121_AUD_INFO_PKT_RPT);
++}
++
+ static int it66121_audio_hw_params(struct device *dev, void *data,
+ 				   struct hdmi_codec_daifmt *daifmt,
+ 				   struct hdmi_codec_params *params)
+@@ -1359,6 +1388,12 @@
+ 		goto out;
+ 	}
+ 
++	ret = it66121_set_audio_infoframe(ctx, &params->cea);
++	if (ret) {
++		dev_err(dev, "Failed to set audio infoframe: %d\n", ret);
++		goto out;
++	}
++
+ 	// Enable audio channel enable while input clock stable (if SPDIF).
+ 	ret = it661221_audio_ch_enable(ctx, true);
+ 	if (ret) {
+@@ -1404,6 +1439,7 @@
+ 	dev_dbg(dev, "%s\n", __func__);
+ 
+ 	mutex_lock(&ctx->lock);
++	regmap_write(ctx->regmap, IT66121_AUD_INFO_PKT_REG, 0);
+ 	ret = it661221_audio_output_enable(ctx, false);
+ 	if (ret)
+ 		dev_err(dev, "Failed to disable audio output: %d\n", ret);

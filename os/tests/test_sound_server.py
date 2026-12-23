@@ -33,6 +33,20 @@ def test_the_chip_is_one_plain_output():
     assert set(rates) >= {"44100", "48000"}
 
 
+def test_hdmi_comes_before_the_speaker_and_after_a_headset():
+    """ALSA's outputs rank 1000, a Bluetooth headset 1010. The HDMI port has no microphone."""
+    wp = WP.read_text()
+    out = re.search(r"~alsa_output\.platform-sound-hdmi\.\*.*?priority\.session\s*=\s*(\d+)", wp, re.S)
+    assert 1000 < int(out[1]) < 1010
+    assert re.search(r"~alsa_input\.platform-sound-hdmi\.\*.*?node\.disabled\s*=\s*true", wp, re.S)
+
+
+def test_hdmi_sound_is_in_the_device_tree():
+    """The node's name in PipeWire comes from here: platform-sound-hdmi."""
+    dts = (SRC / "kernel/dts/sun8i-r16-clockworkpi-cpi3-hdmi.dts").read_text()
+    assert re.search(r"^\tsound-hdmi \{", dts, re.M) and 'pins = "PB4", "PB5", "PB6"' in dts and 'function = "i2s0"' in dts
+
+
 def test_bluetooth_without_a_desktop():
     assert re.search(r"monitor\.bluez\.seat-monitoring\s*=\s*disabled", WP.read_text())
 

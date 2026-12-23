@@ -5,13 +5,14 @@ import json
 import logging
 import os
 import re
-from pathlib import Path
 
 from gshelper.server import Int, Refused, command
 
 log = logging.getLogger("helper")
 RUNTIME = "/run/user/1000"
 FIRST = 6                                           # the step of an output that has never been used
+CHIP = "alsa_output.platform-sound."
+HDMI = "alsa_output.platform-sound-hdmi."           # the device tree's sound-hdmi; it is there only on a TV start
 
 
 async def _run(*cmd):
@@ -19,13 +20,6 @@ async def _run(*cmd):
                                              stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     out = (await p.communicate())[0]
     return p.returncode, out.decode(errors="replace")
-
-
-def _cmdline():
-    try:
-        return Path("/proc/cmdline").read_text()
-    except OSError:
-        return ""
 
 
 def _spawn(work):
@@ -43,9 +37,9 @@ _spawn.tasks = set()
 
 
 class Sound:
-    def __init__(self, volume, state, run=_run, cmdline=None):
+    def __init__(self, volume, state, run=_run):
         self.volume, self.state, self.run, self.tell = volume, state, run, lambda e: None
-        self.tv = "gs.video=hdmi" in (_cmdline() if cmdline is None else cmdline)
+        self.settled = False                        # on a TV start: has the sound moved to the TV, or the player chosen?
         self.objects, self.buffer, self.last, self.raised = {}, "", None, set()
 
     # ---- what PipeWire says
@@ -80,25 +74,30 @@ class Sound:
             if p.get("media.class") == "Audio/Sink" and p.get("device.api") in ("alsa", "bluez5"):
                 yield o["id"], p
 
-    def _default(self):
+    def _default(self, key="default.audio.sink"):
+        """The output in use; or, with "default.configured.audio.sink", the one the player chose, maybe on an earlier day."""
         for o in self.objects.values():
             if (o.get("props") or {}).get("metadata.name") == "default":
                 for m in o.get("metadata") or []:
-                    if m.get("key") == "default.audio.sink" and isinstance(m.get("value"), dict):
+                    if m.get("key") == key and isinstance(m.get("value"), dict):
                         return m["value"].get("name")
         return None
 
     def _kind(self, p):
-        """The chip stays "chip" on a TV start until sound over HDMI exists (stage 4b): it still plays from the speaker."""
-        return "bluetooth" if p.get("device.api") == "bluez5" else "chip"
+        if p.get("device.api") == "bluez5":
+            return "bluetooth"
+        return "hdmi" if str(p.get("node.name")).startswith(HDMI) else "chip"
+
+    def _name(self, p):
+        return {"bluetooth": p.get("node.description"), "hdmi": "HDMI"}.get(self._kind(p), "Speaker")
 
     def outputs(self):
-        found = sorted(self._sinks(), key=lambda s: (s[1].get("device.api") != "alsa", s[0]))
+        found = sorted(self._sinks(), key=lambda s: (("chip", "hdmi", "bluetooth").index(self._kind(s[1])), s[0]))
         if not found:                               # PipeWire is not there: what plays goes to the chip
             return [{"id": 0, "name": "Speaker", "kind": "chip", "active": True, "level": self.volume.level}]
         name = self._default()
         active = next((i for i, p in found if p.get("node.name") == name), found[0][0])
-        return [{"id": i, "name": p.get("node.description") if self._kind(p) == "bluetooth" else "Speaker",
+        return [{"id": i, "name": self._name(p),
                  "kind": self._kind(p), "active": i == active, "level": self._level(p, self.objects.get(i))} for i, p in found]
 
     @command("outputs")
@@ -109,13 +108,41 @@ class Sound:
         return next(o for o in self.outputs() if o["active"])
 
     def _level(self, p, node=None):
-        if p.get("device.api") == "alsa":
+        kind, kept = self._kind(p), self.state.get("levels", {}).get(p.get("node.name"), FIRST)
+        if kind == "chip":
             return self.volume.level
+        if kind == "hdmi":                          # only our keys change it, and PipeWire starts it at 100 percent
+            return kept
+        now = self._pipewire_level(node)            # the headset's own buttons may have changed it
+        return kept if now is None else now
+
+    def _pipewire_level(self, node):
+        """The step PipeWire has for an output, None before it has one. wpctl's scale is the cube root."""
         props = ((node or {}).get("info") or {}).get("params", {}).get("Props") or [{}]
         volumes = props[0].get("channelVolumes") if isinstance(props[0], dict) else None
-        if volumes:                                 # the headset's own buttons may have changed it; wpctl's scale is the cube root
-            return max(0, min(9, round(9 * (sum(volumes) / len(volumes)) ** (1 / 3))))
-        return self.state.get("levels", {}).get(p.get("node.name"), FIRST)
+        return max(0, min(9, round(9 * (sum(volumes) / len(volumes)) ** (1 / 3)))) if volumes else None
+
+    def _hdmi_volume(self, a, moved):
+        """PipeWire forgets a volume, and says "ok", for an output where nothing has played yet; then it starts at 100
+        percent. So: a moment of silence first, and the volume as soon as PipeWire has one."""
+        now = self._pipewire_level(self.objects.get(a["id"]))
+        if now is None and moved:
+            name = dict(self._sinks())[a["id"]]["node.name"]
+            _spawn(self.run("timeout", "0.5", "pw-play", "--target", name, "--raw", "--rate", "48000", "--channels", "2",
+                            "--format", "s16", "/dev/zero"))
+        elif now is not None and now != a["level"]:
+            _spawn(self.run("wpctl", "set-volume", str(a["id"]), "%.2f" % (a["level"] / 9)))
+
+    def _to_the_tv(self):
+        """HDMI ranks above the speaker (50-gameshell.conf). But a speaker the player once chose comes before any rank,
+        and somebody who starts on a TV wants to hear it there. Once for each start: after that the choice is the player's."""
+        tv = next((p["node.name"] for _, p in self._sinks() if self._kind(p) == "hdmi"), None)
+        if self.settled or tv is None:
+            return
+        # PipeWire's parts come in any order at the start, the saved choice maybe last: so this looks at every change
+        if str(self._default("default.configured.audio.sink")).startswith(CHIP):
+            self.settled = True
+            _spawn(self._choose(tv))
 
     def _radio(self):
         """The chip shares its radio between Wi-Fi and Bluetooth. Android tells Broadcom chips which link carries music
@@ -140,11 +167,14 @@ class Sound:
 
     def _changed(self):
         self._radio()
+        self._to_the_tv()
         a = self.active()
         now = {"event": "output", "id": a["id"], "kind": a["kind"], "name": a["name"], "level": a["level"]}
+        moved = not self.last or self.last["id"] != now["id"]
+        if a["kind"] == "hdmi":
+            self._hdmi_volume(a, moved)
         if now == self.last:
             return
-        moved = not self.last or self.last["id"] != now["id"]
         self.last = now
         if moved and a["kind"] == "bluetooth":
             _spawn(self.run("wpctl", "set-volume", str(a["id"]), "%.2f" % (a["level"] / 9)))
@@ -156,6 +186,7 @@ class Sound:
         found = dict(self._sinks())
         if to not in found:
             raise Refused("That output is not there any more.")
+        self.settled = True
         await self._choose(found[to]["node.name"])
         return to
 
@@ -165,7 +196,7 @@ class Sound:
 
     def handles(self):
         """Is the volume of the output in use PipeWire's, not the chip's?"""
-        return self.active()["kind"] == "bluetooth"
+        return self.active()["kind"] != "chip"
 
     def set(self, level):
         a = self.active()

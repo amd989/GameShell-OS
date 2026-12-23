@@ -31,6 +31,12 @@ def test_speaker_can_be_switched_off(kernel_tree, tree):
     assert 'simple-audio-card,pin-switches = "Speaker"' in run("dtc", "-q", "-I", "dtb", "-O", "dts", dtb)
 
 
+def test_sound_over_hdmi_is_only_in_the_tv_tree(kernel_tree):
+    """A card of its own, from the processor's I2S port to the HDMI chip."""
+    lcd, hdmi = (run("dtc", "-q", "-I", "dtb", "-O", "dts", kernel_tree / "usr/lib/gs-kernel" / RELEASE / (t + ".dtb")) for t in ("lcd", "hdmi"))
+    assert "sound-hdmi {" in hdmi and "i2s@1c22000 {" in hdmi and "sound-hdmi" not in lcd
+
+
 def test_dtb_has_thermal_zone(kernel_tree):
     dtb = kernel_tree / "usr/lib/gs-kernel" / RELEASE / "lcd.dtb"
     assert "cpu-thermal" in run("dtc", "-q", "-I", "dtb", "-O", "dts", dtb)
