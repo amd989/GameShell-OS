@@ -65,6 +65,9 @@ def report(app, state):
         return
     if there:
         app.back(len(app.pages) - app.pages.index(there))
+    for page in app.pages:                          # Home, with what is new or gone
+        if hasattr(page, "refresh"):
+            app._call(page, "refresh")
     app.helper.ask("update-seen")
     if state.get("why"):
         app.say(WHY.get(state["why"], WHY["half"]))

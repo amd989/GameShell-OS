@@ -32,8 +32,18 @@ def page(name):
 class Menu(IconPage):
     """Home, and the folders in it."""
     def __init__(self, title, folders, inner=""):
-        self.folders = folders
-        super().__init__(title, [Entry(e.name, e.icon, lambda e=e: self._open(e)) for e in menu.read(folders, inner)])
+        self.folders, self.inner = folders, inner
+        super().__init__(title, self._read())
+
+    def _read(self):
+        return [Entry(e.name, e.icon, lambda e=e: self._open(e)) for e in menu.read(self.folders, self.inner)]
+
+    def refresh(self):
+        """Programs may have come or gone. The chosen entry stays chosen, or its place when it is gone."""
+        name = self.entries[self.at].name if self.entries else ""
+        self.entries = self._read()
+        at = next((i for i, e in enumerate(self.entries) if e.name == name), min(self.at, max(0, len(self.entries) - 1)))
+        self.at, self.old, self.since = at, at, None
 
     def _open(self, e):
         if e.kind == "page":

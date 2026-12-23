@@ -9,6 +9,7 @@ import pytest
 from conftest import SRC
 from launcher_kit import A, B, DEFAULT, DOWN, LANGS, LEFT, RIGHT, UP, X, Y, make, picture
 from gsgames import settings as games_settings
+from gsgames.extras import EXTRAS
 from gslauncher.lang import Lang, languages
 from gslauncher.page import Entry, IconPage
 from gslauncher.pages import about, airplane, brightness, buttons, languages as language_page, notification, settings, skins, sound, storage, timezone
@@ -33,13 +34,13 @@ def labels(app):
 def test_settings_list_is_0_5s(app):
     settings.open(app)
     assert labels(app) == ["Airplane Mode", "Power Options", "Wi-Fi", "Bluetooth", "Sound Volume", "BackLight Brightness", "Storage", "Timezone",
-                           "Languages", "Notification", "Update", "Retroarch cores manager", "About", "Power OFF", "Buttons Layout", "Theme Manager",
+                           "Languages", "Notification", "Update", "Retroarch cores manager", "Extras", "About", "Power OFF", "Buttons Layout", "Theme Manager",
                            "Network gateway switch"]
 
 
 # 0.5's names stay the keys, so its translations keep working. This is what English shows for them.
 SHOWN = ["Airplane Mode", "Power Options", "Wi-Fi", "Bluetooth", "Volume", "Brightness", "Storage", "Time Zone", "Language", "Notifications", "Update",
-         "RetroArch Cores", "About", "Power Off", "Button Layout", "Themes", "Internet Connection"]
+         "RetroArch Cores", "Extras", "About", "Power Off", "Button Layout", "Themes", "Internet Connection"]
 
 
 def test_settings_reads_well_in_english(app):
@@ -325,7 +326,7 @@ def test_low_battery_is_shown(app):
 # ---- words
 def words_in_the_code():
     """Every sentence that the launcher or the helper may show."""
-    found = set()
+    found = {x.label for x in EXTRAS}                   # the page Extras shows them
     names = ("title", "empty", "error")
     for f in [*(SRC / "launcher/gslauncher").rglob("*.py"), *(SRC / "launcher/gshelper").glob("*.py")]:
         tree = ast.parse(f.read_text())
