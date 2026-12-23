@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from gsgames import add, apps, extra_start, extras, saves, settings, standalone
+from gsgames import add, apps, extra_start, extras, saves, scummvm, settings, standalone
 from gsgames.standalone import CannotStart
 from gsgames.systems import ENTRIES, emulator, ending
 
@@ -122,15 +122,19 @@ def _environment():
     return {k: v for k, v in env.items() if k not in ("NOTIFY_SOCKET", "WATCHDOG_USEC", "WATCHDOG_PID")}     # between the launcher and systemd
 
 
-def command(e, game, home, data):
-    """Everything that is needed to start this game; makes its saves folder. Without a game: RetroArch itself."""
-    target = saves.save_dir(e, game, data / "games", data / "saves") if e else data / "saves/RetroArch"
+def _saves_folder(target):
     try:
         target.mkdir(parents=True, exist_ok=True)
     except OSError:
         raise CannotStart(NO_SAVES)
     if not os.access(target, os.W_OK):  # after an error on the card Linux only reads from it
         raise CannotStart(NO_SAVES)
+
+
+def command(e, game, home, data):
+    """Everything that is needed to start this game; makes its saves folder. Without a game: RetroArch itself."""
+    target = saves.save_dir(e, game, data / "games", data / "saves") if e else data / "saves/RetroArch"
+    _saves_folder(target)
     kind, name = emulator(e, game).split(":", 1) if e else ("core", None)
     if kind == "alone":
         s = standalone.start(name, game, home, data, target)
@@ -416,6 +420,19 @@ def run_app(app, data=Path("/data"), home=None):
     if code and not menu.asked and not menu.pressed:
         return Outcome(False, ("%s did not run. %s" % (app.name, _reason())).strip())
     return Outcome(True, "")
+
+
+def run_extra(x, data=Path("/data"), home=None):
+    """An extra whose entry opens a program in place of a list of games: ScummVM."""
+    home = home or Path.home()
+    try:
+        _saves_folder(data / "saves/SCUMMVM")
+        scummvm.ready(home, data)
+    except CannotStart as e:
+        return Outcome(False, str(e))
+    except OSError as e:
+        return Outcome(False, "%s could not be started: %s" % (x.app.name, e.strerror))
+    return run_app(x.app, data, home)
 
 
 def main(argv):

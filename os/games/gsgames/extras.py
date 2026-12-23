@@ -31,7 +31,7 @@ class Extra:
 EXTRAS = (
     # ScummVM keeps its own list of games: games/SCUMMVM has one folder for each
     Extra("scummvm", "ScummVM", ("scummvm",), (_e("SCUMMVM", "SCUMMVM", "", "app:scummvm"),),
-          app=App("scummvm", "ScummVM", ("scummvm",), home="{home}"), folders=("SCUMMVM",)),
+          app=App("scummvm", "ScummVM", ("scummvm", "--savepath={data}/saves/SCUMMVM"), home="{home}"), folders=("SCUMMVM",)),
     # voices.wad belongs to Strife, which finds it beside its own file
     Extra("id", "Heretic, Hexen, Strife", ("chocolate-doom",), (_e("id", "id", "wad", "extra:id", hide=("voices.wad",)),),
           folders=("id",)),
@@ -49,8 +49,6 @@ EXTRAS = (
     Extra("lowres-nx", "LowRes NX", (), folders=("LowResNX",), drops={"nx": "LowResNX"}, built=True),
 )
 BY_ID = {x.id: x for x in EXTRAS}
-
-
 RUNS = {e.run for x in EXTRAS for e in x.entries}      # emulators that come back from the Extras page
 
 
