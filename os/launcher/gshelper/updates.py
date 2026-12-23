@@ -1,11 +1,11 @@
-"""Updates, and emulators that are removed or brought back. gs-update does the work, in a unit of its own: this helper and the
+"""Updates, emulators that are removed or brought back, and extras. gs-update does the work, in a unit of its own: this helper and the
 launcher may both be replaced by the update that they show."""
 import asyncio
 import json
 import logging
 from pathlib import Path
 
-from gsgames import systems
+from gsgames import extras, systems
 from gshelper.server import Refused, Text, command
 
 log = logging.getLogger("helper")
@@ -104,6 +104,44 @@ class Updates:
     async def add(self, package):
         self._ours(package)
         await self._start("add", package)
+
+    # ---- extras (gsgames/extras.py)
+    @command("extras")
+    def extras(self):
+        there = extras.added()
+        return [{"id": x.id, "label": x.label, "note": x.note, "added": x in there} for x in extras.EXTRAS]
+
+    @staticmethod
+    def _packages(extra):
+        """The packages of one extra, or of "all" that are not added yet. Nothing but the table's gets through."""
+        there = extras.added()
+        found = [x.package for x in extras.EXTRAS if x.id == extra or extra == "all" and x not in there]
+        if not found:
+            raise Refused("That is not possible.")
+        return found
+
+    @command("extra-size", extra=Text(40))
+    async def extra_size(self, extra):
+        packages = self._packages(extra)
+        if self.busy:
+            raise Refused("An update is running already.")
+        code, out = await self.run("gs-update", "extra-size", *packages)
+        try:
+            found = json.loads(out.strip().rpartition("\n")[2])
+            return {"why": found["why"], "bytes": found["bytes"], "room": found["room"]}
+        except (ValueError, KeyError, TypeError):
+            log.warning("gs-update extra-size: %s", out[-500:])
+            raise Refused("Checking update failed")
+
+    @command("extra-add", extra=Text(40))
+    async def extra_add(self, extra):
+        await self._start("extra-add", *self._packages(extra))
+
+    @command("extra-remove", extra=Text(40))
+    async def extra_remove(self, extra):
+        if extra == "all":
+            raise Refused("That is not possible.")
+        await self._start("extra-remove", *self._packages(extra))
 
     # ---- how far it is
     async def look(self, check=False):

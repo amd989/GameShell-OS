@@ -13,12 +13,12 @@ from gsbase import update
 SOURCES = Path("/etc/apt/sources.list.d")
 
 
-def package(d, name, version, postinst=None):
+def package(d, name, version, postinst=None, depends=""):
     p = d / "build"
     shutil.rmtree(p, ignore_errors=True)
     (p / "DEBIAN").mkdir(parents=True), (p / "usr/share" / name).mkdir(parents=True)
     (p / "usr/share" / name / "version").write_text(version)
-    (p / "DEBIAN/control").write_text("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: x\nDescription: test\n" % (name, version))
+    (p / "DEBIAN/control").write_text("Package: %s\nVersion: %s\nArchitecture: all\nMaintainer: x\n%sDescription: test\n" % (name, version, "Depends: %s\n" % depends if depends else ""))
     if postinst:
         (p / "DEBIAN/postinst").write_text("#!/bin/sh\n" + postinst), (p / "DEBIAN/postinst").chmod(0o755)
     deb = d / "packages" / ("%s_%s_all.deb" % (name, version))
@@ -51,7 +51,7 @@ def repo():
         f.unlink()
     for f, data in keep.items():
         f.write_bytes(data)
-    subprocess.run(["dpkg", "--purge", "--force-all", "gs-thing", "gs-other"], capture_output=True)
+    subprocess.run(["dpkg", "--purge", "--force-all", "gs-thing", "gs-other", "gs-extra-a", "gs-extra-b", "lib-a", "lib-ab"], capture_output=True)
     shutil.rmtree("/var/lib/apt/lists", ignore_errors=True)
     shutil.rmtree(tmp_path)
 
@@ -285,3 +285,99 @@ def test_an_emulator_comes_back_from_the_card(repo, told, monkeypatch, tmp_path)
         assert update.main(["--tell", "add", "gs-thing"]) == 0 and installed("gs-thing") == "1.1 installed"
     finally:
         shutil.rmtree(kept)
+
+
+# ---- the extras of Settings > Extras
+@pytest.fixture
+def extras(repo, monkeypatch, tmp_path):
+    """gs-extra-a needs lib-a and lib-ab, gs-extra-b needs lib-ab and gs-thing, which is there already."""
+    monkeypatch.setattr(update, "CAME", tmp_path / "gameshell/extras-came")
+    run("dpkg", "-i", repo.add("gs-thing", "1.0"))
+    repo.debs = [repo.add("lib-a", "1.0"), repo.add("lib-ab", "1.0"), repo.add("gs-extra-a", "1.0", depends="lib-a, lib-ab"),
+                 repo.add("gs-extra-b", "1.0", depends="lib-ab, gs-thing")]
+    repo.publish()
+    return repo
+
+
+def all_installed():
+    out = run("dpkg-query", "-W", "-f", "${Package} ${db:Status-Status}\n")
+    return {l.split()[0] for l in out.splitlines() if l.endswith(" installed")}
+
+
+def came():
+    return set(update.CAME.read_text().split()) if update.CAME.exists() else set()
+
+
+def test_adding_and_removing_every_extra_leaves_the_same_packages(extras, told):
+    before = all_installed()
+    assert update.main(["--tell", "extra-add", "gs-extra-a", "gs-extra-b"]) == 0 and told[-1]["why"] == ""
+    assert all_installed() == before | {"gs-extra-a", "gs-extra-b", "lib-a", "lib-ab"} and came() == {"lib-a", "lib-ab"}
+    assert update.extra_remove(["gs-extra-a"]) == 0 and all_installed() == before | {"gs-extra-b", "lib-ab"} and came() == {"lib-ab"}
+    assert update.main(["--tell", "extra-remove", "gs-extra-b"]) == 0 and all_installed() == before and not came()
+
+
+def test_what_something_else_needs_by_now_stays(extras):
+    run("dpkg", "-i", extras.add("gs-other", "1.0"))
+    assert update.extra_add(["gs-extra-a"]) == 0
+    extras.add("gs-other", "1.1", depends="lib-a"), extras.publish()
+    assert update.install() == 0
+    before = all_installed()
+    assert update.extra_remove(["gs-extra-a"]) == 0 and all_installed() == before - {"gs-extra-a", "lib-ab"}
+
+
+def test_what_came_with_it_is_known_even_when_adding_broke(extras):
+    before = all_installed()
+    extras.add("lib-a", "1.0", postinst="exit 1\n"), extras.publish()
+    assert update.extra_add(["gs-extra-a"]) == 1 and {"lib-a", "lib-ab"} <= came()
+    extras.add("lib-a", "1.1"), extras.publish()
+    assert update.extra_add(["gs-extra-a"]) == 0 and installed("lib-a") == "1.1 installed"
+    assert update.extra_remove(["gs-extra-a"]) == 0 and all_installed() == before
+
+
+def test_an_automatic_package_of_ours_is_not_swept_away(extras):
+    """What the image brought may look unneeded to apt."""
+    run("apt-mark", "auto", "gs-thing")
+    assert update.extra_add(["gs-extra-b"]) == 0 and came() == {"lib-ab"}
+    assert update.extra_remove(["gs-extra-b"]) == 0
+    assert installed("gs-thing") == "1.0 installed" and "installed" not in installed("lib-ab").split()
+
+
+def test_the_size_is_told(extras, capsys):
+    capsys.readouterr()
+    assert update.main(["extra-size", "gs-extra-a"]) == 0
+    size = sum(d.stat().st_size for d in extras.debs[:3])
+    assert json.loads(capsys.readouterr().out) == {"why": "", "bytes": size, "room": True}
+    assert installed("gs-extra-a") == installed("lib-a") == ""          # asking changes nothing
+    assert update.extra_size(["gs-extra-none"])["why"] == "list"
+    f = SOURCES / "gameshell.sources"
+    f.write_text(f.read_text().replace("file:%s" % extras.dir, "http://nowhere.invalid/repo"))
+    assert update.extra_size(["gs-extra-a"])["why"] == "offline"
+
+
+def test_no_room_changes_nothing(extras, told, monkeypatch):
+    before, noted = all_installed(), came()
+    monkeypatch.setattr(update.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(10 ** 9, 10 ** 9 - 10 ** 6, 10 ** 6))
+    assert update.extra_size(["gs-extra-a"])["room"] is False
+    assert update.main(["--tell", "extra-add", "gs-extra-a"]) == 1 and told[-1]["why"] == "space"
+    assert all_installed() == before and came() == noted
+
+
+@pytest.mark.parametrize("said, size", [
+    ("After this operation, 300 MB of additional disk space will be used.", 300_000_000),
+    ("After this operation, 1,024 kB of additional disk space will be used.", 1_024_000),
+    ("After this operation, 12.5 kB of additional disk space will be used.", 12_500),
+    ("After this operation, 1.2 GB of additional disk space will be used.", 1_200_000_000),
+    ("After this operation, 0 B of additional disk space will be used.", 0),
+    ("After this operation, 5,120 B disk space will be freed.", 0),
+    ("0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.", 0),
+])
+def test_reading_apts_sizes(said, size):
+    assert update._more_space("Reading package lists...\n%s\n" % said) == size
+
+
+def test_only_extras(extras):
+    before = all_installed()
+    for bad in (["extra-add", "gs-emu-pcsx"], ["extra-add", "-o=x"], ["extra-add"], ["extra-remove", "gs-thing"], ["extra-size", "gs-extra-a", "gs-thing"],
+                ["extra-remove"], ["extra-add", "gs-extra-"], ["extra-add", "gs-extra-a/testing"]):
+        assert update.main(bad) == 2
+    assert all_installed() == before

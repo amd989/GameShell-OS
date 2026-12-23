@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gsgames import systems
+from gsgames import extras, systems
 from gshelper.power import Power
 from gshelper.server import Refused
 from gshelper.state import State
@@ -170,3 +170,69 @@ def test_only_our_emulators_can_be_removed(up):
     up.file.unlink()
     do(up.add("libretro-mgba"))
     assert up.runs.commands[-1][-3:] == ("--tell", "add", "libretro-mgba")
+
+
+# ---- extras
+@pytest.fixture
+def marks(tmp_path, monkeypatch):
+    folder = tmp_path / "marks"
+    folder.mkdir()
+    monkeypatch.setattr(extras, "MARKS", folder)
+    return folder
+
+
+def test_extras_are_listed(up, marks):
+    (marks / "vb").touch()
+    found = up.extras()
+    assert [e["id"] for e in found] == [x.id for x in extras.EXTRAS] and [e["id"] for e in found if e["added"]] == ["vb"]
+    assert next(e for e in found if e["id"] == "drastic") == {"id": "drastic", "label": "Nintendo DS", "note": "not tested", "added": False}
+
+
+def test_extra_size(up, marks):
+    up.runs.answers["gs-update extra-size"] = 0, 'No connection\n{"why": "", "bytes": 5, "room": true}\n'
+    assert do(up.extra_size("id")) == {"why": "", "bytes": 5, "room": True}
+    assert up.runs.commands == [("gs-update", "extra-size", "gs-extra-id")]
+    up.runs.answers["gs-update extra-size"] = 1, "Traceback"
+    with pytest.raises(Refused):
+        do(up.extra_size("id"))
+    write(up, phase="installing", percent=5)
+    with pytest.raises(Refused, match="already"):
+        do(up.extra_size("id"))
+
+
+def test_only_the_tables_ids(up, marks):
+    for bad in ("gs-extra-id", "../id", "", "-y", "id wswan"):
+        for f in (up.extra_size, up.extra_add, up.extra_remove):
+            with pytest.raises(Refused, match="not possible"):
+                do(f(bad))
+    assert not up.runs.commands
+    do(up.extra_add("id"))
+    assert up.runs.commands[-1][-3:] == ("--tell", "extra-add", "gs-extra-id")
+    up.file.unlink()
+    do(up.extra_remove("id"))
+    assert up.runs.commands[-1][-3:] == ("--tell", "extra-remove", "gs-extra-id")
+
+
+def test_all_means_those_not_added_yet(up, marks):
+    for x in extras.EXTRAS[:-2]:
+        (marks / x.id).touch()
+    do(up.extra_add("all"))
+    assert up.runs.commands[-1][-3:] == ("extra-add", *(x.package for x in extras.EXTRAS[-2:]))
+    up.file.unlink()
+    for x in extras.EXTRAS:
+        (marks / x.id).touch()
+    with pytest.raises(Refused):
+        do(up.extra_add("all"))
+
+
+def test_all_cannot_be_removed(up, marks):
+    with pytest.raises(Refused, match="not possible"):
+        do(up.extra_remove("all"))
+    assert not up.runs.commands
+
+
+def test_an_extra_needs_power_too(up, marks):
+    up.battery.update(battery=5, usb=False)
+    with pytest.raises(Refused, match="charg"):
+        do(up.extra_add("id"))
+    assert not up.runs.commands

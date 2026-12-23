@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -19,6 +20,9 @@ FULL = re.compile(r"enough free space|No space left")
 STATE = Path("/run/gs-update/state.json")           # for the launcher, see Teller
 KEPT = Path("/var/lib/gameshell/packages")         # our emulators, as they came with the card
 NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
+EXTRA = re.compile(r"gs-extra-[a-z0-9]+(-[a-z0-9]+)*")       # what Settings > Extras adds and removes, nothing else
+CAME = Path("/var/lib/gameshell/extras-came")      # one package a line: what extras brought along, and take away again
+SPARE = 200_000_000                                 # bytes that stay free on the system's part of the card after adding
 
 
 def source(uri, suite, key):
@@ -125,8 +129,9 @@ def look():
     return {"why": why, "packages": [p[0] for p in _planned()], "bytes": sum(int(n) for n in re.findall(r"^'\S+' \S+ (\d+) ", uris, re.M))}
 
 
-def _work(tell, *command):
-    """Exit code: 0, 1 it did not work, 2 no connection."""
+def _work(tell, *command, before=None):
+    """Exit code: 0, 1 it did not work, 2 no connection. before: called when everything is in order and fetched, right
+    before apt changes anything; gives a reason to stop or "", and the command."""
     tell(phase="looking", percent=0)
     why, restart = "half", False
     try:
@@ -144,6 +149,11 @@ def _work(tell, *command):
             if failed := _failed():
                 # unpacked again: a file the dpkg settings of that time left out may be let in now
                 _unpack_again(failed)
+        if before:
+            why, command = before()
+            if why:
+                return 1
+            why = "half"
         restart = command[0] == "full-upgrade" and any(p[0].startswith("gs-kernel") for p in _planned())
         code, out = _watched(APT + list(command), tell)
         if code and (failed := _failed()):
@@ -180,17 +190,106 @@ def remove(name, tell=silent):
     return _work(tell, "remove", name)
 
 
+# ---- extras
+def _ask(names):
+    """What apt would do to install these. It prints addresses in place of installing."""
+    return _run(APT + ["--print-uris", "install", *names])[1]
+
+
+def _more_space(out):
+    """Bytes that apt says it would use up on the card, without the download."""
+    m = re.search(r"^After this operation, ([\d.,]+) ([kMGT]?)B of additional disk space will be used", out, re.M)
+    return int(float(m[1].replace(",", "")) * 1000 ** " kMGT".index(m[2] or " ")) if m else 0
+
+
+def _size(out):
+    """(bytes to fetch, whether there is room for them and for what is in them)"""
+    fetch = sum(int(n) for n in re.findall(r"^'\S+' \S+ (\d+) ", out, re.M))
+    return fetch, shutil.disk_usage("/").free >= fetch + _more_space(out) + SPARE
+
+
+def _came():
+    try:
+        return set(CAME.read_text().split())
+    except OSError:
+        return set()
+
+
+def _note(packages):
+    CAME.parent.mkdir(parents=True, exist_ok=True)
+    part = CAME.with_name(CAME.name + ".part")
+    part.write_text("".join(p + "\n" for p in sorted(packages)))
+    os.replace(part, CAME)
+
+
+def _there(packages):
+    out = _run(["dpkg-query", "-W", "-f", "${Package} ${db:Status-Status}\n", *packages])[1] if packages else ""
+    return {l.split()[0] for l in out.splitlines() if l.endswith(" installed")}
+
+
+def extra_size(names):
+    """For the launcher, before it asks the player."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        why = _refresh()
+    out = _ask(names)
+    if not why and not re.search(r"^\d+ upgraded, ", out, re.M):         # one of them is in no list
+        why = "list"
+    fetch, room = _size(out)
+    return {"why": why, "bytes": fetch, "room": room}
+
+
+def extra_add(names, tell=silent):
+    def before():
+        if failed := [p.partition("=")[0] for p in _failed()]:
+            # apt would only try the same version again; a repaired one may be out by now. It stays "automatic".
+            auto = _run(["apt-mark", "showauto", *failed])[1].split()
+            _run(APT + ["--only-upgrade", "install", *failed])
+            if auto:
+                _run(["apt-mark", "auto", *auto])
+        if not _size(_ask(names))[1]:
+            print("There is not enough room on the card. Nothing was installed.")
+            return "space", None
+        # what is new comes along with the extras. Noted first: adding may break in the middle.
+        new = re.findall(r"^Inst (\S+) \((?:\S+)", _run(APT + ["-s", "install", *names])[1], re.M)
+        _note(_came() | {p.partition(":")[0] for p in new} - set(names))
+        return "", ("install", *names)
+    return _work(tell, "install", *names, before=before)
+
+
+def extra_remove(names, tell=silent):
+    def goes(*options):
+        return {p.partition(":")[0] for p in re.findall(r"^Remv (\S+)", _run(APT + ["-s", *options])[1], re.M)}
+
+    def before():
+        # apt knows what nobody needs any more; of that only what extras brought may go
+        unneeded = goes("-o", "APT::AutoRemove::RecommendsImportant=false", "-o", "APT::AutoRemove::SuggestsImportant=false",
+                        "--auto-remove", "remove", *names)
+        along = sorted(unneeded & _came() - set(names))
+        if not goes("remove", *names, *along) <= {*names, *along}:       # something else would go with them
+            along = []
+        return "", ("remove", *names, *along)
+    code = _work(tell, "remove", *names, before=before)
+    _note(_there(_came()))
+    return code
+
+
 def main(argv):
     tell = silent
     if argv[:1] == ["--tell"]:                      # the launcher started it and wants to know
         tell, argv = Teller(), argv[1:]
     good = argv in (["check"], ["check", "--json"], ["install"]) or len(argv) == 2 and argv[0] in ("add", "remove") and NAME.fullmatch(argv[1])
-    if not good:
-        print("usage: gs-update check|install|add <package>|remove <package>")
+    extra = len(argv) > 1 and argv[0] in ("extra-size", "extra-add", "extra-remove") and all(EXTRA.fullmatch(a) for a in argv[1:])
+    if not good and not extra:
+        print("usage: gs-update check|install|add <package>|remove <package>|extra-size|extra-add|extra-remove gs-extra-<name>...")
         return 2
     if os.geteuid():
         print("gs-update needs root: sudo gs-update")
         return 1
+    if argv[0] == "extra-size":
+        print(json.dumps(extra_size(argv[1:])))
+        return 0
+    if extra:
+        return (extra_add if argv[0] == "extra-add" else extra_remove)(argv[1:], tell)
     if argv == ["check", "--json"]:
         with contextlib.redirect_stdout(io.StringIO()):
             found = look()
