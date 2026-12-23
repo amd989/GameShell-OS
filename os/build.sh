@@ -30,7 +30,7 @@ target() {
 	emulators) cross bash /src/emulators/build.sh "${@:2}" ;;
 	kernel)   run -- sh /src/kernel/build.sh ;;
 	uboot)    run -- sh /src/uboot/build.sh ;;
-	packages) run -- sh -c 'sh /src/games/build.sh && sh /src/launcher/build.sh && sh /src/base/build.sh && sh /src/apps/build.sh && sh /src/release/package.sh' ;;
+	packages) run -- sh -c 'sh /src/games/build.sh && sh /src/launcher/build.sh && sh /src/base/build.sh && sh /src/apps/build.sh && sh /src/extras/build.sh && sh /src/release/package.sh' ;;
 	image)    run --privileged -- sh /src/image/build.sh ;;
 	repo)     run -- sh /src/repo.sh ;;
 	sources)  run -- sh /src/release/sources.sh ;;

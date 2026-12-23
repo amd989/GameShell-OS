@@ -71,7 +71,7 @@ def names(table):
 
 
 def test_every_emulator_app_and_package_is_a_part():
-    assert set(plan.inputs(SRC)) == {"kernel", "gs-games", "gs-launcher", "gs-base", "gs-apps"} | names("sources.tsv") | names("apps.tsv")
+    assert set(plan.inputs(SRC)) == {"kernel", "gs-games", "gs-launcher", "gs-base", "gs-apps", "gs-extras"} | names("sources.tsv") | names("apps.tsv") | names("extras.tsv")
 
 
 @pytest.fixture
@@ -103,6 +103,20 @@ def test_a_new_package_version_rebuilds_that_package(tree):
     assert plan.to_build(plan.inputs(tree), before) == ["gs-games"]
 
 
+def test_a_new_extras_version_rebuilds_them(tree):
+    before = plan.inputs(tree)
+    v = tree / "versions.env"
+    v.write_text(v.read_text().replace("EXTRAS_VERSION=", "EXTRAS_VERSION=9"))
+    assert plan.to_build(plan.inputs(tree), before) == ["gs-extras"]
+
+
+def test_an_extra_we_build_is_a_part(tree):
+    before = plan.inputs(tree)
+    with open(tree / "emulators/extras.tsv", "a") as f:
+        f.write("new-extra\t.\thttps://x\tabc\tMIT\tfreely\tLICENSE\t-\n")
+    assert plan.to_build(plan.inputs(tree), before) == ["new-extra"]
+
+
 def test_a_change_without_a_new_version_rebuilds_nothing(tree):
     before = plan.inputs(tree)
     (tree / "emulators/build.sh").write_text((tree / "emulators/build.sh").read_text() + "\n")
@@ -132,9 +146,11 @@ def test_the_manifest_names_each_parts_files(tmp_path):
     (tmp_path / "packages").mkdir(), (tmp_path / "sources").mkdir()
     for f in ("packages/gs-kernel_6_armhf.deb", "packages/gs-kernel-6.18-gs15_6_armhf.deb", "packages/gs-emu-gpsp_1_armhf.deb",
               "packages/gs-emu-gpsp-standalone_1_armhf.deb", "packages/gs-app-2048_1_armhf.deb", "sources/gpsp-0cc75527568f.tar.xz",
-              "sources/gpsp-standalone-20f464bba5c5.tar.xz", "packages/gs-games_1_all.deb", "packages/gs-games-extra_1_all.deb"):
+              "sources/gpsp-standalone-20f464bba5c5.tar.xz", "packages/gs-games_1_all.deb", "packages/gs-games-extra_1_all.deb",
+              "packages/gs-extra-vb_1_all.deb", "packages/gs-extra-id_1_all.deb", "packages/gs-extra-lowres-nx_1_armhf.deb"):
         (tmp_path / f).write_text("x")
-    a = plan.assets(tmp_path, ["kernel", "gpsp", "gpsp-standalone", "2048", "gs-games"])
+    a = plan.assets(tmp_path, ["kernel", "gpsp", "gpsp-standalone", "2048", "gs-games", "gs-extras", "lowres-nx"])
+    assert a["gs-extras"] == ["gs-extra-id_1_all.deb", "gs-extra-vb_1_all.deb"] and a["lowres-nx"] == ["gs-extra-lowres-nx_1_armhf.deb"]
     assert a["gs-games"] == ["gs-games_1_all.deb"]
     assert a["kernel"] == ["gs-kernel-6.18-gs15_6_armhf.deb", "gs-kernel_6_armhf.deb"]
     assert a["gpsp"] == ["gpsp-0cc75527568f.tar.xz", "gs-emu-gpsp_1_armhf.deb"]
@@ -199,6 +215,14 @@ def test_promoting_publishes_to_stable():
 def test_our_packages_are_not_built_as_emulators():
     w, _ = workflow("build.yml")
     assert 'startswith("gs-")' in run_text(w["jobs"]["plan"])
+
+
+def test_the_extras_are_published():
+    w, _ = workflow("build.yml")
+    upload = next(s for s in w["jobs"]["emulators"]["steps"] if "upload-artifact" in s.get("uses", ""))
+    assert "os/out/packages/gs-extra-${{ matrix.name }}_*.deb" in upload["with"]["path"].splitlines()
+    fresh = next(s["run"] for s in w["jobs"]["release"]["steps"] if "mkdir -p fresh" in s.get("run", ""))
+    assert "os/out/packages/gs-extra-*_all.deb" in fresh.split("mkdir -p fresh")[1]
 
 
 def test_unchanged_parts_replace_what_was_just_built():

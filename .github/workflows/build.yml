@@ -89,6 +89,7 @@ jobs:
           path: |
             os/out/packages/gs-emu-${{ matrix.name }}_*.deb
             os/out/packages/gs-app-${{ matrix.name }}_*.deb
+            os/out/packages/gs-extra-${{ matrix.name }}_*.deb
             os/out/sources/${{ matrix.name }}-????????????.tar.xz
           if-no-files-found: error
 
@@ -116,7 +117,7 @@ jobs:
           bash os/build.sh uboot
           bash os/build.sh packages
           mkdir -p fresh && cp os/out/packages/gs-games_*.deb os/out/packages/gs-launcher_*.deb \
-            os/out/packages/gs-base_*.deb os/out/packages/gs-apps_*.deb fresh/
+            os/out/packages/gs-base_*.deb os/out/packages/gs-apps_*.deb os/out/packages/gs-extra-*_all.deb fresh/
       # A version packages.alejandro.md already has must come back byte for byte: what did not change replaces
       # what was just built (our packages) or was never built (the kernel, emulators), from the previous release.
       - name: Parts that did not change, from the previous release

@@ -15,7 +15,9 @@ import json
 import sys
 from pathlib import Path
 
-PACKAGES = {"gs-games": "GAMES_VERSION", "gs-launcher": "LAUNCHER_VERSION", "gs-base": "BASE_VERSION", "gs-apps": "APPS_VERSION"}
+PACKAGES = {"gs-games": "GAMES_VERSION", "gs-launcher": "LAUNCHER_VERSION", "gs-base": "BASE_VERSION", "gs-apps": "APPS_VERSION",
+            "gs-extras": "EXTRAS_VERSION"}         # the small packages gs-extra-<id>, all of them
+TABLES = ("sources.tsv", "apps.tsv", "extras.tsv")
 
 
 def _rows(path, name=None):
@@ -37,9 +39,9 @@ def inputs(src):
     out = {"kernel": _hash([("versions", "\n".join(l for l in versions if l.startswith("KERNEL_")).encode())])}
     for package, key in PACKAGES.items():
         out[package] = _hash([("version", "\n".join(l for l in versions if l.startswith(key + "=")).encode())])
-    for table in ("sources.tsv", "apps.tsv"):
+    for table in TABLES:
         for name in sorted({l.split("\t")[0] for l in _rows(e / table)}):
-            out[name] = _hash([("rows", "\n".join(_rows(e / "sources.tsv", name) + _rows(e / "apps.tsv", name)).encode()),
+            out[name] = _hash([("rows", "\n".join(r for t in TABLES for r in _rows(e / t, name)).encode()),
                                ("revision", "\n".join(_rows(e / "revisions.tsv", name)).encode())])
     return out
 
@@ -69,10 +71,12 @@ def assets(out, parts):
         if p == "kernel":                               # with the archive of our changes it was built from
             mine = [d for d in debs if re.match(r"gs-kernel(-[^_]+)?_", d)]
             mine += [s for s in srcs if s.startswith("gs-kernel-changes-")]
+        elif p == "gs-extras":                          # those that we compile are armhf, and parts of their own
+            mine = [d for d in debs if re.fullmatch(r"gs-extra-.+_all\.deb", d)]
         elif p in PACKAGES:
             mine = [d for d in debs if d.startswith(p + "_")]
         else:
-            mine = [d for d in debs if re.match(r"gs-(emu|app)-%s_" % re.escape(p), d)]
+            mine = [d for d in debs if re.match(r"gs-(emu|app|extra)-%s_" % re.escape(p), d)]
             mine += [s for s in srcs if re.fullmatch(r"%s-[0-9a-f]{12}\.tar\.xz" % re.escape(p), s)]
         found[p] = sorted(mine)
     return found

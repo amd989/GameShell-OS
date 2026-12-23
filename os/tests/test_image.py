@@ -213,3 +213,9 @@ def test_our_dpkg_settings_are_in_place_as_soon_as_they_are_unpacked(root):
     """Not a settings file: one waits as .dpkg-new until gs-base is set up, and gs-base waits for love, which needs it."""
     assert "/etc/dpkg/dpkg.cfg.d/gameshell" not in cat(root, "/var/lib/dpkg/info/gs-base.conffiles")
     assert "path-include=/usr/share/man/man6" in cat(root, "/etc/dpkg/dpkg.cfg.d/gameshell")
+
+
+def test_no_extra_is_on_the_card(root):
+    """They are added from Settings > Extras, by who wants them."""
+    assert "Package: gs-extra-" not in cat(root, "/var/lib/dpkg/status")
+    assert "extras" not in ls(root, "/usr/share/gameshell")
