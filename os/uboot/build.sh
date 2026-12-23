@@ -30,6 +30,7 @@ done
 [ $miss = 0 ] || exit 1
 $M > $T/uboot.log 2>&1 || { grep -nE 'rror' $T/uboot.log | head -30; exit 1; }
 cp u-boot-sunxi-with-spl.bin /out/uboot/; cp .config /out/uboot/config
-mkimage -A arm -O linux -T script -C none -d /src/uboot/boot.cmd /out/uboot/boot.scr >/dev/null
+# a fixed time in its header: gs-base carries the script, and a package may only change together with its version
+SOURCE_DATE_EPOCH=1798000000 mkimage -A arm -O linux -T script -C none -d /src/uboot/boot.cmd /out/uboot/boot.scr >/dev/null
 grep -E '^(kernel|fdt)_addr_r|kernel_addr_r' include/env_default.h .config 2>/dev/null | head -3 || true
 strings u-boot-sunxi-with-spl.bin | grep -m1 '^U-Boot SPL'; strings u-boot-sunxi-with-spl.bin | grep -E '^(kernel_addr_r|fdt_addr_r)=' ; ls -la /out/uboot

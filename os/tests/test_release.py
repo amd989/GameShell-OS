@@ -404,3 +404,9 @@ def test_the_emulators_are_tested_where_they_are_there():
     # their tests need the built emulators: not before the build, but always before publishing
     assert "--ignore /src/tests/test_emulators.py" in run_text({"steps": steps("test")})
     assert "--ignore" not in run_text({"steps": steps("release")})
+
+
+def test_gs_base_is_the_same_in_every_build():
+    """The boot script carried the time of its build, so gs-base "changed" without a change and build 6 stopped."""
+    assert re.search(r"^SOURCE_DATE_EPOCH=\d+ mkimage ", (SRC / "uboot/build.sh").read_text(), re.M)
+    assert re.search(r"find etc -type f .*\| LC_ALL=C sort \|", (SRC / "base/build.sh").read_text())
