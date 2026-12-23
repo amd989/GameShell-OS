@@ -31,6 +31,23 @@ def test_0_5s_own_path_leads_to_the_same_place(tmp_path):
         assert save_dir(entry("MGBA"), game, tmp_path / "data/games", S) == S / "MGBA/RPG"
 
 
+def test_saves_follow_the_other_folders(tmp_path):
+    """D.E.O.T.'s folder GBA: another save than a game of the same name in MGBA has."""
+    put(tmp_path / "data/games/GBA/RPG/a.gba", b"")
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home/games").symlink_to(tmp_path / "data/games")
+    for games in ("data/games", "home/games"):
+        assert save_dir(entry("MGBA"), tmp_path / games / "GBA/RPG/a.gba", tmp_path / "data/games", S) == S / "GBA/RPG"
+    assert save_dir(entry("SFC9X"), tmp_path / "data/games/GBA/RPG/a.gba", tmp_path / "data/games", S) == S / "SFC9X"
+
+
+def test_deots_save_beside_the_game_is_brought_over(tmp_path):
+    game = put(tmp_path / "games/GBA/a.gba", b"game")
+    put(tmp_path / "games/GBA/a.srm", b"hero")
+    where = save_dir(entry("GPSP"), game, tmp_path / "games", tmp_path / "saves")
+    assert bring_over(game, where) == [tmp_path / "saves/GBA/a.srm"]
+
+
 def test_a_game_from_elsewhere_still_has_a_place():
     assert save_dir(entry("SFC9X"), Path("/tmp/a.zip"), G, S) == S / "SFC9X"
 

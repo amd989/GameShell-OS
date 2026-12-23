@@ -2,15 +2,14 @@
 import os
 import shutil
 
+from gsgames.systems import belongs
+
 PART = ".gs-part"                       # a copy that is not finished
 
 
 def save_dir(e, game, games, saves):
-    try:                                # /home/cpi/games, as on 0.5, is a link to the games part
-        sub = game.parent.resolve().relative_to((games / e.folder).resolve())
-    except ValueError:                  # a game from somewhere else
-        sub = ""
-    return saves / e.folder / sub
+    folder, sub = belongs(e, game, games)
+    return saves / folder / sub
 
 
 def _copy(old, new):

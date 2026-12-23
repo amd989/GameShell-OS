@@ -4,16 +4,17 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from gsgames.systems import belongs, locate
+
 NOT_GAMES = ("mame2003-plus",)          # MAME's own notes, which 0.5 kept next to its games
 
 
 def listing(e, games, sub=""):
-    """(folders, games), by name. A missing folder is an empty one."""
-    if ".." in sub.split("/") or sub.startswith("/"):
-        raise ValueError(sub)
-    folders, found = [], []
+    """(folders, games), by name. A missing folder is an empty one. The entry's other folders come first, as ":GBA"."""
+    where, folders, found = locate(e, games, sub), [], []
+    others = [":" + f for f in e.also if (games / f).is_dir()] if not sub else []
     try:
-        with os.scandir(games / e.folder / sub) as all_of_them:
+        with os.scandir(where) as all_of_them:
             for p in all_of_them:
                 if p.name.startswith("."):
                     continue
@@ -26,7 +27,7 @@ def listing(e, games, sub=""):
     except OSError as x:                # not there, or damaged: the other systems are still shown
         if not isinstance(x, FileNotFoundError):
             print("%s: %s" % (e.folder, x), file=sys.stderr)
-    return sorted(folders, key=str.casefold), sorted(found, key=str.casefold)
+    return others + sorted(folders, key=str.casefold), sorted(found, key=str.casefold)
 
 
 def count(e, games, sub=""):
@@ -63,8 +64,8 @@ def extras(folder):
 
 
 def trash(e, game, games):
-    """Moves a game into .Trash in the folder of its entry, where a PC can bring it back. Returns its new place."""
-    folder = games / e.folder / ".Trash"
+    """Moves a game into .Trash in its system's folder, where a PC can bring it back. Returns its new place."""
+    folder = games / belongs(e, game, games)[0] / ".Trash"
     folder.mkdir(exist_ok=True)
     new, n = folder / game.name, 1
     while new.exists():

@@ -117,6 +117,31 @@ def test_delete_on_a_card_that_can_only_be_read(app, page, monkeypatch):
 
 
 # ---- beside a game
+# ---- the folders of D.E.O.T. V2
+def test_the_same_name_in_two_folders_is_two_games(app):
+    gba = app.folder.parent / "GBA"
+    gba.mkdir()
+    (gba / "Alpha.gba").write_bytes(b"theirs"), (gba / "Zelo.gba").write_bytes(b"x")
+    games.open(app, entry("MGBA"))
+    page = app.page
+    assert names(page)[:3] == ["GBA", "Puzzle", "Alpha.gba"]            # called as the folder
+    app.press(A)
+    assert app.page.title == "GBA" and names(app.page) == ["Alpha.gba", "Zelo.gba"]
+    app.press(A)
+    assert app.played[-1] == ("MGBA", gba / "Alpha.gba")
+    app.press(SELECT)                                                   # a favourite of this one only
+    app.wait(1)
+    assert names(app.page) == ["Zelo.gba"]
+    app.press(B)
+    assert "Alpha.gba" in names(app.page)
+    app.press(RIGHT, A)
+    assert app.played[-1] == ("MGBA", gba / "Alpha.gba")
+    app.press(Y)
+    app.wait(1)
+    app.press(LEFT, A, Y, A)
+    assert not (gba / "Alpha.gba").exists() and (gba / ".Trash/Alpha.gba").exists() and (app.folder / "Alpha.gba").exists()
+
+
 def test_alias_and_picture(app, page):
     (app.folder / "Alpha.alias").write_text("The First One")
     pygame.image.save(pygame.Surface((400, 300)), str(app.folder / "Alpha.png"))

@@ -3,7 +3,7 @@ import threading
 
 import pygame
 
-from gsgames import play, scan
+from gsgames import play, scan, systems
 from gslauncher.page import BACK, HEIGHT, ListPage, Row
 
 SYS = "sys.py/gameshell/icons/sys.png"
@@ -35,9 +35,9 @@ class Games(ListPage):
         self.picture, self.resting, self.job = None, (None, 0.0), None
 
     # ---- what is shown
-    @property
-    def folder(self):
-        return self.app.data / "games" / self.entry.folder
+    def where(self, name):
+        """The file or folder that a name of this entry stands for."""
+        return systems.locate(self.entry, self.app.data / "games", name)
 
     def enter(self):
         wrong = self.app.card()
@@ -54,7 +54,7 @@ class Games(ListPage):
         return Row(x.alias or name.rpartition("/")[2], icon=(SYS, 1), raw=True, data=(name, x.picture), do=lambda: self._play(name))
 
     def _play(self, name):
-        self.app.play(lambda: play.play(self.entry, self.folder / name, self.app.user, self.app.data))
+        self.app.play(lambda: play.play(self.entry, self.where(name), self.app.user, self.app.data))
 
     @property
     def chosen(self):
@@ -96,17 +96,17 @@ class Folder(Games):
     hints = {"nav": "Nav", "y": "Del", "x": "Scan", "b": "Back", "a": "Run", "select": "AddFav"}
 
     def __init__(self, entry, sub=""):
-        super().__init__(entry, sub.rpartition("/")[2])
+        super().__init__(entry, sub.rpartition("/")[2].removeprefix(":"))
         self.sub = sub
 
     def find(self):
         app, sub = self.app, self.sub + "/" if self.sub else ""
         folders, games = scan.listing(self.entry, app.data / "games", self.sub)
-        extras = scan.extras(self.folder / self.sub)
+        extras = scan.extras(self.where(self.sub))
         if not folders and not games:
             self.empty = app.tr("No games here yet. Copy them to the folder games/%s on the GAMES drive. Their names end in: %s") % (
                 self.entry.folder, " ".join(self.entry.types))
-        return ([Row(f, icon=(SYS, 0), raw=True, data=(sub + f, None), do=lambda f=f: app.push(Folder(self.entry, sub + f))) for f in folders]
+        return ([Row(f.removeprefix(":"), icon=(SYS, 0), raw=True, data=(sub + f, None), do=lambda f=f: app.push(Folder(self.entry, sub + f))) for f in folders]
                 + [self.game(sub + g, extras) for g in games if not app.favourites.has(self.entry.name, sub + g)])
 
     def key(self, name):
@@ -119,7 +119,7 @@ class Folder(Games):
             self.app.say("ADdFavList", 0.6)
             self._gone()
         elif name == "y" and self.chosen:
-            game = self.folder / self.chosen
+            game = self.where(self.chosen)
             self.app.ask("ConfirmDeleteQ", "Yes", lambda: self._delete(game), title="DeleteConfirm")
         else:
             super().key(name)
@@ -147,9 +147,9 @@ class Favourite(Games):
         rows, extras = [], {}
         for name in self.app.favourites.list(self.entry.name):
             folder = name.rpartition("/")[0]
-            if (self.folder / name).is_file():
+            if self.where(name).is_file():
                 if folder not in extras:
-                    extras[folder] = scan.extras(self.folder / folder)
+                    extras[folder] = scan.extras(self.where(folder))
                 rows.append(self.game(name, extras[folder]))
         if not rows:
             self.empty = "No favourites yet. Choose a game and press Select."

@@ -20,7 +20,7 @@ from pathlib import Path
 
 from gsgames import settings
 from gsgames.scan import count, listing
-from gsgames.systems import ENTRIES, Entry
+from gsgames.systems import ENTRIES, Entry, locate
 
 NAMES = {b"\x1b[A": "up", b"\x1b[B": "down", b"\x1b[C": "right", b"\x1b[D": "left", b"\x1b[1~": "home", b"\x1b[4~": "end",
          b"\x1b[5~": "pageup", b"\x1b[6~": "pagedown", b"\x1b": "escape", b"\r": "enter", b"\n": "enter", b" ": "space",
@@ -79,8 +79,8 @@ class Model:
                           ("Update", "", Action("update")), ("Hardware test", "", Action("test")), ("Switch off", "", Action("off"))]
         else:
             folders, games = listing(self.entry, self.games, self.sub)
-            top = self.games / self.entry.folder / self.sub
-            self.rows = [(f + "/", "", f) for f in folders] + [(g, "", Action("play", self.entry, top / g)) for g in games]
+            top = locate(self.entry, self.games, self.sub)
+            self.rows = [(f.removeprefix(":") + "/", "", f) for f in folders] + [(g, "", Action("play", self.entry, top / g)) for g in games]
 
     def tick(self):
         self.title = self.ask_title()
@@ -130,7 +130,7 @@ class Model:
 
     def lines(self, height, width):
         """The whole screen. The chosen line starts with ">"."""
-        title = self.title if self.entry is None else "/".join(filter(None, (self.entry.name, self.sub)))
+        title = self.title if self.entry is None else "/".join(filter(None, (self.entry.name, self.sub.removeprefix(":"))))
         head = [fit(title, width)] + textwrap.wrap("Card: " + self.trouble if self.trouble else "", width) + [""]
         self.page = max(1, height - len(head))
         if self.message or not self.rows:

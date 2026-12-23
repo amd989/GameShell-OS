@@ -65,6 +65,14 @@ def test_subfolder_and_back(m, tmp_path):
     assert m.key("escape") is None and "MGBA" in chosen(m)      # nothing further back
 
 
+def test_the_other_folders_of_a_system(m, tmp_path):
+    files(tmp_path / "games/GBA", "z.gba")
+    go(m, "MGBA"); m.key("j")
+    assert m.lines(30, 53)[2][2:].strip() == "GBA/"
+    m.key("j")
+    assert m.lines(30, 53)[0].startswith("MGBA/GBA") and m.key("j").path == tmp_path / "games/GBA/z.gba"
+
+
 def test_place_is_kept_after_a_game(m):
     go(m, "SFC9X"); m.key("j"); go(m, "game 41")
     before = m.lines(30, 53)
