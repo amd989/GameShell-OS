@@ -113,9 +113,9 @@ original D.E.O.T. edition: included only if we find a license, otherwise the use
 - **Sleep:** an entry in Home and in Power off. A setting chooses what the power button does: shut down (the default, as
   on 0.5) or sleep. Sleep may use noticeable power, since this kernel offers only light sleep on this board; how long
   a battery lasts asleep can only be measured once there is one.
-- **Speed:** normal (1008 MHz), 1200 and 1400 MHz. Off by default, with a warning: the kernel lists nothing above
-  1008 MHz for this chip, so higher speeds and voltages are D.E.O.T.'s experience, not the maker's word. Temperature
-  control always stays on. If the device does not come up at a raised speed, the next boot is at normal speed.
+- **Speed:** normal (1008 MHz), 1200 and 1400 MHz. Off by default, with a warning and a test before it is used.
+  Temperature control always stays on, and every start is at normal speed. (Corrected 2026-12-23: the kernel does list
+  1200 MHz, for other boards with this chip. See `2026-12-23-stage-6-speed-design.md`.)
 - **Game buttons:** 0.5 style (MENU quits) or D.E.O.T. style (MENU opens RetroArch's menu, Shift+MENU twice quits).
 - **RetroArch:** nicer menu, shaders, filters and on-screen assets installed; "Restore RetroArch settings" when a change
   broke it.
