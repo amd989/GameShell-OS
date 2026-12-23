@@ -54,6 +54,56 @@ ends any game. Shift+Start and Shift+Select change the volume.
 Pictures for games: `<name of the game>.png` or `.jpg` beside it. Deleted games go to the `.Trash` folder of their
 system until you empty it.
 
+## Coming from D.E.O.T.
+
+D.E.O.T. V2 added emulators and programs to 0.5. They are not on a GameShell OS card, but you can bring them back.
+
+1. Copy your old `games` folder onto `GAMES` as it is, with the saves in it. D.E.O.T. put some games into folders of its
+   own (`GBA`, `GB`, `GBC`, `MegaDrive`): they show up in MGBA, GPSP, gpSP+ and PicoDrive+, at the top of the list.
+2. Open Settings, Extras, with Wi-Fi on. A adds what you miss, after saying how large the download is; Y removes it
+   again, and your games and saves stay. "Add everything from D.E.O.T." adds all of it. The new entry is in the menu at
+   once.
+
+| In Extras | Where it is then | Put games into |
+| --- | --- | --- |
+| ScummVM | Retro Games, SCUMMVM | `games/SCUMMVM`, one folder for each game |
+| Heretic, Hexen, Strife | Retro Games, id | `games/id` |
+| WonderSwan | Retro Games, Wswan | `games/WSWAN` |
+| Virtual Boy (slow) | Retro Games, Virtual Boy | `games/VB` |
+| PlayStation (RetroArch) | Retro Games, PCSX | `games/PCSX`, the same as Pcsx+ |
+| Nintendo DS | Retro Games, Drastic+ | `games/NDS` |
+| LowRes NX | Home, LowResNX | `games/LowResNX` |
+
+**ScummVM.** Games in `games/SCUMMVM` are added to ScummVM's own list when it opens; a new game takes a moment the first
+time. The D-pad moves the pointer, A is the left mouse button and B the right one. In the list, press A twice on a name
+to start it, or choose it and click Start. In a game START opens ScummVM's menu (save, load, return to the list) and a
+short press of MENU skips a scene. Holding MENU ends it all. In a few games A does not click, because ScummVM gives them
+no key for it: Rise of the Dragon and the other Dynamix games, Eye of the Beholder and Grim Fandango.
+
+**Heretic, Hexen, Strife.** The file has to be called `heretic`, `hexen` or `strife` with `.wad` at the end;
+`hexdd.wad` needs `hexen.wad` beside it, and Strife takes its speech from `voices.wad`. MENU opens the game's menu,
+holding it ends the game.
+
+| Button | Heretic | Hexen and Strife |
+| --- | --- | --- |
+| A | fire | fire |
+| B | open, use | open, use |
+| X (held) | step sideways | step sideways |
+| Y | run | jump (you always run) |
+| SELECT | map | map |
+| START | use the chosen item | use the chosen item |
+| Shift+X, Shift+Y | item to the left, to the right | item to the left, to the right |
+| Shift+A, Shift+B | weapon before, next | Hexen: weapon before, next. Strife: next weapon, drop the item |
+
+**Nintendo DS.** DraStic is a program you buy, so it cannot be included or downloaded here. Copy your own `drastic`
+folder, all of it, to `games/NDS/drastic`. Nobody has tried it on GameShell OS yet: please tell whether it works.
+
+**LowRes NX** ends as soon as MENU is pressed, not only when it is held.
+
+Not brought back: FinalBurn Neo, whose license does not fit this project for now (arcade games play in MAME, or bring
+your own core to `apps/emulators`); Fceux+ and Ohboy+, whose games NESTOPIA and MGBA play; SamplerBox and BatMon; and
+Mail, Manual and Operation, which came in Chinese only (your own copies in `apps/Menu` still show up).
+
 ## Themes
 
 Themes made for 0.5 work here. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on
@@ -96,7 +146,7 @@ GameShells: `bcm43438a0.hcd`) and keep it there.
 - Saves live in `saves` beside `games`; they are found and moved there when a game starts. PocketSNES, PCSX and
   mupen64 kept theirs elsewhere on 0.5: copy those by hand (`README.txt` on `GAMESHELL` says from where). Saved states
   of 0.5 do not load.
-- New: `Add games here`, updates from Settings, the wide menu and the sound on a TV, PICO-8 with A and B set.
+- New: `Add games here`, updates from Settings, what D.E.O.T. had in Settings, Extras, the wide menu and the sound on a TV, PICO-8 with A and B set.
 - Left out: Bean, the GPU driver switch (one driver works) and LauncherGo (no license to pass it on).
 
 ## Licenses

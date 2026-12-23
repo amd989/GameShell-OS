@@ -65,7 +65,7 @@ Extras
   LowRes NX                   Add
 ```
 
-- A on a row that is not added asks "Add ScummVM? Download: 115 MB", then shows the progress screen that updates have.
+- A on a row that is not added asks "Add ScummVM? Download: 107 MB", then shows the progress screen that updates have.
 - Y on an added row asks "Remove ScummVM? Your games and saves stay."
 - "Add everything from D.E.O.T." shows the total download. When everything is added, the row is gone.
 - Without Wi-Fi, too little battery, or too little room: the messages updates give today, and nothing changes. The room
@@ -83,7 +83,7 @@ and theirs again after it is removed.
 
 | Extra | Comes from | Games go in `games/` | Files | Notes |
 | --- | --- | --- | --- | --- |
-| ScummVM | Debian `scummvm` | `SCUMMVM`, one folder for each game | folders | about 115 MB to download, the largest |
+| ScummVM | Debian `scummvm` | `SCUMMVM`, one folder for each game | folders | 107 MB to download, the largest |
 | id | Debian `chocolate-doom`, already on the card | `id` | wad | Heretic, Hexen, Strife |
 | Wswan | Debian `libretro-beetle-wswan` | `WSWAN` | ws wsc zip 7z | D.E.O.T. used the same core |
 | Virtual Boy | Debian `libretro-beetle-vb` | `VB` | vb vboy zip 7z | D.E.O.T. itself said it "runs TERRIBLY" |

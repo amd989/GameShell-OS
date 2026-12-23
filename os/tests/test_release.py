@@ -239,7 +239,7 @@ def test_unchanged_parts_replace_what_was_just_built():
 import re                                                       # noqa: E402
 
 DOCS = Path("/docs")
-GUIDE = ["Write the card", "First start", "Add games", "BIOS files", "Updates", "Testing builds", "SSH", "Bluetooth",
+GUIDE = ["Write the card", "First start", "Add games", "Coming from D.E.O.T.", "BIOS files", "Updates", "Testing builds", "SSH", "Bluetooth",
          "What differs from 0.5", "Licenses"]
 
 

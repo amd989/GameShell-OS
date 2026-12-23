@@ -8,6 +8,7 @@ Needs only Docker, on Linux or on Windows with Git Bash.
 
     os/build.sh all       # everything; the card image ends up in os/out/
     os/build.sh test      # the checks; those that need a build that is not there are skipped
+    os/build.sh extras-check   # after "image": adds and removes every extra (Settings, Extras) on a copy of that system
 
 `os/build.sh image` keeps what comes from Debian in the Docker volume, with the packages it downloaded, and makes it again only
 when Debian's lists, that part of `image/build.sh` or what our packages need from Debian change: then a card takes about a
@@ -21,6 +22,7 @@ minute instead of six. `GS_VOLUME=<name> os/build.sh ...` works in another volum
 | `games/` | finds, starts and ends games, as the package `gs-games`; its plain list appears when the launcher cannot run |
 | `launcher/` | the menu (`gslauncher`) and its helper with the rights of root (`gshelper`), as the package `gs-launcher` |
 | `emulators/` | builds the emulators Debian does not have, each as a package `gs-emu-<name>`; who made them: `docs/os/licenses.md` |
+| `extras/` | the small packages of Settings, Extras (what D.E.O.T. had; the table is `games/gsgames/extras.py`), and `check.sh`, which tries them all |
 | `image/` | puts it all on a card |
 | `probes/` | experiments and measurements run on the device by hand |
 | `tests/` | run in a container, without a GameShell |
@@ -32,7 +34,7 @@ The launcher's pages are compared with approved pictures in `tests/pictures/`. A
 `touch os/out/pictures/.new`, run the tests, look at the new ones in `os/out/pictures/`, copy them over, remove `.new`.
 New sentences go into `00_English.ini` with `tests/sync_words.py`.
 
-One emulator: `os/build.sh emulators <name>`. Its source is pinned in `emulators/sources.tsv`, how it is built is in
+One emulator: `os/build.sh emulators <name>`. Its source is pinned in `emulators/sources.tsv` (the two extras we build: `extras.tsv`), how it is built is in
 `emulators/recipes/`, what we changed is in `emulators/patches/`.
 
 Versions and checksums of everything that is downloaded are in `versions.env`.

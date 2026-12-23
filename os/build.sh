@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds GameShell OS. Needs only Docker (Linux, or Windows with Git Bash).
-#   os/build.sh test|kernel|uboot|emulators [name...]|packages|image|repo|all
+#   os/build.sh test|kernel|uboot|emulators [name...]|packages|image|extras-check|repo|all
 # Results: os/out/
 set -e
 cd "$(dirname "$0")"
@@ -32,10 +32,11 @@ target() {
 	uboot)    run -- sh /src/uboot/build.sh ;;
 	packages) run -- sh -c 'sh /src/games/build.sh && sh /src/launcher/build.sh && sh /src/base/build.sh && sh /src/apps/build.sh && sh /src/extras/build.sh && sh /src/release/package.sh' ;;
 	image)    run --privileged -- sh /src/image/build.sh ;;
+	extras-check) run --privileged -- sh /src/extras/check.sh ;;
 	repo)     run -- sh /src/repo.sh ;;
 	sources)  run -- sh /src/release/sources.sh ;;
 	all)      for t in kernel uboot emulators packages image; do target $t; done ;;
-	*) echo "usage: $0 test|kernel|uboot|emulators|packages|image|repo|all" >&2; exit 2 ;;
+	*) echo "usage: $0 test|kernel|uboot|emulators|packages|image|extras-check|repo|all" >&2; exit 2 ;;
 	esac
 }
 tools
