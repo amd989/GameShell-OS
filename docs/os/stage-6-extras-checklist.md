@@ -4,6 +4,8 @@ For the owner, with the buttons, about ten minutes. Everything else was tried ov
 [the decisions](stage-6-extras-decisions.md#measured-on-the-gameshell). Here is what that cannot tell: how it feels and
 how it sounds. All seven extras and the free test games are on the GameShell. Turn the sound up for this.
 
+**Done by the owner on 2026-12-23: "All good".**
+
 | Retro Games | | Yes / no |
 | --- | --- | --- |
 | SCUMMVM | A twice on Beneath a Steel Sky. The pointer: quick enough, and easy to put on something? | |
