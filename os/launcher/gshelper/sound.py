@@ -153,10 +153,15 @@ class Sound:
     # ---- the player
     @command("output", to=Int(1, 1 << 30))
     async def output(self, to):
-        if to not in [o["id"] for o in self.outputs()]:
+        found = dict(self._sinks())
+        if to not in found:
             raise Refused("That output is not there any more.")
-        await self.run("wpctl", "set-default", str(to))
+        await self._choose(found[to]["node.name"])
         return to
+
+    async def _choose(self, name):
+        """What wpctl set-default does. Its own says "Node not found" for every output on 32-bit ARM (0.5.8)."""
+        await self.run("pw-metadata", "0", "default.configured.audio.sink", json.dumps({"name": name}), "Spa:String:JSON")
 
     def handles(self):
         """Is the volume of the output in use PipeWire's, not the chip's?"""

@@ -103,10 +103,15 @@ def test_the_title_bar_shows_the_level_of_the_output_in_use(snd):
     assert snd.told[-1] == {"event": "output", "id": 90, "kind": "bluetooth", "name": "KAKAO FRIENDS", "level": snd.active()["level"]}
 
 
+def choose(name):
+    """Not wpctl set-default: on 32-bit ARM, WirePlumber 0.5.8's answers "Node not found" for every output."""
+    return ("pw-metadata", "0", "default.configured.audio.sink", json.dumps({"name": name}), "Spa:String:JSON")
+
+
 def test_choosing_an_output_moves_what_plays(snd):
     snd.feed([headset()])
     do(snd.output(90))
-    assert snd.run[-1] == ("wpctl", "set-default", "90")
+    assert snd.run[-1] == choose(BT_NAME)
     with pytest.raises(Exception):
         do(snd.output(12345))
 
