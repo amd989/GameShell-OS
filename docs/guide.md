@@ -96,9 +96,8 @@ GameShells: `bcm43438a0.hcd`) and keep it there.
 - Saves live in `saves` beside `games`; they are found and moved there when a game starts. PocketSNES, PCSX and
   mupen64 kept theirs elsewhere on 0.5: copy those by hand (`README.txt` on `GAMESHELL` says from where). Saved states
   of 0.5 do not load.
-- New: `Add games here`, updates from Settings, the wide menu on a TV, PICO-8 with A and B set.
+- New: `Add games here`, updates from Settings, the wide menu and the sound on a TV, PICO-8 with A and B set.
 - Left out: Bean, the GPU driver switch (one driver works) and LauncherGo (no license to pass it on).
-- Not yet: sound over HDMI. On a TV the sound comes from the speaker or the headphones.
 
 ## Licenses
 

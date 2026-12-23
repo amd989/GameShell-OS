@@ -44,7 +44,25 @@ Owner's GameShell on the owner's monitor, 16 December 2026. Kernel gs14 (a trial
 
 Every program above ended on MENU held and Home came back (`tv-round.sh`: press.py, grab.py, pw-top).
 
-## Sound over HDMI: tried, set aside
+## Sound over HDMI: solved on 2026-12-22
+
+The three pins to the HDMI chip (PB4 sync, PB5 bit clock, PB6 data) can be driven by the sound chip's second port (AIF2)
+or by the processor's own I2S0. The first trial, below, used AIF2 and stayed silent; why was never found. I2S0 works, and
+needs nothing from the speaker's card. Monitor: ASUS PA279, with speakers; the owner heard it ("Sounded clean").
+
+- `sun8i-r16-clockworkpi-cpi3-hdmi.dts` has the I2S0 port, which mainline's A33 tree lacks, and a second card, `HDMI`
+  (`simple-audio-card`). No other driver was needed. The Speaker Switch stays.
+- 32 clocks for each sample, for 16 and 24 bits alike. PipeWire plays S24_LE at 48 kHz.
+- The unmeasurable CTS count (ffffff) is there with working sound too, so it says nothing. The overflow flag comes once
+  when playing starts; cleared, it stays away.
+- Kernel patch 0009 (gs16) sends the audio infoframe. The monitor plays without it; a TV may need it.
+- PipeWire 1.4.2 answers "ok" to a volume for an output where nothing has played yet, and forgets it: the first game
+  would be at 100 percent. The helper plays half a second of silence there first.
+- `wpctl set-default` (WirePlumber 0.5.8, armhf) says "Node not found" for every output, so choosing an output by hand
+  cannot have worked in build 5, a Bluetooth headset included. The helper now writes `default.configured.audio.sink`
+  with `pw-metadata`.
+
+### The first trial (2026-12-16)
 
 ClockworkPi's kernel had no driver for the HDMI chip's audio. The chip's audio input is wired to the codec's second
 interface (AIF2: PB4 sync, PB5 bit clock, PB6 data).
@@ -61,5 +79,3 @@ The trial (kept in the workspace, not in the tree): a codec-to-codec link from A
 - Tried by hand without a change: an audio infoframe (mainline added one in May 2026), AIF2 at 64 fs, seven settings of
   0x58 (clock and oversampling), the chip's CRCLK.
 - With the trial's card the "Speaker Switch" control is gone on the TV, so the trial is not shipped.
-- Next ideas: the upstream fixes to the HDMI chip's audio; how ClockworkPi's 5.15 kernel fed it, if it did; whether AIF2
-  really drives PB4..PB6 (the port's data register cannot show pins in a peripheral function).

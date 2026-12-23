@@ -9,6 +9,9 @@ pixel look.
 1. **HDMI sound is set aside** (owner, 2026-12-16: "Menu and games first"). The trial reached every part of the path
    without an error but no sound came out; it is kept in the workspace, not in the tree. *On a TV the sound still comes
    from the GameShell's own speaker or its headphone jack.*
+   **Solved on 2026-12-22**, after build 5 (see the findings). A start on a TV plays there, also when the speaker was once
+   chosen by hand; a speaker chosen on the TV stays until the next start. A Bluetooth headset comes before the TV. HDMI
+   has a volume of its own, step 6 of 9 at first. *Without PipeWire, games still play from the speaker.*
 2. **The wide pixel menu** (owner's choice, then "Looks good" on the monitor): on a TV the menu keeps the GameShell's
    240 lines and is as wide as the screen at that size, 426x240 on 16:9, shown 3 times by the display engine. Home shows
    four icons; bars and lists use the whole width. *A page drawn for 320 (About, the music player, the knobs and the
