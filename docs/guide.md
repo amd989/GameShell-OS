@@ -107,6 +107,30 @@ Not brought back: FinalBurn Neo, whose license does not fit this project for now
 your own core to `apps/emulators`); Fceux+ and Ohboy+, whose games NESTOPIA and MGBA play; SamplerBox and BatMon; and
 Mail, Manual and Operation, which came in Chinese only (your own copies in `apps/Menu` still show up).
 
+## Speed
+
+The processor runs at 1008 MHz. Settings, Speed can raise that to 1200 or 1400 MHz, for games that are a little too slow.
+Choose a speed and answer Yes: the GameShell tests itself, for 1 minute at 1200 MHz and 3 minutes at 1400 MHz, and uses the
+speed when it passes. "1008 MHz (normal)" switches it off again. No restart is needed.
+
+**This is overclocking, and it is at your own risk, as on any other device.** Games can crash, a save can be lost, the
+GameShell can freeze. The chip gets warmer and may wear out sooner, and a battery lasts less long. No two chips are the
+same. We tried it on one GameShell, and that one has a heatsink. Yours may get warmer, may be slowed down by heat most of
+the time, or may not take a speed at all. If you try it, with or without a heatsink, please
+[tell us how it went](https://github.com/amd989/GameShell-OS/issues).
+
+- **Passing the test is not proof.** If games crash or behave oddly afterwards, go back to normal speed first.
+- "Too warm to finish the test": the GameShell could not stay at that speed for half of the time. Let it cool down, or use
+  a lower speed. Without a heatsink 1400 MHz may always end like this.
+- What the page calls 1400 MHz is 1392 MHz, the nearest step that the chip has.
+- Every start is at normal speed. The chosen one comes on by itself about 40 seconds later, once everything runs.
+- From 70 °C on the raised speeds are taken back step by step, and from 75 °C on also the normal one, as always.
+- If the GameShell freezes, it starts again by itself after about 16 seconds, at normal speed, and asks whether you want
+  to use the raised speed again. If you pull the power or the battery while it runs faster, it asks the same: it cannot
+  tell the two apart. Switching off with the power button is fine.
+- Updates from the menu and `gs-update` always run at normal speed. If you use `apt` yourself over SSH, choose normal
+  speed before.
+
 ## Themes
 
 Themes made for 0.5 work here. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on

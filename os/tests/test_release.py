@@ -239,13 +239,19 @@ def test_unchanged_parts_replace_what_was_just_built():
 import re                                                       # noqa: E402
 
 DOCS = Path("/docs")
-GUIDE = ["Write the card", "First start", "Add games", "Coming from D.E.O.T.", "BIOS files", "Updates", "Testing builds", "SSH", "Bluetooth",
+GUIDE = ["Write the card", "First start", "Add games", "Coming from D.E.O.T.", "Speed", "BIOS files", "Updates", "Testing builds", "SSH", "Bluetooth",
          "What differs from 0.5", "Licenses"]
 
 
 def test_the_guide_has_its_sections():
     headings = re.findall(r"^## (.+)$", (DOCS / "guide.md").read_text(), re.M)
     assert [h for h in headings if h in GUIDE] == GUIDE
+
+
+def test_the_guide_warns_about_overclocking():
+    part = (DOCS / "guide.md").read_text().split("## Speed")[1].split("\n## ")[0]
+    for needed in ("at your own risk", "heatsink", "not proof", "1392", "pull", "apt"):
+        assert needed in part, needed
 
 
 def test_the_guide_says_never_sold():
