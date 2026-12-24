@@ -58,6 +58,21 @@ not in GameShell OS, not in a package and not linked. The player copies their ow
 | pcsx-rearmed (PCSX) | https://github.com/notaz/pcsx_rearmed | `56fef013c5f06ee231ebefafb5897abd047a54ee` (r26) | GPL-2.0 | freely |
 | lowres-nx (LowRes NX) | https://github.com/timoinutilis/lowres-nx | `63d5988f74e1eea2ecd6ea0445a8ce260b0a9822` | zlib. Its example games are left out | freely |
 
+# RetroArch's picture effects
+
+In `gs-games`, unchanged, from https://github.com/libretro/glsl-shaders, commit `69d34290a8bb300764b7fcf4171c820874c6e09a`. The presets (`.glslp`)
+are ours.
+
+| Name in the menu | File | By | License |
+| --- | --- | --- | --- |
+| Sharp | `interpolation/shaders/sharp-bilinear-simple.glsl` | rsn8887, based on TheMaister | public domain |
+| Game Boy Advance colors | `handheld/shaders/color/gba-color.glsl` | hunterk, Pokefan531 | public domain |
+| Game Boy Color colors | `handheld/shaders/color/gbc-color.glsl` | hunterk, Pokefan531 | public domain |
+| LCD grid | `handheld/shaders/zfast_lcd.glsl` | Greg Hogan | GPL-2.0-or-later |
+| LCD lines | `handheld/shaders/lcd1x.glsl` | jdgleaver, from Gigaherz's lcd3x | GPL-2.0-or-later |
+| Scanlines (TV) | `interpolation/shaders/sharp-bilinear-scanlines.glsl` | rsn8887, based on TheMaister | public domain |
+| Old TV (TV) | `crt/shaders/zfast_crt.glsl` | Greg Hogan | GPL-2.0-or-later |
+
 # The launcher's pictures, fonts and translations
 
 | What | From | License |

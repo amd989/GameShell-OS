@@ -8,7 +8,7 @@ cp -r /src/games/files/. $P/
 cp /src/games/gsgames/*.py $P/usr/lib/python3/dist-packages/gsgames/
 find $P -type d -exec chmod 755 {} +; find $P -type f -exec chmod 644 {} +
 chmod 755 $P/usr/bin/*
-echo "GameShell OS list of games and starter, GPL-3.0." > $P/usr/share/doc/gs-games/copyright
+{ echo "GameShell OS list of games and starter, GPL-3.0."; echo "RetroArch's picture effects in /usr/share/gameshell/shaders/shaders: https://github.com/libretro/glsl-shaders,"; echo "commit 69d34290a8bb300764b7fcf4171c820874c6e09a, public domain or GPL-2.0-or-later, as each file says."; } > $P/usr/share/doc/gs-games/copyright
 echo /etc/asound.conf > $P/DEBIAN/conffiles
 # every emulator we build, as listed in emulators/sources.tsv
 OURS=$([ ! -f /src/emulators/sources.tsv ] || awk -F'\t' '!/^#/ && NF && !seen[$1]++ {printf ", gs-emu-%s", $1}' /src/emulators/sources.tsv)
