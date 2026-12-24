@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 HOT, COLD = 95, 10          # °C: outside of this the sensor is broken or the board is in trouble
-CPU_MAX = "1008000"
+NORMAL, FASTER = 1008000, {1200: 1200000, 1400: 1392000}       # kHz; what Settings > Speed offers
 MB = 1 << 20
 
 
@@ -56,9 +56,25 @@ def cooling(s):
     return ("ok", "slows the CPU") if z and list(z.glob("cdev[0-9]*")) else ("bad", "nothing slows the CPU down")
 
 
+def _raised(s):
+    """The speed that the helper says it has switched on (gshelper/speed.py), or None."""
+    try:
+        return FASTER.get(json.loads(s.read("var/lib/gameshell/speed-run.json"))["mhz"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def cpu_max(s):
-    khz = s.read("sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq")
-    return "ok" if khz == CPU_MAX else "bad", "%d MHz" % (int(khz) // 1000) if khz else "unknown"
+    """The limit in use. (cpuinfo_max_freq stays at the highest speed once a raised one was on.)"""
+    khz = s.read("sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq")
+    if not khz:
+        return "bad", "unknown"
+    limit, wanted = int(khz), _raised(s) or NORMAL
+    if limit == wanted:
+        return "ok", "%d MHz" % (limit // 1000)
+    warm = any(s.read(str((d / "cur_state").relative_to(s.root))) not in (None, "0") for d in s.find("sys/class/thermal/cooling_device*")
+               if (s.read(str((d / "type").relative_to(s.root))) or "").startswith("cpufreq"))
+    return "ok" if limit < wanted and warm else "bad", "%d MHz, not %d%s" % (limit // 1000, wanted // 1000, ": slowed down by heat" if limit < wanted and warm else "")
 
 
 def on_tv(s):

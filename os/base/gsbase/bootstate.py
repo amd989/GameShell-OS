@@ -10,6 +10,7 @@ from pathlib import Path
 
 FILES = ("zImage", "lcd.dtb", "hdmi.dtb")
 BOOT, STORE = Path("/boot"), Path("/usr/lib/gs-kernel")
+GOOD = Path("/run/gs-boot-ok")                      # this start went well; the helper waits for it before a raised speed
 
 
 class fs:
@@ -137,6 +138,7 @@ def install_script(boot, source):
 
 def main_ok():
     print("running kernel:", mark_ok(BOOT, Path("/proc/cmdline").read_text(), os.uname().release))
+    GOOD.touch()
     return 0
 
 

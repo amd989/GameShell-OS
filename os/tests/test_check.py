@@ -58,10 +58,29 @@ def test_sensor_that_controls_nothing_is_bad(root):
     assert status(root, "cooling") == "ok"
 
 
-@pytest.mark.parametrize("khz, want", [("1008000", "ok"), ("1200000", "bad")])
-def test_normal_cpu_limit(root, khz, want):
-    put(root, "sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq", khz)
+@pytest.mark.parametrize("boost, limit, note, hot, want", [
+    ("0", "1008000", None, 0, "ok"), (None, "1008000", None, 0, "ok"),          # normal; a kernel without the switch
+    ("0", "816000", None, 6, "ok"), ("0", "816000", None, 0, "bad"),           # slowed down by heat, or by something else
+    ("1", "1200000", 1200, 0, "ok"), ("1", "1392000", 1400, 0, "ok"), ("1", "1104000", 1200, 3, "ok"),
+    ("1", "1392000", 1200, 0, "bad"), ("1", "1392000", None, 0, "bad"),        # faster than chosen, or nobody asked
+    ("0", "1008000", 1200, 0, "bad")])                                       # chosen, but not switched on
+def test_cpu_limit(root, boost, limit, note, hot, want):
+    put(root, "sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq", limit + "\n")
+    put(root, "sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq", "1392000\n")      # stays there after boost was on once
+    put(root, "sys/class/thermal/cooling_device0/type", "cpufreq-cpu0\n"), put(root, "sys/class/thermal/cooling_device0/cur_state", "%d\n" % hot)
+    put(root, "sys/class/thermal/cooling_device1/type", "devfreq-gpu\n"), put(root, "sys/class/thermal/cooling_device1/cur_state", "1\n")
+    if boost:
+        put(root, "sys/devices/system/cpu/cpufreq/boost", boost + "\n")
+    if note:
+        put(root, "var/lib/gameshell/speed-run.json", '{"mhz": %d, "test": false, "boot": "x"}' % note)
     assert status(root, "cpu_max") == want
+
+
+@pytest.mark.parametrize("note", ["", "{", "[]", '{"mhz": "fast"}'])
+def test_a_damaged_note_about_the_speed_is_none(root, note):
+    put(root, "sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq", "1008000\n")
+    put(root, "var/lib/gameshell/speed-run.json", note)
+    assert status(root, "cpu_max") == "ok"
 
 
 def test_screen_needs_its_own_size(root):

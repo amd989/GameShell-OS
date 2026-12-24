@@ -239,3 +239,15 @@ def test_a_good_kernel_that_stopped_working_gets_one_more_chance_only(boot, tmp_
     installed(boot, tmp_path, "A", "B")
     fell_back(boot, "A"), fell_back(boot, "A")
     assert read_settings(boot)["kernel"] == "prev"
+
+
+def test_a_good_start_is_noted_for_the_helper(boot, tmp_path, monkeypatch):
+    """Settings > Speed waits for it: a freeze before this would look like a kernel that does not start."""
+    good = tmp_path / "gs-boot-ok"
+    monkeypatch.setattr(bootstate, "BOOT", boot), monkeypatch.setattr(bootstate, "GOOD", good)
+    with monkeypatch.context() as m:
+        m.setattr(bootstate, "mark_ok", lambda *a: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            bootstate.main_ok()
+    assert not good.exists()
+    assert bootstate.main_ok() == 0 and good.exists()

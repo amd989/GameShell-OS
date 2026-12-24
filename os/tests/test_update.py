@@ -1,10 +1,14 @@
 """gsbase.update with the real apt and dpkg, on the throwaway test container itself."""
+import fcntl
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
+import threading
+import time
 from pathlib import Path
 import pytest
 from conftest import SRC, run
@@ -426,3 +430,87 @@ def test_only_extras(extras):
                 ["extra-remove"], ["extra-add", "gs-extra-"], ["extra-add", "gs-extra-a/testing"]):
         assert update.main(bad) == 2
     assert all_installed() == before
+
+
+# ---- never at a raised speed (Settings > Speed)
+class Answers:
+    """In place of the helper: answers after a moment, or never."""
+    def __init__(self, path, answer, after=0.0):
+        self.asked, self.answered, self.answer, self.after = [], None, answer, after
+        self.server = socket.socket(socket.AF_UNIX)
+        self.server.bind(str(path)), self.server.listen()
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        c, _ = self.server.accept()
+        with c, c.makefile("rwb") as f:
+            c_line = f.readline()
+            self.asked.append(json.loads(c_line))
+            time.sleep(self.after)
+            if self.answer is not None:
+                self.answered = time.monotonic()
+                f.write(b'{"event": "volume", "value": 3}\n' + json.dumps(self.answer).encode() + b"\n"), f.flush()
+            f.readline()
+
+
+@pytest.fixture
+def speed(tmp_path, monkeypatch):
+    for name, value in (("LOCK", tmp_path / "run/lock"), ("HELPER", tmp_path / "socket"), ("BOOST", tmp_path / "boost"), ("WAIT", 5)):
+        monkeypatch.setattr(update, name, value)
+    (tmp_path / "boost").write_text("1\n")
+    return tmp_path
+
+
+def held():
+    with open(update.LOCK, "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return False
+        except BlockingIOError:
+            return True
+
+
+def test_normal_speed_before_anything_is_written(speed):
+    helper = Answers(speed / "socket", {"id": 1, "ok": True, "value": None}, after=0.3)
+    with pytest.raises(KeyError):
+        with update.normal_speed():
+            assert helper.answered and helper.asked == [{"id": 1, "do": "speed-hold"}] and held()
+            raise KeyError
+    assert not held() and (speed / "boost").read_text() == "1\n"        # the helper has done it, not we
+
+
+@pytest.mark.parametrize("answer", ["nobody", None, {"id": 1, "ok": False, "error": "That command does not exist."}])
+def test_without_an_answer_it_switches_boost_off_itself(speed, monkeypatch, answer):
+    monkeypatch.setattr(update, "WAIT", 0.2)
+    if answer != "nobody":
+        helper = Answers(speed / "socket", answer)          # kept: its socket has to stay open
+    with update.normal_speed():
+        assert (speed / "boost").read_text().strip() == "0" and held()
+    assert not held()
+
+
+def test_a_kernel_without_the_switch_is_no_trouble(speed):
+    (speed / "boost").unlink()
+    with update.normal_speed():
+        assert held()
+    assert not (speed / "boost").exists()
+
+
+def test_two_at_a_time_both_hold_it(speed):
+    with update.normal_speed():
+        with update.normal_speed():
+            pass
+        assert held()
+
+
+def test_only_what_changes_something_holds_the_speed(speed, monkeypatch):
+    seen = []
+    for name in ("install", "add", "remove", "extra_add", "extra_remove"):
+        monkeypatch.setattr(update, name, lambda *a, name=name: seen.append((name, held())) or 0)
+    for name, value in (("check", []), ("look", {}), ("extra_size", {})):
+        monkeypatch.setattr(update, name, lambda *a, name=name, value=value: seen.append((name, update.LOCK.exists() and held())) or value)
+    for argv in (["check"], ["check", "--json"], ["extra-size", "gs-extra-a"], ["install"], ["--tell", "install"], ["add", "gs-emu-a"], ["remove", "gs-emu-a"],
+                 ["extra-add", "gs-extra-a"], ["extra-remove", "gs-extra-a"]):
+        assert update.main(argv) == 0
+    assert seen == [("check", False), ("look", False), ("extra_size", False), ("install", True), ("install", True), ("add", True), ("remove", True),
+                    ("extra_add", True), ("extra_remove", True)]

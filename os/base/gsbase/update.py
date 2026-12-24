@@ -1,13 +1,16 @@
 """System updates: Debian's and ours, through apt. Nothing is ever asked; changed settings files are kept."""
 import contextlib
+import fcntl
 import io
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive", LC_ALL="C.UTF-8")
@@ -22,6 +25,9 @@ KEPT = Path("/var/lib/gameshell/packages")         # our emulators, as they came
 NAME = re.compile(r"[a-z0-9][a-z0-9+.-]+")
 EXTRA = re.compile(r"gs-extra-[a-z0-9]+(-[a-z0-9]+)*")       # what Settings > Extras adds and removes, nothing else
 CAME = Path("/var/lib/gameshell/extras-came")      # one package a line: what extras brought along, and take away again
+LOCK = Path("/run/gs-update/lock")                  # held while something is changed; the helper looks at it
+HELPER, WAIT = Path("/run/gs-helper/socket"), 10    # seconds for its answer
+BOOST = Path("/sys/devices/system/cpu/cpufreq/boost")
 SPARE = 200_000_000                                 # bytes that stay free on the system's part of the card after adding
 
 
@@ -118,6 +124,37 @@ def _unpack_again(failed):
         debs = sorted(str(p) for p in Path(d).glob("*.deb"))
         if debs:
             _run(["dpkg", "--force-confdef", "--force-confold", "-i"] + debs)
+
+
+def _helper_has_done_it():
+    """Asks the helper for normal speed. True once it says that the processor is there."""
+    end = time.monotonic() + WAIT
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(WAIT)
+            s.connect(str(HELPER))
+            s.sendall(b'{"id": 1, "do": "speed-hold"}\n')
+            with s.makefile("rb") as f:
+                while time.monotonic() < end and (line := f.readline()):
+                    answer = json.loads(line)
+                    if answer.get("id") == 1:       # anything else is an event for everybody
+                        return answer.get("ok") is True
+    except (OSError, ValueError, AttributeError):
+        pass
+    return False
+
+
+@contextlib.contextmanager
+def normal_speed():
+    """Nothing is written at a raised speed (Settings > Speed). The lock ends with this program, however it ends, and with
+    that the chosen speed returns. It comes first: the helper must not raise the speed again after its answer."""
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with open(LOCK, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_SH)
+        if not _helper_has_done_it() and BOOST.exists():
+            with contextlib.suppress(OSError):
+                BOOST.write_text("0")
+        yield
 
 
 def check():
@@ -301,8 +338,6 @@ def main(argv):
     if argv[0] == "extra-size":
         print(json.dumps(extra_size(argv[1:])))
         return 0
-    if extra:
-        return (extra_add if argv[0] == "extra-add" else extra_remove)(argv[1:], tell)
     if argv == ["check", "--json"]:
         with contextlib.redirect_stdout(io.StringIO()):
             found = look()
@@ -312,6 +347,9 @@ def main(argv):
         for p in check():
             print("%s %s -> %s" % p)
         return 0
-    if argv == ["install"]:
-        return install(tell)
-    return (add if argv[0] == "add" else remove)(argv[1], tell)
+    with normal_speed():
+        if argv == ["install"]:
+            return install(tell)
+        if extra:
+            return (extra_add if argv[0] == "extra-add" else extra_remove)(argv[1:], tell)
+        return (add if argv[0] == "add" else remove)(argv[1], tell)
