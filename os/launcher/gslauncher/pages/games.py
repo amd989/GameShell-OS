@@ -1,5 +1,7 @@
-"""The games of one system, with the buttons of 0.5: Select makes a favourite, Right shows them, Y deletes, X looks again."""
+"""The games of one system, with the buttons of 0.5: Select makes a favourite, Right shows them, Y deletes, X looks again.
+On 0.5 a favourite left this list; here it stays and has a heart."""
 import threading
+from dataclasses import replace
 
 import pygame
 
@@ -25,6 +27,17 @@ def load(path):
         return None
 
 
+def heart(color):
+    """A small full heart. The skins only have a big one, on white."""
+    s = pygame.Surface((64, 60), pygame.SRCALPHA, 32)
+    s.fill((*color[:3], 0))
+    for x in (17, 46):
+        pygame.draw.circle(s, color, (x, 18), 17)
+    pygame.draw.polygon(s, color, ((3, 27), (60, 27), (32, 59), (31, 59)))
+    pygame.draw.rect(s, color, (17, 16, 30, 12))
+    return pygame.transform.smoothscale(s, (16, 15))
+
+
 class Games(ListPage):
     row_height, label_x = 32, 23
     nap = 0.1                                       # the picture beside the list comes 0.2 s after the choice
@@ -33,6 +46,7 @@ class Games(ListPage):
         super().__init__(title=title or entry.name)
         self.entry, self.looked = entry, None
         self.picture, self.resting, self.job = None, (None, 0.0), None
+        self.heart = None                           # (its colour, the picture)
 
     # ---- what is shown
     def where(self, name):
@@ -52,6 +66,9 @@ class Games(ListPage):
         stem = name.rpartition("/")[2].rpartition(".")[0].lower()
         x = extras.get(stem, scan.Extra())
         return Row(x.alias or name.rpartition("/")[2], icon=(SYS, 1), raw=True, data=(name, x.picture), do=lambda: self._play(name))
+
+    def favourite(self, row):
+        return bool(row.data) and self.app.favourites.has(self.entry.name, row.data[0])
 
     def _play(self, name):
         self.app.play(lambda: play.play(self.entry, self.where(name), self.app.user, self.app.data))
@@ -82,6 +99,16 @@ class Games(ListPage):
             return True
         return False
 
+    def draw_row(self, c, r, y):
+        """A favourite has a heart where the others have a sheet of paper."""
+        if not self.favourite(r):
+            return super().draw_row(c, r, y)
+        super().draw_row(c, replace(r, icon=None), y)
+        color = c.theme.color("Text")
+        if self.heart is None or self.heart[0] != color:
+            self.heart = color, heart(color)
+        c.icon(self.heart[1], (12, y + self.row_height / 2), center=True)
+
     def draw(self, c):
         super().draw(c)
         if self.picture:
@@ -107,7 +134,7 @@ class Folder(Games):
             self.empty = app.tr("No games here yet. Copy them to the folder games/%s on the GAMES drive. Their names end in: %s") % (
                 self.entry.folder, " ".join(self.entry.types))
         return ([Row(f.removeprefix(":"), icon=(SYS, 0), raw=True, data=(sub + f, None), do=lambda f=f: app.push(Folder(self.entry, sub + f))) for f in folders]
-                + [self.game(sub + g, extras) for g in games if not app.favourites.has(self.entry.name, sub + g)])
+                + [self.game(sub + g, extras) for g in games])
 
     def key(self, name):
         if name == "x":
@@ -116,8 +143,7 @@ class Folder(Games):
             self.app.push(Favourite(self.entry))
         elif name == "select" and self.chosen:
             self.app.favourites.add(self.entry.name, self.chosen)
-            self.app.say("ADdFavList", 0.6)
-            self._gone()
+            self.app.say(self.app.tr("ADdFavList") + "\n" + self.app.tr("Right opens the list"), 2)
         elif name == "y" and self.chosen:
             game = self.where(self.chosen)
             self.app.ask("ConfirmDeleteQ", "Yes", lambda: self._delete(game), title="DeleteConfirm")

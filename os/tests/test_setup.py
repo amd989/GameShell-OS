@@ -49,6 +49,14 @@ def test_open_network_has_no_security_section():
     assert not k.has_group("wifi-security")
 
 
+@pytest.mark.parametrize("line, hidden", [(b"hidden=yes", True), (b"Hidden = TRUE", True), (b"hidden=1", True), (b"hidden=no", False), (b"", False)])
+def test_hidden_network(line, hidden):
+    """NetworkManager finds one only when it knows that it has to ask for it by name."""
+    k = read_back(setup.nm_profile(setup.parse_wifi(b"ssid=Home\npsk=secret123\n" + line + b"\n")))
+    assert ("hidden" in k.get_keys("wifi")[0]) is hidden
+    assert not hidden or k.get_boolean("wifi", "hidden")
+
+
 def test_country():
     assert setup.parse_wifi(b"ssid=x\ncountry = us\n")["country"] == "US"
 

@@ -4,6 +4,7 @@ import json
 import logging
 
 import pytest
+from dbus_fast import Variant
 
 from pretend_bus import on_a_bus, settled
 from pretend_nm import N, ROOT, Nm
@@ -277,3 +278,66 @@ async def test_changes_are_told_to_whoever_looked(nm, w):
     nm.network(b"Four")
     await asyncio.sleep(0.15)
     assert len(told) == 1
+
+
+# ---- networks that do not say their name
+@pytest.mark.parametrize("kind, shown", [("wpa2", "password"), ("wpa3", "password"), ("open", "open"), ("company", "other")])
+@network()
+async def test_a_hidden_network_is_found_by_its_name(nm, w, kind, shown):
+    nm.hidden[b"Secret"] = kind
+    assert (await w.scan())["networks"] == []
+    n = await w.find("Secret")
+    assert (n["network"], n["name"], n["kind"], n["known"]) == (hexed("Secret"), "Secret", shown, False)
+
+
+@network()
+async def test_nobody_answers_to_that_name(nm, w):
+    w.answer = 0.2
+    assert await w.find("Nobody") is None
+    assert await w.find("") is None and await w.find("é" * 17) is None              # no network can be called that
+
+
+@network()
+async def test_a_hidden_network_is_kept_as_one(nm, w):
+    """Without the mark NetworkManager never asks for it again, so it would be gone after the next start."""
+    nm.hidden[b"Secret"] = "wpa2"
+    nm.network(b"Cafe", 50)
+    await settled(lambda: len(list(w.mirror.of("AccessPoint"))) == 1)
+    await w.find("Secret"), await w.find("Cafe")
+    assert await w.connect(hexed("Secret"), "12345678") == "ok"
+    assert next(iter(nm.connections.values())).settings["802-11-wireless"]["hidden"].value is True
+    assert await w.connect(hexed("Cafe"), "12345678") == "ok"
+    assert "hidden" not in list(nm.connections.values())[-1].settings["802-11-wireless"]
+
+
+@network()
+async def test_a_hidden_network_forgotten_while_typing_is_asked_again(nm, w):
+    """A password takes minutes with a D-pad, and nobody hears from a hidden network in between."""
+    nm.hidden[b"Secret"] = "wpa2"
+    await w.find("Secret")
+    nm.gone(next(iter(nm.aps)))
+    await settled(lambda: not list(w.mirror.of("AccessPoint")))
+    assert await w.connect(hexed("Secret"), "12345678") == "ok"
+
+
+@network()
+async def test_a_new_password_for_a_known_hidden_network(nm, w):
+    old = nm.known(b"Secret", "old password")
+    nm.connections[old].settings["802-11-wireless"]["hidden"] = Variant("b", True)
+    nm.network(b"Secret", 50, "wpa2", "new password")
+    await settled(lambda: len(list(w.mirror.of("AccessPoint"))) == 1)
+    assert await w.connect(hexed("Secret"), "new password") == "ok"
+    assert next(iter(nm.connections.values())).settings["802-11-wireless"]["hidden"].value is True
+
+
+@network()
+async def test_cancel_while_a_hidden_network_is_asked_again(nm, w):
+    nm.hidden[b"Secret"] = "wpa2"
+    await w.find("Secret")
+    nm.gone(next(iter(nm.aps)))
+    await settled(lambda: not list(w.mirror.of("AccessPoint")))
+    del nm.hidden[b"Secret"]
+    going = asyncio.create_task(w.connect(hexed("Secret"), "12345678"))
+    await asyncio.sleep(0.1)
+    await w.cancel()
+    assert await going == "cancelled"

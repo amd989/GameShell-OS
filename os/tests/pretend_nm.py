@@ -148,11 +148,14 @@ class Wireless(ServiceInterface):
         self.nm.asked.append("scan")
         if self.nm.busy:
             raise DBusError(N + ".Device.NotAllowed", "Scanning not allowed immediately following previous scan")
-        asyncio.get_running_loop().call_later(0.05, self.scanned)
+        asyncio.get_running_loop().call_later(0.05, self.scanned, [bytes(s) for s in options["ssids"].value] if "ssids" in options else [])
 
-    def scanned(self):
+    def scanned(self, called=()):
         for found in self.nm.later:
             self.nm.network(*found)
+        for ssid in called:
+            if ssid in self.nm.hidden and not any(a.ssid == ssid for a in self.nm.aps.values()):
+                self.nm.network(ssid, 50, self.nm.hidden[ssid])
         self.last += 1
         self.emit_properties_changed({"LastScan": self.last})
 
@@ -184,6 +187,7 @@ class Nm:
         self.chip = chip
         self.passwords, self.asked, self.later, self.count = {}, [], [], 0
         self.busy = self.silent = self.stuck = False
+        self.hidden = {}                            # networks that answer only to their name: {ssid: kind}
         self.aps, self.connections, self.active, self.job = {}, {}, None, None
 
     async def start(self):

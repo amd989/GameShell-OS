@@ -10,7 +10,7 @@ import pytest
 
 from gsgames import warehouse
 from gsgames.fetch import Failed
-from gsgames.warehouse import DEFAULT, Item, Store
+from gsgames.warehouse import DEFAULT, OURS, Item, Store
 
 RAW = "https://raw.githubusercontent.com/"
 
@@ -44,28 +44,37 @@ def archive(tmp_path, members, name="a.tar.gz"):
 
 
 # ---- warehouses
-def test_the_first_warehouse_is_clockworkpis(store):
-    assert store.houses() == [DEFAULT]
+def test_clockworkpis_warehouse_comes_first_then_ours(store):
+    assert store.houses() == [DEFAULT, OURS]
+    assert OURS == Item("github.com/amd989/gameshell-warehouse", RAW + "amd989/gameshell-warehouse/master/index.json", "source")
     assert DEFAULT.file == RAW + "clockworkpi/warehouse/master/index.json" and DEFAULT.type == "source"
 
 
 def test_a_warehouse_is_added_by_its_github_address(store):
     assert store.add_house("  https://github.com/a/b.git/ ") == ""
-    assert store.houses()[1] == Item("github.com/a/b", RAW + "a/b/master/index.json", "source")
-    assert Store(store.data, store.home, store.known_file).houses()[1].title == "github.com/a/b"     # kept
+    assert store.houses()[2] == Item("github.com/a/b", RAW + "a/b/master/index.json", "source")
+    assert Store(store.data, store.home, store.known_file).houses()[2].title == "github.com/a/b"     # kept
 
 
 @pytest.mark.parametrize("text, says", [("gitlab.com/a/b", "Warehouse url error!"), ("github.com/a", "Warehouse url error!"),
-                                        ("github.com/clockworkpi/warehouse", "Warehouse existed!")])
+                                        ("github.com/clockworkpi/warehouse", "Warehouse existed!"),
+                                        ("https://github.com/amd989/gameshell-warehouse/", "Warehouse existed!")])
 def test_a_wrong_or_known_address_is_refused(store, text, says):
-    assert store.add_house(text) == says and store.houses() == [DEFAULT]
+    assert store.add_house(text) == says and store.houses() == [DEFAULT, OURS]
 
 
-def test_an_added_warehouse_can_be_removed_but_not_the_first(store):
+def test_an_added_warehouse_can_be_removed_but_not_the_built_in_ones(store):
     store.add_house("github.com/a/b")
-    store.remove_house(store.houses()[1])
+    store.remove_house(store.houses()[2])
     store.remove_house(DEFAULT)
-    assert store.houses() == [DEFAULT]
+    store.remove_house(OURS)
+    assert store.houses() == [DEFAULT, OURS]
+
+
+def test_ours_added_by_hand_before_it_was_built_in_is_shown_once(store):
+    store.added.parent.mkdir(parents=True)
+    store.added.write_text(json.dumps([{"title": OURS.title, "file": OURS.file}, {"title": "github.com/a/b", "file": RAW + "a/b/master/index.json"}]))
+    assert [h.title for h in store.houses()] == [DEFAULT.title, OURS.title, "github.com/a/b"]
 
 
 # ---- lists

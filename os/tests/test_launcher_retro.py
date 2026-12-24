@@ -55,11 +55,15 @@ def test_place_is_kept_when_new_games_come(app, page):
 
 
 # ---- favourites
-def test_select_moves_a_game_to_the_favourites_and_y_back(app, page):
+def test_select_makes_a_favourite_and_y_takes_it_back(app, page):
+    """It stays in the list too (clockworkpi/launcher issue 279), and what is said names the way to it (280)."""
     app.press(DOWN, SELECT)
-    assert app.message == "ADdFavList"
-    app.wait(1)
-    assert not app.message and "Alpha.gba" not in names(page) and page.row.label == "beta.gb"
+    assert app.message == "Add to favourite list\nRight opens the list"
+    app.wait(2.1)
+    assert not app.message and page.row.label == "Alpha.gba" and page.favourite(page.row) and not page.favourite(page.rows[2])
+    app.press(SELECT)                                                   # once more changes nothing
+    app.wait(2.1)
+    assert app.favourites.list("MGBA") == ["Alpha.gba"]
     app.press(RIGHT)
     assert app.page.title == "FavouriteGames" and names(app.page) == ["Alpha.gba"]
     app.press(A)
@@ -68,13 +72,13 @@ def test_select_moves_a_game_to_the_favourites_and_y_back(app, page):
     app.wait(1)
     assert names(app.page) == []
     app.press(LEFT)
-    assert "Alpha.gba" in names(page)
+    assert "Alpha.gba" in names(page) and not page.favourite(page.row)
 
 
 def test_a_favourite_from_a_subfolder(app, page):
     app.press(A, SELECT)
-    app.wait(1)
-    assert names(app.page) == []
+    app.wait(2.1)
+    assert names(app.page) == ["Tiles.gb"] and app.page.favourite(app.page.row)
     app.press(B, RIGHT, A)
     assert app.played == [("MGBA", app.folder / "Puzzle/Tiles.gb")]
 
@@ -130,10 +134,10 @@ def test_the_same_name_in_two_folders_is_two_games(app):
     app.press(A)
     assert app.played[-1] == ("MGBA", gba / "Alpha.gba")
     app.press(SELECT)                                                   # a favourite of this one only
-    app.wait(1)
-    assert names(app.page) == ["Zelo.gba"]
+    app.wait(2.1)
+    assert [app.page.favourite(r) for r in app.page.rows] == [True, False]
     app.press(B)
-    assert "Alpha.gba" in names(app.page)
+    assert not any(app.page.favourite(r) for r in app.page.rows)
     app.press(RIGHT, A)
     assert app.played[-1] == ("MGBA", gba / "Alpha.gba")
     app.press(Y)
@@ -222,6 +226,16 @@ def test_pictures(app, page):
     picture("delete", app)
     app.press(B, RIGHT)
     picture("favourites-empty", app)
+
+
+def test_picture_of_favourites(app, page):
+    app.press(DOWN, SELECT)
+    picture("favourite-added", app)
+    app.wait(2.1)
+    app.press(DOWN, DOWN, SELECT)
+    app.wait(2.1)
+    app.press(UP)
+    picture("games-favourites", app)
 
 
 def test_picture_beside_a_game(app, page):

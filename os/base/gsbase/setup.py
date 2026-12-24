@@ -24,7 +24,7 @@ def parse_wifi(raw):
         if key.endswith(" "):               # "psk = x" is typed for looks; in "psk= x" the space is part of it
             value = value.strip()
         key = key.strip().lower()
-        if eq and value and key in ("ssid", "psk", "country"):
+        if eq and value and key in ("ssid", "psk", "country", "hidden"):
             out[key] = value.strip().upper() if key == "country" else value
     return out
 
@@ -42,6 +42,8 @@ def nm_profile(wifi):
         ssid = "".join("%d;" % b for b in ssid.encode())
     # 0 tries: never give up. A router that still remembers the last connection, or is just starting, says no for a while
     lines = ["[connection]", "id=card", "type=wifi", "autoconnect-retries=0", "auth-retries=0", "[wifi]", "mode=infrastructure", "ssid=" + ssid]
+    if wifi.get("hidden", "").strip().lower() in ("yes", "true", "1"):      # it does not say its name, so it has to be asked for
+        lines.append("hidden=true")
     if "psk" in wifi:
         lines += ["[wifi-security]", "key-mgmt=wpa-psk", "psk=" + _escape(wifi["psk"])]
     return "\n".join(lines + ["[ipv4]", "method=auto", "[ipv6]", "method=auto", ""])

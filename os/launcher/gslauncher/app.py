@@ -42,6 +42,7 @@ class App:
         self.dirty, self.ending, self.typed, self.holding = True, False, [], False
         self.layout = settings.layout(user)
         self.alive, self.users_menu, self.state = Alive({}), user / "apps/Menu", State(user / ".config/gameshell/launcher.json")
+        self.status.percent = self.state.get("percent", False)
         self.idle, self.farewell = Idle(self.state.get("power", ""), self.now), ""
         self.favourites = Favourites(user / ".config/gameshell/favourites.json")
         self.card_note, self.card_said = card.NOTE, False
@@ -272,10 +273,14 @@ class App:
             from gslauncher.pages import update         # only then: it costs time at the start
             update.report(self, event)
         if kind == "status":
-            for name in ("battery", "charging", "volume", "wifi", "bluetooth", "airplane"):
+            for name in ("battery", "charging", "usb", "volume", "wifi", "bluetooth", "airplane"):
                 if name in event and getattr(self.status, name) != event[name]:
                     setattr(self.status, name, event[name])
                     self.dirty = True
+            self.idle.plugged = self.status.usb
+            if self.status.usb and self.idle.state == "countdown":
+                self.idle.back(self.now)
+                self._wake()
         elif kind == "battery-low":
             self.say(self.tr("The battery is low: %s left") % ("%d %%" % event["value"]))
         elif kind == "volume" and not getattr(self.page, "own_volume", False):

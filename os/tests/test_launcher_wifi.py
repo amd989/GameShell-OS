@@ -1,7 +1,7 @@
 """The Wi-Fi page. The helper's side is in test_helper_wifi.py."""
 import pytest
 
-from launcher_kit import A, B, DOWN, LEFT, MENU, RIGHT, START, UP, X, Y, make, picture
+from launcher_kit import A, B, DOWN, LEFT, MENU, RIGHT, SELECT, START, UP, X, Y, make, picture
 from gslauncher import dialogs
 from gslauncher.page import Entry, IconPage
 from gslauncher.pages import wifi
@@ -21,7 +21,7 @@ class Wifi:
         ask = app.helper.ask
 
         def later(do, then=None, **args):
-            if do in ("wifi-connect", "wifi-scan") and not self.trouble:
+            if do in ("wifi-connect", "wifi-scan", "wifi-find") and not self.trouble:
                 app.helper.asked.append((do, args))
                 self.going = then
             else:
@@ -216,6 +216,47 @@ def test_disconnect_and_forget_ask_first(app):
     assert isinstance(app.page, dialogs.Question) and not asked(app, "wifi-forget")
     app.press(A)
     assert asked(app, "wifi-forget") == [{"network": HOME["network"]}] and isinstance(app.page, wifi.Wifi) and "wifi.txt" in app.message
+
+
+# ---- networks that do not say their name
+def test_a_hidden_network(app):
+    """(clockworkpi/launcher issue 88)"""
+    wifi.open(app)
+    assert app.page.hints["select"] == "Hidden"
+    app.press(SELECT)
+    assert app.page.title == "Enter the network name"
+    type_in(app, "qq")
+    app.press(Y)
+    assert asked(app, "wifi-find") == [{"called": "qq"}] and "qq" in app.page.busy
+    app.wifi.end(net("qq"))
+    assert app.page.title == "Enter wifi password" and not asked(app, "wifi-connect")
+    type_in(app, "qqqqqqqq")
+    app.press(Y)
+    assert asked(app, "wifi-connect") == [{"network": net("qq")["network"], "password": "qqqqqqqq"}]
+    app.wifi.end("ok")
+    assert isinstance(app.page, wifi.Wifi) and not app.page.busy
+
+
+def test_an_open_hidden_network_needs_no_password(app):
+    wifi.open(app)
+    app.press(SELECT, A, Y)
+    app.wifi.end(net("q", kind="open"))
+    assert asked(app, "wifi-connect") == [{"network": net("q")["network"]}]
+
+
+def test_no_hidden_network_of_that_name(app):
+    wifi.open(app)
+    app.press(SELECT, A, Y)
+    app.wifi.end(None)
+    assert app.message == "No network answers to this name." and app.page.text == "q"          # to correct it
+    app.press(A, MENU)
+    assert isinstance(app.page, wifi.Wifi) and not app.page.busy
+
+
+def test_no_name_is_not_looked_for(app):
+    wifi.open(app)
+    app.press(SELECT, Y)
+    assert isinstance(app.page, wifi.Wifi) and not asked(app, "wifi-find")
 
 
 def test_menu_button_in_the_keyboard(app):

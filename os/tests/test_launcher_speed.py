@@ -1,9 +1,12 @@
 """Settings > Speed: the warning, the test with its countdown, and the question after a freeze."""
 import pytest
 
-from launcher_kit import A, B, DOWN, LEFT, MENU, RIGHT, START, UP, X, Y, make, picture
+from conftest import OUT
+from launcher_kit import A, B, DOWN, LANGS, LEFT, MENU, RIGHT, START, UP, X, Y, make, picture
+import pygame
 from gslauncher import dialogs
 from gslauncher.app import Credits
+from gslauncher.lang import languages
 from gslauncher.page import Entry, IconPage
 from gslauncher.pages import settings, speed, update
 
@@ -288,3 +291,21 @@ def test_the_credits_over_the_test_do_not_keep_it_awake(app):
     app.push(Credits())
     tells(app, event="speed-tested", mhz=1200, result="stopped")
     assert isinstance(app.page, Credits) and not app.idle.busy
+
+
+# ---- the other languages
+@pytest.mark.parametrize("file, shown", languages(LANGS))
+def test_the_warning_is_whole_in_every_language(tmp_path, monkeypatch, file, shown):
+    """It is the one text here that nobody may miss a part of."""
+    app = make(tmp_path, IconPage("GameShell", [Entry("Settings"), Entry("Retro Games")]), language=file)
+    now(app, state())
+    speed.open(app)
+    app.press(DOWN, DOWN, A)
+    text = app.page.text
+    assert "1400" in text and "3 " in text and ("Overclocking, at your own risk" in text) == file.startswith("00")
+    drawn, real = [], app.canvas.text
+    monkeypatch.setattr(app.canvas, "text", lambda at, t, *a, **k: drawn.append(t) or real(at, t, *a, **k))
+    app.dirty = True
+    app.run_once([], app.now)
+    assert text.replace(" ", "") in "".join(drawn).replace(" ", "")
+    pygame.image.save(app.canvas.surface, str(OUT / "pictures" / ("speed_%s.png" % file[:2])))         # to look at

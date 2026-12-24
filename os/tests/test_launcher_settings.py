@@ -10,9 +10,10 @@ from conftest import SRC
 from launcher_kit import A, B, DEFAULT, DOWN, LANGS, LEFT, RIGHT, UP, X, Y, make, picture
 from gsgames import settings as games_settings
 from gsgames.extras import EXTRAS
+from gslauncher import bars
 from gslauncher.lang import Lang, languages
 from gslauncher.page import Entry, IconPage
-from gslauncher.pages import about, airplane, brightness, buttons, languages as language_page, notification, settings, skins, sound, storage, timezone
+from gslauncher.pages import about, airplane, brightness, buttons, games, languages as language_page, notification, settings, skins, sound, storage, timezone, wifi
 
 
 @pytest.fixture
@@ -312,9 +313,24 @@ def test_buttons(app):
 def test_notification(app):
     app.helper.answers["notices"] = lambda to=None: {"ok": True, "value": True if to is None else to}
     notification.open(app)
-    assert labels(app) == ["Low Battery"] and app.page.rows[0].active
+    assert labels(app) == ["Low Battery", "Battery percentage"] and app.page.rows[0].active
     app.press(A)
     assert asked(app, "notices")[-1] == {"to": False} and not app.page.rows[0].active and app.page.rows[0].readonly
+
+
+def test_battery_percentage(app, tmp_path):
+    """(clockworkpi/launcher issue 178) Off at first: the title bar is 0.5's."""
+    app.helper.answers["notices"] = lambda to=None: {"ok": True, "value": True}
+    assert not app.status.percent
+    notification.open(app)
+    app.press(DOWN, A)
+    assert app.status.percent and app.page.rows[1].active and app.page.at == 1 and app.state.get("percent", False)
+    assert not [a for a in asked(app, "notices") if a]                                          # the other one is left alone
+    picture("notification-percentage", app)
+    again = make(tmp_path, IconPage("GameShell", [Entry("Settings")]))
+    assert again.status.percent
+    app.press(A)
+    assert not app.status.percent and not app.page.rows[1].active
 
 
 def test_low_battery_is_shown(app):
@@ -383,6 +399,46 @@ def test_translations_keep_their_gaps(file, shown):
     for key, text in other.items():
         if re.search(r"%[sd]", english.get(key, "")):
             assert re.findall(r"%[sd]", text) == re.findall(r"%[sd]", english[key]), key
+
+
+@pytest.mark.parametrize("file, shown", languages(LANGS)[1:])
+def test_hidden_networks_favourites_and_the_percentage_in_every_language(file, shown):
+    english, other = Lang(LANGS, "00_English.ini").texts, Lang(LANGS, file).texts
+    assert [k for k in ("Battery percentage", "Enter the network name", "Hidden", "Looking for", "No network answers to this name.", "Right opens the list",
+                        "ADdFavList") if other[k] == english[k]] == []
+
+
+@pytest.mark.parametrize("file, shown", languages(LANGS))
+def test_the_title_above_the_keyboard_is_whole_in_every_language(app, monkeypatch, file, shown):
+    app.use(lang=Lang(LANGS, file))
+    written, text, title = [], app.canvas.text, app.tr("Enter the network name")
+    monkeypatch.setattr(app.canvas, "text", lambda pos, t, *a, **k: (written.append((t, a[:2], k.get("width"))), text(pos, t, *a, **k))[1])
+    bars.title(app.canvas, title, app.status)
+    (font, width), = [(f, w) for t, f, w in written if t == title]
+    assert app.canvas.fit(title, *font, width) == title
+
+
+@pytest.mark.parametrize("page", [wifi.Wifi, games.Folder])
+@pytest.mark.parametrize("file, shown", languages(LANGS))
+def test_the_longest_footers_fit_in_every_language(app, monkeypatch, file, shown, page):
+    """Five buttons and the D-pad: none may run into another or out of the screen."""
+    app.use(lang=Lang(LANGS, file))
+    spans, icon, text = [], app.canvas.icon, app.canvas.text
+
+    def drawn(name, pos, *a, **k):
+        if name == bars.FOOTER:
+            spans.append((pos[0] - 9, pos[0] + 9))
+        return icon(name, pos, *a, **k)
+
+    def written(*a, **k):
+        r = text(*a, **k)
+        spans.append((r.left, r.right))
+        return r
+    monkeypatch.setattr(app.canvas, "icon", drawn), monkeypatch.setattr(app.canvas, "text", written)
+    bars.footer(app.canvas, page.hints)
+    spans.sort()
+    assert len([s for s in spans if s[1] - s[0] == 18]) >= 5 and spans[0][0] >= 0 and spans[-1][1] <= app.canvas.width
+    assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:])), spans
 
 
 # ---- pictures

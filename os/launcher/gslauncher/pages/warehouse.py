@@ -8,7 +8,7 @@ import pygame
 
 from gsgames import play, warehouse
 from gsgames.fetch import Failed
-from gsgames.warehouse import DEFAULT, GAMES, Item, Store
+from gsgames.warehouse import BUILT_IN, DEFAULT, GAMES, Item, Store
 from gslauncher.page import BACK, ICONS, OK, ListPage, Page, Row
 
 ADD = Item("Add new warehouse...", "", "add_house")
@@ -99,7 +99,7 @@ class Warehouse(ListPage):
             elif item.type in GAMES and item.shots:
                 self.app.push(Preview(item, self.store, self.get))
         elif name == "x" and item:
-            if not self.levels and item.type == "source" and item != DEFAULT:
+            if not self.levels and item.type == "source" and item not in BUILT_IN:
                 self.app.ask("Remove %s?" % item.title, "Yes", lambda: (self.store.remove_house(item), self.show()), title="Are you sure?")
             elif item.type in GAMES and self.store.installed(item):
                 self.app.ask("Remove %s?" % item.title, "Yes", lambda: self._remove(item), title="Are you sure?")
