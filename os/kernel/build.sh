@@ -47,13 +47,17 @@ $M INSTALL_MOD_PATH=$P/usr INSTALL_MOD_STRIP=1 modules_install >/dev/null
 rm -f $P/usr/lib/modules/$REL/build $P/usr/lib/modules/$REL/source
 cp arch/arm/boot/zImage $P/usr/lib/gs-kernel/$REL/
 cp .config $P/usr/lib/gs-kernel/$REL/config
+# the self-test of Settings > Speed: here, and not with the launcher, because this package is built only for a new KERNEL_REVISION
+arm-linux-gnueabihf-gcc -O2 -Wall -Werror -s -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -fno-math-errno -pthread \
+	-o $P/usr/lib/gs-kernel/$REL/speed-test /src/kernel/speed-test.c
+chmod 755 $P/usr/lib/gs-kernel/$REL/speed-test
 for d in /src/kernel/dts/*.dts; do
 	n=$(basename $d .dts); case $n in *-hdmi) to=hdmi.dtb ;; *) to=lcd.dtb ;; esac
 	# ("dtbs" builds only what a Makefile lists; a single file can be named directly)
 	$M allwinner/$n.dtb >> /work/os/kernel.log 2>&1 || { tail -20 /work/os/kernel.log; exit 1; }
 	cp arch/arm/boot/dts/allwinner/$n.dtb $P/usr/lib/gs-kernel/$REL/$to
 done
-{ echo "Linux $KERNEL_VERSION, GPL-2.0 with the Linux syscall note, from $KERNEL_URL"; echo "Our patches and drivers: os/kernel/ in this project's repository."; } > $P/usr/share/doc/gs-kernel-$REL/copyright
+{ echo "Linux $KERNEL_VERSION, GPL-2.0 with the Linux syscall note, from $KERNEL_URL"; echo "Our patches and drivers: os/kernel/ in this project's repository. speed-test is ours, GPL-3.0."; } > $P/usr/share/doc/gs-kernel-$REL/copyright
 cat > $P/DEBIAN/control <<C
 Package: gs-kernel-$REL
 Version: $V

@@ -98,10 +98,77 @@
 			default-state = "on";
 		};
 	};
+
+	/*
+	 * Slowing down from heat. The kernel counts the four faster speeds as the first four steps, also while they are
+	 * switched off. Without this, the first four steps from 75 degrees on would do nothing at normal speed. So those
+	 * four have a limit of their own, a little earlier, and at 75 degrees it goes on from 1008 MHz as before.
+	 */
+	thermal-zones {
+		cpu-thermal {
+			trips {
+				cpu_turbo: cpu-turbo {
+					temperature = <70000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map-turbo {
+					trip = <&cpu_turbo>;
+					cooling-device = <&cpu0 THERMAL_NO_LIMIT 4>,
+							 <&cpu1 THERMAL_NO_LIMIT 4>,
+							 <&cpu2 THERMAL_NO_LIMIT 4>,
+							 <&cpu3 THERMAL_NO_LIMIT 4>;
+				};
+
+				map0 {
+					cooling-device = <&cpu0 4 THERMAL_NO_LIMIT>,
+							 <&cpu1 4 THERMAL_NO_LIMIT>,
+							 <&cpu2 4 THERMAL_NO_LIMIT>,
+							 <&cpu3 4 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+	};
 };
 
 &cpu0 {
 	cpu-supply = <&reg_dcdc3>;
+};
+
+/* Settings > Speed. "turbo-mode": the kernel leaves them alone until its "boost" switch is on, so every start is at 1008 MHz.
+ * 1104 and 1200 MHz as on the Banana Pi M2M (R16) and the Sinlinx SinA33; 1296 and 1392 MHz are our own choice, at the upper
+ * end of what the data sheet recommends. The clock has no step at 1400. */
+&cpu0_opp_table {
+	opp-1104000000 {
+		opp-hz = /bits/ 64 <1104000000>;
+		opp-microvolt = <1320000>;
+		clock-latency-ns = <244144>; /* 8 32k periods */
+		turbo-mode;
+	};
+
+	opp-1200000000 {
+		opp-hz = /bits/ 64 <1200000000>;
+		opp-microvolt = <1320000>;
+		clock-latency-ns = <244144>; /* 8 32k periods */
+		turbo-mode;
+	};
+
+	opp-1296000000 {
+		opp-hz = /bits/ 64 <1296000000>;
+		opp-microvolt = <1400000>;
+		clock-latency-ns = <244144>; /* 8 32k periods */
+		turbo-mode;
+	};
+
+	opp-1392000000 {
+		opp-hz = /bits/ 64 <1392000000>;
+		opp-microvolt = <1400000>;
+		clock-latency-ns = <244144>; /* 8 32k periods */
+		turbo-mode;
+	};
 };
 
 &codec {

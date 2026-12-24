@@ -1,12 +1,14 @@
 import pytest
 
 import re
+import sys
 
 from conftest import RELEASE, SRC, run
 
 WANTED = ["SUN4I_GPADC", "EXFAT_FS", "ZRAM", "INPUT_UINPUT", "USB_CONFIGFS", "USB_CONFIGFS_ECM",
           "USB_CONFIGFS_RNDIS", "DRM_ITE_IT66121", "DRM_DISPLAY_CONNECTOR", "I2C_CHARDEV", "LEDS_TRIGGER_TIMER",
-          "USER_NS", "IPC_NS", "SECCOMP_FILTER", "LOGO_LINUX_CLUT224", "USB_CONFIGFS_NCM", "HZ_1000", "SYSVIPC", "POSIX_MQUEUE"]
+          "USER_NS", "IPC_NS", "SECCOMP_FILTER", "LOGO_LINUX_CLUT224", "USB_CONFIGFS_NCM", "HZ_1000", "SYSVIPC", "POSIX_MQUEUE",
+          "CPU_FREQ_GOV_POWERSAVE", "CPU_FREQ_GOV_ONDEMAND"]
 
 
 def test_kernel_options(kernel_config):
@@ -40,6 +42,41 @@ def test_sound_over_hdmi_is_only_in_the_tv_tree(kernel_tree):
 def test_dtb_has_thermal_zone(kernel_tree):
     dtb = kernel_tree / "usr/lib/gs-kernel" / RELEASE / "lcd.dtb"
     assert "cpu-thermal" in run("dtc", "-q", "-I", "dtb", "-O", "dts", dtb)
+
+
+def tree(kernel_tree, name):
+    return run("dtc", "-q", "-I", "dtb", "-O", "dts", kernel_tree / "usr/lib/gs-kernel" / RELEASE / (name + ".dtb"))
+
+
+@pytest.mark.parametrize("name", ["lcd", "hdmi"])
+def test_faster_speeds_are_off_until_asked_for(kernel_tree, name):
+    opps = {int(hz): body for hz, body in re.findall(r"opp-(\d+) \{(.*?)\};", tree(kernel_tree, name).split("opp-table-cpu {")[1].split("\n\t};")[0], re.S)}
+    volts = {hz // 10**6: int(re.search(r"opp-microvolt = <(0x[0-9a-f]+)>", b)[1], 16) for hz, b in opps.items()}
+    assert {m: v for m, v in volts.items() if m > 1008} == {1104: 1320000, 1200: 1320000, 1296: 1400000, 1392: 1400000}
+    assert volts[1008] == 1200000 and {hz // 10**6 for hz, b in opps.items() if "turbo-mode" in b} == {1104, 1200, 1296, 1392}
+
+
+@pytest.mark.parametrize("name", ["lcd", "hdmi"])
+def test_slowing_down_starts_with_the_faster_speeds(kernel_tree, name):
+    """At 70 °C only the four new steps; at 75 °C as before, counted from 1008 MHz."""
+    zone = tree(kernel_tree, name).split("cpu-thermal {")[1]
+    maps, trips = zone.split("trips {")[0], zone.split("trips {")[1]
+    trip = {re.search(r"phandle = <(\w+)>", b)[1]: int(re.search(r"temperature = <(\w+)>", b)[1], 16) for b in re.findall(r"cpu[\w-]+ \{(.*?)\};", trips, re.S) if "passive" in b}
+    limits = {}
+    for body in re.findall(r"map[\w-]+ \{(.*?)\};", maps, re.S):
+        t = re.search(r"trip = <(\w+)>", body)[1]
+        if t in trip:
+            cells = re.search(r"cooling-device = <(.*?)>", body)[1].split()
+            limits[trip[t]] = {(int(a, 16), int(b, 16)) for a, b in zip(cells[1::3], cells[2::3])}
+    assert limits == {70000: {(0xffffffff, 4)}, 75000: {(4, 0xffffffff)}}
+
+
+def test_a_cooler_tree_for_trying_it(kernel_tree, tmp_path):
+    source = kernel_tree / "usr/lib/gs-kernel" / RELEASE / "lcd.dtb"
+    run(sys.executable, SRC / "probes/cool_tree.py", source, tmp_path / "cool.dtb")
+    old, new = (run("dtc", "-q", "-I", "dtb", "-O", "dts", f).splitlines() for f in (source, tmp_path / "cool.dtb"))
+    changed = [(int(a.split("<")[1][:-2], 16), int(b.split("<")[1][:-2], 16)) for a, b in zip(old, new) if a != b]
+    assert len(old) == len(new) and sorted(changed) == [(70000, 45000), (75000, 50000), (85000, 60000)]
 
 
 def test_the_display_engine_enlarges_with_sharp_pixels():
