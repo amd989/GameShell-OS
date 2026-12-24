@@ -113,7 +113,8 @@ Mail, Manual and Operation, which came in Chinese only (your own copies in `apps
 
 Shift+MENU in a game opens RetroArch's menu, for the games that run in RetroArch.
 
-**Picture effects.** Shaders, Load Preset, `GameShell`, then one of these:
+**Picture effects.** Choose Shaders. If only "Video Shaders" is there, switch it on; the rest appears then. Load Preset,
+`GameShell`, then one of these:
 
 | Effect | For |
 | --- | --- |
@@ -122,14 +123,22 @@ Shift+MENU in a game opens RetroArch's menu, for the games that run in RetroArch
 | LCD grid, LCD lines | the look of a handheld's screen |
 | Scanlines (TV), Old TV (TV) | on a TV. The GameShell's own screen has too few lines for them |
 
-An effect lasts until the game ends. "Save Preset" in the same place keeps it for this game, this emulator or all of them. Effects of
-your own go to `.config/retroarch/shaders` in the home folder. RetroArch's filters are in its menu too (Settings, Video, Video Filter,
-`RetroArch`), but the processor has to draw those, and many are too slow.
+An effect lasts until the game ends. "Save Preset" in the same place keeps it for this game, this emulator or all of them.
+Effects of your own go to `~/.config/retroarch/shaders`, over SSH (see below).
 
-**When RetroArch does not work any more:** Settings, "Restore RetroArch". It starts as on a new card next time. That covers
-its settings and what you saved for single games or emulators: effects, buttons, options. Your games, saves, save states and
-Button Layout stay. The old settings are kept in `.config/retroarch/before`, in a folder with the date. To take them back, end
-RetroArch and move what is in that folder back to `.config/retroarch`.
+**Filters** are RetroArch's older kind of effect: in its main menu, Settings, Video, Video Filter, `RetroArch`. The processor has to draw
+them, and many are too slow. A filter stays on for all games until you choose "Remove Video Filter" in the same place.
+
+**When RetroArch does not work any more:** Settings, "Restore RetroArch". It starts as on a new card next time. That covers its
+settings and what you saved for single games or emulators: effects, buttons, options. Your games, saves, save states and
+Button Layout stay.
+
+The old settings are kept in `~/.config/retroarch/before`, in a folder with the date. To take them back, choose Restore RetroArch once
+more, so that the new ones are out of the way. Then, over SSH and with your folder's name:
+
+```
+mv ~/.config/retroarch/before/"2026-12-24 13.10"/* ~/.config/retroarch/
+```
 
 ## Speed
 

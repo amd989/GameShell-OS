@@ -59,6 +59,7 @@ def test_no_other_player_gets_our_buttons(understood):
     ("audio_device", "default"), ("audio_latency", "64"), ("audio_out_rate", "48000"), ("audio_resampler", "nearest"),
     ("video_smooth", "true"), ("aspect_ratio_index", "0"), ("autosave_interval", "10"), ("savestate_auto_save", "false"),
     ("sort_savestates_enable", "true"), ("sort_savefiles_enable", "false"), ("config_save_on_exit", "true"), ("menu_driver", "rgui"),
+    ("video_shader_enable", "true"),        # off, RetroArch hides "Load Preset"; without a preset nothing is drawn differently
     ("quit_press_twice", "false"), ("menu_unified_controls", "true"), ("video_font_size", "12.000000"),
     ("menu_show_online_updater", "false"), ("menu_show_core_updater", "false"), ("libretro_info_path", "/usr/share/libretro/info"),
     ("libretro_directory", "/usr/lib/arm-linux-gnueabihf/libretro"),
@@ -224,6 +225,21 @@ def test_twice_in_a_minute_keeps_both(used):
     user_config(used, TEMPLATE)
     second = settings.restore(used, WHEN)
     assert second.name == first.name + " (2)" and "broken" in (first / "retroarch.cfg").read_text() and (second / "retroarch.cfg").read_text() == TEMPLATE.read_text()
+
+
+def test_the_guides_way_back(used):
+    """Restore, RetroArch used since then, and now the old settings are wanted again after all."""
+    old = {k: v for k, v in contents(used / ".config/retroarch").items() if not k.startswith("before/")}
+    first = settings.restore(used, WHEN)
+    user_config(used, TEMPLATE)
+    (used / ".config/retroarch/config/mGBA").mkdir(parents=True)
+    (used / ".config/retroarch/config/mGBA/mGBA.opt").write_text("new")
+    settings.restore(used, WHEN)                    # "choose Restore RetroArch once more", then the command
+    guide = Path("/docs/guide.md").read_text()
+    line, = [l for l in guide.splitlines() if l.startswith("mv ~/.config/retroarch/before/")]
+    r = subprocess.run(["bash", "-c", line.replace("2026-12-24 13.10", first.name)], env={"HOME": str(used), "PATH": "/usr/bin:/bin"}, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert {k: v for k, v in contents(used / ".config/retroarch").items() if not k.startswith("before/")} == old
 
 
 def test_nothing_to_restore(tmp_path):

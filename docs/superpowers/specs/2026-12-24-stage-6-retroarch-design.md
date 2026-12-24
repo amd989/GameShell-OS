@@ -10,7 +10,7 @@ again. RetroArch has hundreds of settings, and one wrong one can make it unusabl
 ## What it does
 
 1. **Effects are there in RetroArch's own menu** (Owner: no page of our own for them). Shift+MENU in a game, Quick Menu,
-   Shaders, Load Preset, `GameShell`. "Save Preset" there keeps the choice for this game, this emulator or all of them.
+   Shaders, Load Preset, `GameShell`. RetroArch hides Load Preset while "Video Shaders" is off, so our settings file has it on. "Save Preset" there keeps the choice for this game, this emulator or all of them.
 2. **RetroArch's own filters are found.** Debian installs about sixty, but the menu looks into an empty folder.
 3. **Settings, "Restore RetroArch settings".** Asks first, then RetroArch starts next time as on a new card.
 
@@ -40,7 +40,7 @@ little work for the graphics chip.
 The GameShell's screen has 240 lines, about as many as a Super Nintendo picture. There is no room for scanlines between them, so
 the last two say "(TV)".
 
-**Only what runs at full speed is shipped.** Each is measured on the GameShell at 1008 MHz with a Super Nintendo and a Game Boy
+**Only what runs at full speed is shipped.** Each is measured on the GameShell at 1008 MHz with a Super Nintendo, a Game Boy and a Game Boy
 Advance game, the two for a TV at the TV's size. One that costs pictures, or does not work on this chip, is left out,
 and the owner is told.
 
@@ -50,7 +50,7 @@ and the owner is told.
 - Before each start of RetroArch, `gsgames/settings.py` makes a link named `GameShell` in the player's
   `~/.config/retroarch/shaders`, and links named `RetroArch` in `filters/video` and `filters/audio`. Something else that
   already has this name stays untouched.
-- No setting is changed. The player's own effects can be put next to the links.
+- No setting of an existing file is changed; there the guide says to switch "Video Shaders" on. The player's own effects can be put next to the links.
 
 ## Restore RetroArch settings (Call)
 
