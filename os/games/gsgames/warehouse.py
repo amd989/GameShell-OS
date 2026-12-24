@@ -27,6 +27,8 @@ class Item:
 
 
 DEFAULT = Item("github.com/clockworkpi/warehouse", "https://%s/clockworkpi/warehouse/master/index.json" % RAW, "source")
+OURS = Item("github.com/amd989/gameshell-warehouse", "https://%s/amd989/gameshell-warehouse/master/index.json" % RAW, "source")
+BUILT_IN = (DEFAULT, OURS)
 GAMES = ("launcher", "pico8", "tic80")
 
 
@@ -78,7 +80,8 @@ class Store:
 
     # ---- warehouses
     def houses(self):
-        return [DEFAULT] + [Item(d["title"], d["file"], "source") for d in _json(self.added, [])]
+        added = [Item(d["title"], d["file"], "source") for d in _json(self.added, [])]
+        return [*BUILT_IN, *(h for h in added if h not in BUILT_IN)]      # ours may have been added by hand before
 
     def add_house(self, text):
         """0.5's rules: github.com/<user>/<repo>, its master/index.json. "" when added, else the box to show."""
@@ -88,7 +91,7 @@ class Store:
                 text = text[len(start):]
         while text.endswith(("/", ".git")):
             text = text[:-1] if text.endswith("/") else text[:-4]
-        if DEFAULT.title in text or any(h.title == text for h in self.houses()):
+        if any(h.title in text for h in BUILT_IN) or any(h.title == text for h in self.houses()):
             return EXISTED
         parts = text.split("/")
         if parts[0] != "github.com" or len(parts) != 3 or not all(parts):
@@ -99,7 +102,7 @@ class Store:
         return ""
 
     def remove_house(self, item):
-        if item != DEFAULT:
+        if item not in BUILT_IN:
             _write(self.added, [d for d in _json(self.added, []) if d["file"] != item.file])
 
     # ---- lists

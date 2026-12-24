@@ -30,3 +30,9 @@ Choices made while building, each with what it costs if it was wrong. What was s
    *None.*
 10. **Unpacking a download waits for the menu**: it happens only from the launcher's loop, never during a game. *A
     download that ends while a game runs is ready only after the game.*
+
+## Later
+
+11. **Our own warehouse, github.com/amd989/gameshell-warehouse, is built in, second after ClockworkPi's** (owner,
+    2026-12-23). It cannot be removed, and one that was added by hand before is shown once. *A player who does not want
+    it sees one row more.*

@@ -9,7 +9,7 @@ from conftest import SRC
 from launcher_kit import A, B, X, Y, DOWN, make, picture
 from gsgames import play
 from gsgames.fetch import Failed
-from gsgames.warehouse import DEFAULT, Item, Store
+from gsgames.warehouse import DEFAULT, OURS, Item, Store
 from gslauncher import dialogs, menu
 from gslauncher.downloads import Downloads
 from gslauncher.page import Entry, IconPage
@@ -84,7 +84,7 @@ def test_home_has_warehouse_after_indie_games():
 def test_the_top_level_lists_houses_and_add(app):
     app.store.add_house("github.com/a/b")
     app.page.enter()
-    assert labels(app) == [DEFAULT.title, "github.com/a/b", "Add new warehouse..."]
+    assert labels(app) == [DEFAULT.title, OURS.title, "github.com/a/b", "Add new warehouse..."]
     assert app.page.hints == {"nav": "Nav", "y": "Update", "x": "Remove", "b": "Back", "a": "Select"}
 
 
@@ -176,9 +176,11 @@ def test_remove_asks_with_the_games_name(app, monkeypatch):
     assert removed == ["Robo"]
 
 
-def test_the_first_warehouse_cannot_be_removed(app):
+def test_the_built_in_warehouses_cannot_be_removed(app):
     app.press(X)
     assert isinstance(app.page, warehouse.Warehouse)
+    app.press(DOWN, X)
+    assert isinstance(app.page, warehouse.Warehouse) and labels(app)[:2] == [DEFAULT.title, OURS.title]
 
 
 def test_update_at_the_top_forgets_the_lists(app):
@@ -188,11 +190,11 @@ def test_update_at_the_top_forgets_the_lists(app):
 
 
 def test_add_warehouse_opens_the_keyboard_prefilled(app):
-    app.press(DOWN, A)
+    app.press(DOWN, DOWN, A)
     assert isinstance(app.page, dialogs.Keyboard) and app.page.text == DEFAULT.title and app.page.title == "Enter warehouse addr"
     app.page.text = "github.com/a/b"
     app.press(Y)                                        # Done
-    assert labels(app) == [DEFAULT.title, "github.com/a/b", "Add new warehouse..."]
+    assert labels(app) == [DEFAULT.title, OURS.title, "github.com/a/b", "Add new warehouse..."]
 
 
 def test_a_known_game_says_why_instead_of_starting(app, monkeypatch):
