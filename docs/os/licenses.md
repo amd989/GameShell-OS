@@ -69,9 +69,6 @@ are ours.
 | Game Boy Advance colors | `handheld/shaders/color/gba-color.glsl` | hunterk, Pokefan531 | public domain |
 | Game Boy Color colors | `handheld/shaders/color/gbc-color.glsl` | hunterk, Pokefan531 | public domain |
 | LCD grid | `handheld/shaders/zfast_lcd.glsl` | Greg Hogan | GPL-2.0-or-later |
-| LCD lines | `handheld/shaders/lcd1x.glsl` | jdgleaver, from Gigaherz's lcd3x | GPL-2.0-or-later |
-| Scanlines (TV) | `interpolation/shaders/sharp-bilinear-scanlines.glsl` | rsn8887, based on TheMaister | public domain |
-| Old TV (TV) | `crt/shaders/zfast_crt.glsl` | Greg Hogan | GPL-2.0-or-later |
 
 # The launcher's pictures, fonts and translations
 

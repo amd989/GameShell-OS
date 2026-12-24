@@ -44,6 +44,9 @@ the last two say "(TV)".
 Advance game, the two for a TV at the TV's size. One that costs pictures, or does not work on this chip, is left out,
 and the owner is told.
 
+**After measuring (2026-12-24):** LCD lines, Scanlines (TV) and Old TV (TV) are left out. Why is in
+[stage-6-retroarch-decisions.md](../../os/stage-6-retroarch-decisions.md).
+
 ## How (Call)
 
 - The effects are files in `gs-games`, in `/usr/share/gameshell/shaders`. The presets are our own two or three lines each.

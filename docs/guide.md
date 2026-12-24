@@ -120,8 +120,9 @@ Shift+MENU in a game opens RetroArch's menu, for the games that run in RetroArch
 | --- | --- |
 | Sharp | any game: clear edges instead of soft ones |
 | Game Boy Advance colors, Game Boy Color colors | colors as those screens showed them |
-| LCD grid, LCD lines | the look of a handheld's screen |
-| Scanlines (TV), Old TV (TV) | on a TV. The GameShell's own screen has too few lines for them |
+| LCD grid | the look of a handheld's screen, best with Game Boy Advance games |
+
+On a TV use only the two for colors. Sharp and LCD grid make games slow there: a TV has twelve times as many dots to draw.
 
 An effect lasts until the game ends. "Save Preset" in the same place keeps it for this game, this emulator or all of them.
 Effects of your own go to `~/.config/retroarch/shaders`, over SSH (see below).

@@ -4,13 +4,14 @@ effects.py <core> <game> [effect...]    names as in RetroArch's menu; "none" is 
 starting and stopping cancel out: about 28 seconds.
 The menu is stopped meanwhile (so the speed is normal), sound goes out as usual, nothing of the player's is written.
 A run counts only if RetroArch's log says that it took the effect. Pictures: /tmp/effects/<core>-<effect>.png"""
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 FRAMES, OUT, HERE = (240, 1140), Path("/tmp/effects"), Path(__file__).parent
-SHADERS = Path("/usr/share/gameshell/shaders")
+SHADERS = Path(os.environ.get("SHADERS", "/usr/share/gameshell/shaders"))     # others can be tried
 core, game, effects = sys.argv[1], sys.argv[2], sys.argv[3:]
 OUT.mkdir(exist_ok=True)
 cfg = Path("/usr/share/gameshell/retroarch.cfg").read_text() + '''

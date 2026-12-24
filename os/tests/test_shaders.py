@@ -8,8 +8,7 @@ import pytest
 from conftest import SRC
 
 FOLDER = SRC / "games/files/usr/share/gameshell/shaders"
-NAMES = {"Sharp": "sharp-bilinear-simple", "Game Boy Advance colors": "gba-color", "Game Boy Color colors": "gbc-color", "LCD grid": "zfast_lcd",
-         "LCD lines": "lcd1x", "Scanlines (TV)": "sharp-bilinear-scanlines", "Old TV (TV)": "zfast_crt"}
+NAMES = {"Sharp": "sharp-bilinear-simple", "Game Boy Advance colors": "gba-color", "Game Boy Color colors": "gbc-color", "LCD grid": "zfast_lcd"}
 COMMIT = "69d34290a8bb300764b7fcf4171c820874c6e09a"
 
 

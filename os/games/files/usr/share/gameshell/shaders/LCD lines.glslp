@@ -1,4 +1,0 @@
-shaders = 1
-shader0 = shaders/lcd1x.glsl
-filter_linear0 = false
-scale_type0 = viewport
