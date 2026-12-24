@@ -47,6 +47,7 @@ def _address():
 class TinyCloud:
     def __init__(self, state, run=_run, root=Path("/"), address=_address, name=socket.gethostname):
         self.state, self.run, self.root, self.address, self.name, self.tell = state, run, root, address, name, lambda e: None
+        self.testing = lambda: False                # the speed test: nothing may be copied onto the card then (speed.py)
         self.busy = asyncio.Lock()                  # one change at a time: the start's apply and a switch ran interleaved
 
     @property
@@ -77,6 +78,8 @@ class TinyCloud:
     @command("tinycloud", to=Bool)
     async def tinycloud(self, to=None):
         if to is not None:
+            if self.testing():
+                raise Refused("The speed test is running.")
             async with self.busy:
                 self.state.set("tinycloud", to)
                 if not await self._apply():

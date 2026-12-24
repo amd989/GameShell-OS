@@ -4,14 +4,19 @@ One place decides which speed is right, once a second and after each command (se
 speed needs: chosen and passed its test, a kernel noted as good, the launcher there, no open question, no gs-update at work.
 
 Before the speed is raised, a note goes onto the card. An orderly end removes it. If it is still there after a start, the
-GameShell froze or lost its power, and nothing is raised until the player has said so."""
+GameShell froze or lost its power, and nothing is raised until the player has said so.
+
+The self-test calculates at the new speed and compares with what came out at normal speed (os/kernel/speed-test.c). Passing it
+is no proof, but a chip that cannot do it at all is found before a game or a save is at stake."""
 import asyncio
 import fcntl
 import hashlib
 import json
 import logging
 import os
+import re
 import subprocess
+import time
 from pathlib import Path
 
 from gshelper.server import OneOf, Refused, command
@@ -24,13 +29,29 @@ NOTE, GOOD, LOCK = "var/lib/gameshell/speed-run.json", "run/gs-boot-ok", "run/gs
 WATCHDOG = ("busctl", "set-property", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager",
             "RuntimeWatchdogUSec", "t")
 SIXTEEN = "16000000"                                # microseconds; the most this chip's watchdog can wait
+SECONDS, SILENT = {1200: 60, 1400: 180}, 10          # of the test, at that speed; seconds without a word from the program
 NOTHING = {"table": None, "chosen": NORMAL, "passed": [], "failed": [], "news": None}
 
 
 async def _run(*cmd):
     p = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
-    out = (await p.communicate())[0].decode(errors="replace")
+    try:
+        out = (await p.communicate())[0].decode(errors="replace")
+    finally:
+        _kill(p)                                    # waiting for it was given up
     return p.returncode, out
+
+
+def _kill(p):
+    if p.returncode is None:
+        try:
+            p.kill()
+        except ProcessLookupError:
+            pass
+
+
+async def _start(*cmd):
+    return await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
 
 
 def _last(*cmd):
@@ -50,14 +71,18 @@ def _fsync(folder):
 
 
 class Speed:
-    def __init__(self, state, root=Path("/"), run=_run, write=lambda path, text: path.write_text(text), release=os.uname().release, last=_last):
+    def __init__(self, state, root=Path("/"), run=_run, write=lambda path, text: path.write_text(text), release=os.uname().release, last=_last,
+                 start=_start, clock=time.monotonic, sleep=asyncio.sleep, sync=os.sync):
         self.state, self.root, self.run, self.write, self.release, self.last = state, root, run, write, release, last
+        self.start, self.clock, self.sleep, self.sync = start, clock, sleep, sync
         self.tell = lambda e: None
+        self.updating = self.sharing = lambda: False        # an update that only begins; TinyCloud. main.py sets both
         self.lock = asyncio.Lock()                  # one change of the speed at a time
         self.now = None                             # the raised speed that is on; 0: it should be off, but that did not work
         self.guarded = False                        # the watchdog is on
         self.broken = False                         # raising failed: not again until somebody chooses it again
-        self.launcher = self.testing = False
+        self.launcher = self.testing = self.halt = False
+        self.job = self.program = None              # the test, and what it runs
         self.chip, self.table, self.memory, self.known = None, None, dict(NOTHING), False
 
     # ---- what the kernel says
@@ -259,6 +284,10 @@ class Speed:
 
     def close(self):
         """The helper ends, in order: with the GameShell, or for an update."""
+        if self.job:
+            self.job.cancel()
+        if self.program:
+            _kill(self.program)
         if self.now is None and not self.guarded and not (self.root / NOTE).exists():       # a note: it was about to be raised
             return
         self._down()
@@ -266,7 +295,103 @@ class Speed:
         self.guarded = False
 
     def alone(self):
-        self.launcher = False
+        self.launcher, self.halt = False, True
+
+    # ---- the self-test
+    def _celsius(self):
+        for d in sorted((self.root / "sys/class/thermal").glob("thermal_zone*")):
+            t = self._read((d / "temp").relative_to(self.root))
+            if self._read((d / "type").relative_to(self.root)) == "cpu-thermal" and t.isdigit():
+                return int(t) // 1000
+        return None
+
+    def _may_go_on(self):
+        return not self.halt and self.launcher and (self.root / GOOD).exists() and not self._updating()
+
+    async def _test(self, mhz):
+        result = "stopped"
+        try:
+            try:
+                result = await self._calculate(mhz)
+            except Exception:
+                log.exception("speed test")
+            await self._end_program()
+            async with self.lock:                   # normal speed first, then something is written
+                if self.now is not None or self.guarded:
+                    await self._lower()
+            m, others = self.memory, lambda name: [x for x in self.memory[name] if x != mhz]
+            if result == "passed":
+                self.keep(passed=sorted([*others("passed"), mhz]), failed=others("failed"), chosen=mhz, news=None)
+            elif result == "failed":
+                self.keep(passed=others("passed"), failed=sorted([*others("failed"), mhz]), chosen=NORMAL if m["chosen"] == mhz else m["chosen"])
+            self.broken = self.testing = False
+            await self.settle()                     # to the new speed, or to the one from before
+        finally:
+            self.testing = False
+            self.tell({"event": "speed-tested", "mhz": mhz, "result": result})
+
+    async def _calculate(self, mhz):
+        program = str(self.root / "usr/lib/gs-kernel" / self.release / "speed-test")
+        async with self.lock:
+            if self.now is not None or self.guarded:
+                await self._lower()
+            self.keep()                             # for this chip: a freeze in the very first test has to find something
+            await asyncio.to_thread(self.sync)      # what others have written: nothing is on its way when it freezes
+            try:
+                code, out = await asyncio.wait_for(self.run(program, "sums"), 30)
+            except TimeoutError:
+                return "failed"
+            if code or not re.fullmatch(r"[0-9a-f]{8}( [0-9a-f]{8}){3}\n", out):
+                log.warning("speed-test sums: %s %s", code, out.strip()[-200:])
+                return "failed"
+            if not await self._raise(mhz, True, self._may_go_on):
+                return "failed" if self.broken else "stopped"
+        p = self.program = await self.start(program, "run", *out.split())
+        said = {"at": self.clock(), "wrong": None}
+        ears = asyncio.create_task(self._listen(p, said))
+        try:
+            return await self._watch(mhz, p, said)
+        finally:
+            ears.cancel()
+
+    async def _listen(self, p, said):
+        while line := (await p.stdout.readline()).decode(errors="replace").strip():
+            said["at"] = self.clock()
+            if not line.startswith("round "):
+                said["wrong"] = line
+
+    async def _watch(self, mhz, p, said):
+        begun = last = self.clock()
+        counted, told = 0.0, -1
+        while True:
+            now = self.clock()
+            if self._read(POLICY + "cpuinfo_cur_freq") == str(SPEEDS[mhz]):         # the real clock, not what was asked for
+                counted += now - last
+            last = now
+            if not self._may_go_on():
+                return "stopped"
+            if said["wrong"] or p.returncode is not None or now - said["at"] > SILENT:
+                log.warning("speed test at %d MHz: %s", mhz, said["wrong"] or ("no answer" if p.returncode is None else "it ended with %s" % p.returncode))
+                return "failed"
+            if counted >= SECONDS[mhz]:
+                return "passed"
+            if now - begun >= 2 * SECONDS[mhz]:
+                return "warm"
+            if int(now - begun) != told:
+                told = int(now - begun)
+                self.tell({"event": "speed-test", "mhz": mhz, "left": SECONDS[mhz] - int(counted), "celsius": self._celsius()})
+            await self.sleep(0.25)
+
+    async def _end_program(self):
+        p, self.program = self.program, None
+        if p is None:
+            return
+        p.stdin.close()
+        try:
+            await asyncio.wait_for(p.wait(), 2)
+        except TimeoutError:
+            _kill(p)
+            await p.wait()
 
     # ---- commands
     @command("speed")
@@ -297,6 +422,34 @@ class Speed:
             raise Refused("This speed could not be switched on.")
         return self.speed()
 
+    @command("speed-test", mhz=OneOf(*SPEEDS))
+    async def test(self, mhz):
+        """Begins the test and answers how many seconds it takes. The rest is told in events."""
+        if self.testing:
+            raise Refused("The speed test is running.")
+        self.testing = True                         # before anything is waited for: nothing else begins now
+        try:
+            if mhz not in self._there():
+                raise Refused("That is not possible.")
+            if self._updating() or self.updating():
+                raise Refused("An update is running already.")
+            if self.sharing():
+                raise Refused("Please turn TinyCloud off first.")
+            if (await self.run("systemctl", "is-active", "gs-add.service"))[1].strip() in ("active", "activating"):
+                raise Refused("New games are being put in place. One moment, please.")
+            if not (self.root / GOOD).exists():
+                raise Refused("The GameShell has just started. Please try again in a minute.")
+        except BaseException:
+            self.testing = False
+            raise
+        self.halt = False
+        self.job = asyncio.create_task(self._test(mhz))
+        return SECONDS[mhz]
+
+    @command("speed-test-stop")
+    def test_stop(self):
+        self.halt = True
+
     @command("speed-seen")
     def seen(self):
         if (self.memory["news"] or {}).get("what") == "failed":
@@ -305,6 +458,9 @@ class Speed:
     @command("speed-hold")
     async def hold(self):
         """gs-update has its lock and is about to write. The answer means: the speed is normal."""
+        if self.testing and self.job:
+            self.halt = True
+            await asyncio.wait([self.job])
         async with self.lock:
             if self.now is not None and not await self._lower():
                 raise Refused("That did not work.")

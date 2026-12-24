@@ -235,3 +235,13 @@ def test_an_extra_needs_power_too(up):
     with pytest.raises(Refused, match="charg"):
         do(up.extra_add("id"))
     assert not started(up)
+
+
+def test_nothing_that_writes_starts_during_the_test(up):
+    """Settings > Speed: that test may end in a freeze."""
+    up.testing = lambda: True
+    package = next(iter(systems.packages()))
+    for f in (up.install, lambda: up.extra_add(extras.EXTRAS[0].id), lambda: up.add(package), lambda: up.remove(package)):
+        with pytest.raises(Refused, match="The speed test is running."):
+            do(f())
+    assert not up.busy and not [c for c in up.runs.commands if c[0] == "systemd-run"]

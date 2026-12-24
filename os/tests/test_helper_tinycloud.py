@@ -4,6 +4,7 @@ import re
 
 import pytest
 
+from gshelper.server import Refused
 from gshelper.state import State
 from gshelper.tinycloud import ALPHABET, TinyCloud
 
@@ -227,3 +228,11 @@ def test_a_switch_during_the_start_waits_for_it(tc):
     assert tc.run.ran("systemctl", "--user", "-M", "cpi@", "stop", "gs-airplay.service")
     last_start = max(i for i, (c, _) in enumerate(tc.run) if "start" in c)
     assert last_start < max(i for i, (c, _) in enumerate(tc.run) if "stop" in c)
+
+
+def test_nothing_that_writes_starts_during_the_test(tc):
+    """Settings > Speed: that test may end in a freeze."""
+    tc.testing = lambda: True
+    with pytest.raises(Refused, match="The speed test is running."):
+        do(tc.tinycloud(True))
+    assert do(tc.tinycloud())["on"] is False and not tc.run

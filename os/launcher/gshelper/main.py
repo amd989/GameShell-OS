@@ -34,7 +34,9 @@ async def _main():
     cloud = TinyCloud(state)
     speed = Speed(state)
     volume.sound = sound
-    power.updating = lambda: updates.busy
+    power.updating = speed.updating = lambda: updates.busy
+    updates.testing = cloud.testing = lambda: speed.testing
+    speed.sharing = lambda: state.get("tinycloud", False) or cloud.busy.locked()
     status = Status(volume, power, wifi)
     helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, sound, cloud, Gateway(wifi), System(state), speed])
     speed.begin()

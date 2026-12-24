@@ -25,6 +25,7 @@ class Updates:
     def __init__(self, power, run=_run, file=Path("/run/gs-update/state.json")):
         self.power, self.run, self.file, self.tell, self.last = power, run, file, lambda e: None, None
         self.starting = False                       # systemd does not know the unit yet
+        self.testing = lambda: False                # the speed test: it may end in a freeze (speed.py)
 
     @command("update-state")
     def state(self):
@@ -54,6 +55,8 @@ class Updates:
     async def _start(self, *what):
         if self.busy:
             raise Refused("An update is running already.")
+        if self.testing():
+            raise Refused("The speed test is running.")
         b = self.power.battery()
         if not (b["battery"] is None or b["charging"] or b["usb"] or b["battery"] > ENOUGH):
             raise Refused("The battery is too low for this. Please connect the charger.")
