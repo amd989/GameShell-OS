@@ -1,6 +1,7 @@
 """RetroArch's settings: the owner's own file, plus a few lines for each game."""
 import os
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 # The two layouts 0.5 could switch between: which key is which button. "xbox" matches the letters printed on the GameShell.
@@ -57,6 +58,29 @@ def offer(home):
                 at.symlink_to(target)
         except OSError as e:
             print("%s is not in RetroArch's menu: %s" % (name, e))
+
+
+# What one wrong choice can spoil. In "config" are the effects, buttons and options saved for one game or emulator; the second is
+# 0.5's place for those options. The settings file is the last: while it is there, Restore can be done again after a power cut.
+MOVED = ("config", "retroarch-core-options.cfg", "retroarch.cfg")
+
+
+def restore(home, now=None):
+    """RetroArch as on a new card, from its next start on. Returns the folder where the old settings are now, None without any."""
+    at = home / ".config/retroarch"
+    there = [n for n in MOVED if os.path.lexists(at / n)]
+    if not there:
+        return None
+    (at / "before").mkdir(exist_ok=True)
+    name = (now or datetime.now()).strftime("%Y-%m-%d %H.%M")
+    to, n = at / "before" / name, 1
+    while os.path.lexists(to):
+        n += 1
+        to = at / "before" / ("%s (%d)" % (name, n))
+    to.mkdir()
+    for f in there:
+        os.rename(at / f, to / f)
+    return to
 
 
 def run_config(save_dir, state_dir, bios, layout, audio="default"):

@@ -1,6 +1,8 @@
 """RetroArch's settings, checked with Debian's RetroArch itself: what it writes back is what it understood."""
+import os
 import re
 import subprocess
+from datetime import datetime
 from pathlib import Path
 import pytest
 from conftest import SRC
@@ -178,3 +180,69 @@ def test_no_setting_is_written(card):
     before = mine.read_bytes()
     settings.offer(card)
     assert mine.read_bytes() == before
+
+
+# ---- Settings > Restore RetroArch
+WHEN = datetime(2026, 12, 24, 13, 10, 59)
+
+
+@pytest.fixture
+def used(tmp_path):
+    """A home after some weeks."""
+    files = {"retroarch.cfg": 'video_driver = "broken"', "retroarch-core-options.cfg": "old", "config/mGBA/a game.glslp": "effect", "config/remaps/mGBA/mGBA.rmp": "keys",
+             "content_history.lpl": "list", "cheats/one.cht": "cheat", "playlists/mine.lpl": "mine", "states/mGBA/a.state": "state", "saves/a.srm": "save", "shaders/mine.glslp": "mine"}
+    for name, text in files.items():
+        f = tmp_path / ".config/retroarch" / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    set_layout(tmp_path, "snes")
+    return tmp_path
+
+
+def contents(folder):
+    return {str(f.relative_to(folder)): f.read_bytes() for f in folder.rglob("*") if f.is_file()}
+
+
+def test_restore_moves_what_can_break_a_picture(used):
+    before = contents(used)
+    to = settings.restore(used, WHEN)
+    assert to == used / ".config/retroarch/before/2026-12-24 13.10"
+    gone = {k for k in before if re.match(r"\.config/retroarch/(retroarch\.cfg|retroarch-core-options\.cfg|config/)", k)}
+    assert len(gone) == 4 and contents(to) == {k.removeprefix(".config/retroarch/"): before[k] for k in gone}
+    assert {k: v for k, v in contents(used).items() if "/before/" not in k} == {k: v for k, v in before.items() if k not in gone}
+    assert layout(used) == "snes"
+
+
+def test_after_restore_ours_are_written(used):
+    settings.restore(used, WHEN)
+    assert user_config(used, TEMPLATE).read_text() == TEMPLATE.read_text()
+
+
+def test_twice_in_a_minute_keeps_both(used):
+    """Or when the clock was set back."""
+    first = settings.restore(used, WHEN)
+    user_config(used, TEMPLATE)
+    second = settings.restore(used, WHEN)
+    assert second.name == first.name + " (2)" and "broken" in (first / "retroarch.cfg").read_text() and (second / "retroarch.cfg").read_text() == TEMPLATE.read_text()
+
+
+def test_nothing_to_restore(tmp_path):
+    assert settings.restore(tmp_path, WHEN) is None and not (tmp_path / ".config").exists()
+
+
+def test_a_power_cut_in_the_middle(used, monkeypatch):
+    """The settings file goes last: as long as it is there, a second Restore finishes the first."""
+    real, done = os.rename, []
+
+    def rename(a, b):
+        if done:
+            raise OSError("no power")
+        done.append(a)
+        real(a, b)
+    monkeypatch.setattr(settings.os, "rename", rename)
+    with pytest.raises(OSError):
+        settings.restore(used, WHEN)
+    monkeypatch.undo()
+    assert (used / ".config/retroarch/retroarch.cfg").exists()
+    settings.restore(used, WHEN)
+    assert not any((used / ".config/retroarch" / n).exists() for n in ("retroarch.cfg", "retroarch-core-options.cfg", "config"))

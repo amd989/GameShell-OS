@@ -109,6 +109,28 @@ Not brought back: FinalBurn Neo, whose license does not fit this project for now
 your own core to `apps/emulators`); Fceux+ and Ohboy+, whose games NESTOPIA and MGBA play; SamplerBox and BatMon; and
 Mail, Manual and Operation, which came in Chinese only (your own copies in `apps/Menu` still show up).
 
+## RetroArch: picture effects and settings
+
+Shift+MENU in a game opens RetroArch's menu, for the games that run in RetroArch.
+
+**Picture effects.** Shaders, Load Preset, `GameShell`, then one of these:
+
+| Effect | For |
+| --- | --- |
+| Sharp | any game: clear edges instead of soft ones |
+| Game Boy Advance colors, Game Boy Color colors | colors as those screens showed them |
+| LCD grid, LCD lines | the look of a handheld's screen |
+| Scanlines (TV), Old TV (TV) | on a TV. The GameShell's own screen has too few lines for them |
+
+An effect lasts until the game ends. "Save Preset" in the same place keeps it for this game, this emulator or all of them. Effects of
+your own go to `.config/retroarch/shaders` in the home folder. RetroArch's filters are in its menu too (Settings, Video, Video Filter,
+`RetroArch`), but the processor has to draw those, and many are too slow.
+
+**When RetroArch does not work any more:** Settings, "Restore RetroArch". It starts as on a new card next time. That covers
+its settings and what you saved for single games or emulators: effects, buttons, options. Your games, saves, save states and
+Button Layout stay. The old settings are kept in `.config/retroarch/before`, in a folder with the date. To take them back, end
+RetroArch and move what is in that folder back to `.config/retroarch`.
+
 ## Speed
 
 The processor runs at 1008 MHz. Settings, Speed can raise that to 1200 or 1400 MHz, for games that are a little too slow.

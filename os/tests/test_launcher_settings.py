@@ -6,7 +6,7 @@ import re
 import pygame
 import pytest
 
-from conftest import SRC
+from conftest import OUT, SRC
 from launcher_kit import A, B, DEFAULT, DOWN, LANGS, LEFT, RIGHT, UP, X, Y, make, picture
 from gsgames import settings as games_settings
 from gsgames.extras import EXTRAS
@@ -35,13 +35,13 @@ def labels(app):
 def test_settings_list_is_0_5s(app):
     settings.open(app)
     assert labels(app) == ["Airplane Mode", "Power Options", "Speed", "Wi-Fi", "Bluetooth", "Sound Volume", "BackLight Brightness", "Storage", "Timezone",
-                           "Languages", "Notification", "Update", "Retroarch cores manager", "Extras", "About", "Power OFF", "Buttons Layout", "Theme Manager",
+                           "Languages", "Notification", "Update", "Retroarch cores manager", "Restore RetroArch", "Extras", "About", "Power OFF", "Buttons Layout", "Theme Manager",
                            "Network gateway switch"]
 
 
 # 0.5's names stay the keys, so its translations keep working. This is what English shows for them.
 SHOWN = ["Airplane Mode", "Power Options", "Speed", "Wi-Fi", "Bluetooth", "Volume", "Brightness", "Storage", "Time Zone", "Language", "Notifications", "Update",
-         "RetroArch Cores", "Extras", "About", "Power Off", "Button Layout", "Themes", "Internet Connection"]
+         "RetroArch Cores", "Restore RetroArch", "Extras", "About", "Power Off", "Button Layout", "Themes", "Internet Connection"]
 
 
 def test_settings_reads_well_in_english(app):
@@ -469,3 +469,52 @@ def test_pictures_in_german(app):
     app.wait(2)
     settings.open(app)
     picture("settings-german", app)
+
+
+# ---- Restore RetroArch
+def restoring(app):
+    settings.open(app)
+    app.page.choose(labels(app).index("Restore RetroArch"))
+    app.press(A)
+    return app.user / ".config/retroarch"
+
+
+def test_restore_asks_first(app):
+    f = restoring(app) / "retroarch.cfg"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("mine")
+    assert app.page.text == "Put RetroArch's settings back to how they came? Your games and saves stay." and app.page.title == "Restore RetroArch"
+    picture("retroarch_restore", app)
+    app.press(B)
+    assert f.read_text() == "mine" and not (f.parent / "before").exists()
+    app.press(A, A)
+    assert not f.exists() and [d.name for d in (f.parent / "before").glob("*/*")] == ["retroarch.cfg"]
+    assert app.message == "Done. RetroArch starts with our settings next time."
+
+
+def test_restore_without_anything_to_put_away(app):
+    assert not restoring(app).exists()
+    app.press(A)
+    assert app.message.startswith("Done.") and not (app.user / ".config/retroarch").exists()
+
+
+def test_restore_that_does_not_work(app):
+    at = restoring(app)
+    at.mkdir(parents=True)
+    (at / "retroarch.cfg").write_text("mine")
+    (at / "before").write_text("not a folder")
+    app.press(A)
+    assert app.message == "That did not work." and (at / "retroarch.cfg").read_text() == "mine"
+
+
+@pytest.mark.parametrize("file, shown", languages(LANGS))
+def test_restores_question_is_whole_in_every_language(tmp_path, file, shown):
+    app = make(tmp_path, IconPage("GameShell", [Entry("Settings"), Entry("Retro Games")]), language=file)
+    restoring(app)
+    text, drawn, real = app.tr(app.page.text), [], app.canvas.text
+    assert ("Your games and saves stay." in text) == file.startswith("00")
+    app.canvas.text = lambda at, t, *a, **k: drawn.append(t) or real(at, t, *a, **k)
+    app.dirty = True
+    app.run_once([], app.now)
+    assert text.replace(" ", "") in "".join(drawn).replace(" ", "")
+    pygame.image.save(app.canvas.surface, str(OUT / "pictures" / ("restore_%s.png" % file[:2])))         # to look at
