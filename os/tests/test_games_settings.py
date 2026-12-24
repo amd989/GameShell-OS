@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 import pytest
 from conftest import SRC
+from gsgames import settings
 from gsgames.settings import LAYOUTS, layout, run_config, set_layout, user_config
 
 TEMPLATE = SRC / "games/files/usr/share/gameshell/retroarch.cfg"
@@ -112,3 +113,68 @@ def test_volume_keys_belong_to_the_helper(tmp_path):
     """RetroArch would count them a second time. Also when the player's own settings still have them."""
     lines = run_config(tmp_path, tmp_path, tmp_path, "xbox").splitlines()
     assert 'input_volume_up = "nul"' in lines and 'input_volume_down = "nul"' in lines
+
+
+# ---- effects and filters in RetroArch's menu
+@pytest.fixture
+def card(tmp_path, monkeypatch):
+    """What is installed, and an empty home."""
+    links = {}
+    for name in ("shaders/GameShell", "filters/video/RetroArch", "filters/audio/RetroArch"):
+        links[name] = tmp_path / "usr" / name.replace("/", "-")
+        links[name].mkdir(parents=True)
+        (links[name] / "one").touch()
+    assert list(settings.LINKS) == list(links)
+    monkeypatch.setattr(settings, "LINKS", links)
+    (tmp_path / "home").mkdir()
+    return tmp_path / "home"
+
+
+def test_effects_and_filters_are_offered(card):
+    for _ in range(2):
+        settings.offer(card)
+        for name, target in settings.LINKS.items():
+            at = card / ".config/retroarch" / name
+            assert at.is_symlink() and at.resolve() == target.resolve() and (at / "one").exists()
+
+
+def test_the_installed_folder_is_the_one_we_fill():
+    assert str(settings.LINKS["shaders/GameShell"]) == "/usr/share/gameshell/shaders" and (SRC / "games/files/usr/share/gameshell/shaders/Sharp.glslp").exists()
+    assert "/usr/lib/arm-linux-gnueabihf/retroarch/filters/video" == str(settings.LINKS["filters/video/RetroArch"])
+
+
+def test_what_is_not_installed_is_not_offered(card, monkeypatch):
+    monkeypatch.setitem(settings.LINKS, "filters/video/RetroArch", card / "nowhere")
+    settings.offer(card)
+    assert sorted(f.name for f in (card / ".config/retroarch").rglob("*") if f.is_symlink()) == ["GameShell", "RetroArch"]
+
+
+@pytest.mark.parametrize("kind", ["folder", "file", "link", "broken link"])
+def test_the_players_own_of_that_name_stays(card, kind):
+    at = card / ".config/retroarch/shaders/GameShell"
+    at.parent.mkdir(parents=True)
+    if kind == "folder":
+        at.mkdir()
+        (at / "mine.glslp").write_text("mine")
+    elif kind == "file":
+        at.write_text("mine")
+    else:
+        at.symlink_to(card if kind == "link" else card / "nowhere")
+    before = at.lstat()
+    settings.offer(card)
+    assert (at.lstat().st_ino, at.lstat().st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    assert (card / ".config/retroarch/filters/video/RetroArch").is_symlink()
+
+
+def test_a_folder_that_cannot_be_written_stops_nothing(card, capsys):
+    (card / ".config/retroarch").mkdir(parents=True)
+    (card / ".config/retroarch/shaders").write_text("not a folder")
+    settings.offer(card)
+    assert (card / ".config/retroarch/filters/audio/RetroArch").is_symlink() and "GameShell" in capsys.readouterr().out
+
+
+def test_no_setting_is_written(card):
+    mine = user_config(card, TEMPLATE)
+    before = mine.read_bytes()
+    settings.offer(card)
+    assert mine.read_bytes() == before

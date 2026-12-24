@@ -195,6 +195,7 @@ def retroarch_command(name, game, home, data, target, menu=False):
             extra_start.AGAIN if "core:" + name in extras.RUNS else "It can be brought back in Settings, Retroarch cores manager."))
     bios = _coleco(data / "bios") if name == "bluemsx" else data / "bios"
     mine = settings.user_config(home, TEMPLATE)
+    settings.offer(home)
     one = home / ".config/gameshell/run.cfg"
     one.parent.mkdir(parents=True, exist_ok=True)
     env = _environment()

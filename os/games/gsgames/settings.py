@@ -1,9 +1,14 @@
 """RetroArch's settings: the owner's own file, plus a few lines for each game."""
 import os
 import shutil
+from pathlib import Path
 
 # The two layouts 0.5 could switch between: which key is which button. "xbox" matches the letters printed on the GameShell.
 LAYOUTS = {"xbox": dict(a="j", b="k", x="u", y="i"), "snes": dict(a="k", b="j", x="i", y="u")}
+
+FILTERS = Path("/usr/lib/arm-linux-gnueabihf/retroarch/filters")            # Debian's
+# what RetroArch's menu finds in the player's own folders, next to what is theirs
+LINKS = {"shaders/GameShell": Path("/usr/share/gameshell/shaders"), "filters/video/RetroArch": FILTERS / "video", "filters/audio/RetroArch": FILTERS / "audio"}
 
 
 def _choice(home):
@@ -40,6 +45,18 @@ def user_config(home, template):
         shutil.copyfile(template, mine.with_name("new"))
         os.replace(mine.with_name("new"), mine)
     return mine
+
+
+def offer(home):
+    """Effects and filters in RetroArch's menu. Without them a game starts all the same, and what has this name already stays."""
+    for name, target in LINKS.items():
+        at = home / ".config/retroarch" / name
+        try:
+            if target.is_dir() and not os.path.lexists(at):
+                at.parent.mkdir(parents=True, exist_ok=True)
+                at.symlink_to(target)
+        except OSError as e:
+            print("%s is not in RetroArch's menu: %s" % (name, e))
 
 
 def run_config(save_dir, state_dir, bios, layout, audio="default"):

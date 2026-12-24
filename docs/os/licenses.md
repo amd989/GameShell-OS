@@ -60,7 +60,7 @@ not in GameShell OS, not in a package and not linked. The player copies their ow
 
 # RetroArch's picture effects
 
-In `gs-games`, unchanged, from https://github.com/libretro/glsl-shaders, commit `69d34290a8bb300764b7fcf4171c820874c6e09a`. The presets (`.glslp`)
+In `gs-games`, unchanged but for the line ends, from https://github.com/libretro/glsl-shaders, commit `69d34290a8bb300764b7fcf4171c820874c6e09a`. The presets (`.glslp`)
 are ours.
 
 | Name in the menu | File | By | License |

@@ -283,3 +283,10 @@ def test_debians_games_are_found_from_the_launcher(monkeypatch):
     assert P._environment()["PATH"].split(":")[-1] == "/usr/games"
     monkeypatch.setenv("PATH", "/usr/bin:/usr/games")
     assert P._environment()["PATH"] == "/usr/bin:/usr/games"
+
+
+def test_starting_a_game_offers_the_effects(dev, monkeypatch):
+    (dev.tmp / "effects").mkdir()
+    monkeypatch.setattr(P.settings, "LINKS", {"shaders/GameShell": dev.tmp / "effects"})
+    dev.play("MGBA", "MGBA/a.gba")
+    assert (dev.home / ".config/retroarch/shaders/GameShell").resolve() == dev.tmp / "effects"
