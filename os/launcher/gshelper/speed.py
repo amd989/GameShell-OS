@@ -1,0 +1,310 @@
+"""Settings > Speed: 1200 and 1400 MHz, above the 1008 MHz that every GameShell can do. Overclocking.
+
+One place decides which speed is right, once a second and after each command (settle), and only this one switches. A raised
+speed needs: chosen and passed its test, a kernel noted as good, the launcher there, no open question, no gs-update at work.
+
+Before the speed is raised, a note goes onto the card. An orderly end removes it. If it is still there after a start, the
+GameShell froze or lost its power, and nothing is raised until the player has said so."""
+import asyncio
+import fcntl
+import hashlib
+import json
+import logging
+import os
+import subprocess
+from pathlib import Path
+
+from gshelper.server import OneOf, Refused, command
+
+log = logging.getLogger("helper")
+NORMAL, SPEEDS = 1008, {1200: 1200000, 1400: 1392000}       # MHz as shown: kHz as the kernel has it
+NORMAL_KHZ = 1008000
+POLICY, BOOST = "sys/devices/system/cpu/cpufreq/policy0/", "sys/devices/system/cpu/cpufreq/boost"
+NOTE, GOOD, LOCK = "var/lib/gameshell/speed-run.json", "run/gs-boot-ok", "run/gs-update/lock"     # the last two: gsbase
+WATCHDOG = ("busctl", "set-property", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager",
+            "RuntimeWatchdogUSec", "t")
+SIXTEEN = "16000000"                                # microseconds; the most this chip's watchdog can wait
+NOTHING = {"table": None, "chosen": NORMAL, "passed": [], "failed": [], "news": None}
+
+
+async def _run(*cmd):
+    p = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    out = (await p.communicate())[0].decode(errors="replace")
+    return p.returncode, out
+
+
+def _last(*cmd):
+    """At the very end, when nothing is waited for any more."""
+    try:
+        subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _fsync(folder):
+    fd = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+class Speed:
+    def __init__(self, state, root=Path("/"), run=_run, write=lambda path, text: path.write_text(text), release=os.uname().release, last=_last):
+        self.state, self.root, self.run, self.write, self.release, self.last = state, root, run, write, release, last
+        self.tell = lambda e: None
+        self.lock = asyncio.Lock()                  # one change of the speed at a time
+        self.now = None                             # the raised speed that is on; 0: it should be off, but that did not work
+        self.guarded = False                        # the watchdog is on
+        self.broken = False                         # raising failed: not again until somebody chooses it again
+        self.launcher = self.testing = False
+        self.chip, self.table, self.memory, self.known = None, None, dict(NOTHING), False
+
+    # ---- what the kernel says
+    def _read(self, name):
+        try:
+            return (self.root / name).read_text().strip()
+        except (OSError, ValueError):
+            return ""
+
+    def _there(self):
+        """The raised speeds that this kernel has."""
+        have = self._read(POLICY + "scaling_boost_frequencies").split()
+        return [mhz for mhz, khz in SPEEDS.items() if str(khz) in have]
+
+    def _chip(self):
+        """Stands for this one GameShell. The serial number itself is written nowhere."""
+        serial = self._read("proc/device-tree/serial-number").strip("\0 \n")
+        return hashlib.sha256(serial.encode()).hexdigest() if serial.strip("0") else None
+
+    def _table(self):
+        """Stands for our speeds and voltages. None: this kernel has none of them."""
+        found = b""
+        for d in sorted((self.root / "proc/device-tree/opp-table-cpu").glob("opp-*")):
+            if (d / "turbo-mode").exists():
+                found += (d / "opp-hz").read_bytes() + (d / "opp-microvolt").read_bytes()
+        return hashlib.sha256(found).hexdigest() if found else None
+
+    def _updating(self):
+        """gs-update holds its lock as long as it changes something, however it ends."""
+        try:
+            with open(self.root / LOCK) as f:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return False
+        except BlockingIOError:
+            return True
+        except OSError:
+            return False
+
+    # ---- what is remembered
+    @staticmethod
+    def _sound(m):
+        """Is it a memory as we write it?"""
+        def speeds(v):
+            return type(v) is list and all(type(x) is int and x in SPEEDS for x in v)
+        news = m.get("news", 0)
+        return type(m.get("chosen")) is int and m["chosen"] in (NORMAL, *SPEEDS) and speeds(m.get("passed")) and speeds(m.get("failed")) and \
+            (news is None or type(news) is dict and news.get("what") in ("asks", "failed") and speeds([news.get("mhz")]))
+
+    def keep(self, **new):
+        self.memory = {**self.memory, **new, "table": self.table or self.memory["table"]}
+        if self.chip:                               # without a serial number: only until the next start
+            self.state.set("speed", {"chip": self.chip, **self.memory})
+
+    def _remember(self):
+        self.chip, self.table = self._chip(), self._table()
+        m = self.state.get("speed", {})
+        # of this chip, and for this table; the older kernel has no table to compare
+        self.known = bool(self.chip) and self._sound(m) and m.get("chip") == self.chip and self.table in (None, m.get("table"))
+        self.memory = {k: m[k] if k != "table" else m.get(k) for k in NOTHING} if self.known else dict(NOTHING)
+
+    # ---- the note on the card
+    def _note(self):
+        """None: there is none. {}: there is one, but nobody can read it."""
+        f = self.root / NOTE
+        if not f.exists():
+            return None
+        try:
+            n = json.loads(f.read_bytes())
+            return n if n["mhz"] in SPEEDS and type(n["test"]) is bool and type(n["boot"]) is str else {}
+        except (OSError, ValueError, KeyError, TypeError):
+            return {}
+
+    def _boot(self):
+        return self._read("proc/sys/kernel/random/boot_id")
+
+    def _write_note(self, mhz, test):
+        f = self.root / NOTE
+        f.parent.mkdir(parents=True, exist_ok=True)
+        part = f.with_suffix(".part")
+        with open(part, "w") as out:
+            json.dump({"mhz": mhz, "test": test, "boot": self._boot()}, out)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(part, f)
+        _fsync(f.parent)                            # the name too: it has to be there after a freeze a moment later
+
+    def _drop_note(self):
+        f = self.root / NOTE
+        if f.exists():
+            f.unlink()
+            _fsync(f.parent)
+
+    def _froze(self, note):
+        """It did not end in order. What was it doing?"""
+        mhz = note.get("mhz", self.memory["chosen"])
+        if not self.known or mhz not in SPEEDS:
+            return                                  # a card from another GameShell
+        log.warning("not switched off in order at %d MHz%s", mhz, ", in the test" if note.get("test") else "")
+        if note.get("test"):
+            self.keep(passed=[x for x in self.memory["passed"] if x != mhz], failed=sorted({*self.memory["failed"], mhz}),
+                      chosen=NORMAL if self.memory["chosen"] == mhz else self.memory["chosen"], news={"what": "failed", "mhz": mhz})
+        else:
+            self.keep(news={"what": "asks", "mhz": mhz})
+
+    def begin(self):
+        """Once, before anybody can ask."""
+        self._remember()
+        note = self._note()
+        ours = bool(note) and note["boot"] == self._boot()          # this helper was started again, not the GameShell
+        if note is not None and not ours:
+            self._froze(note)                       # remembered first, then the note goes
+        if ours or self._read(BOOST) == "1":
+            self.guarded = True
+            self._down()
+        elif note is not None:
+            self._drop_note()
+
+    # ---- switching
+    def _down(self):
+        """To normal speed. Every step is tried, whatever the others say. True: it is there, and the note is gone."""
+        for name, text in ((POLICY + "scaling_governor", "powersave"), (BOOST, "0"), (POLICY + "scaling_max_freq", str(NORMAL_KHZ)),
+                           (POLICY + "scaling_governor", "schedutil")):
+            try:
+                self.write(self.root / name, text)
+            except OSError as e:
+                if self.now != 0:                   # it is tried again every second: once is enough to read
+                    log.warning("%s %s: %s", name, text, e)
+        if self._read(BOOST) == "1":
+            self.now = 0
+            return False
+        self.now = None
+        self._drop_note()
+        return True
+
+    def _up(self, khz):
+        """No await in here: nothing comes between the steps. The slowest speed first, so that the moment in which the
+        kernel allows its highest one passes unused."""
+        self.write(self.root / (POLICY + "scaling_governor"), "powersave")
+        self.write(self.root / BOOST, "1")
+        self.write(self.root / (POLICY + "scaling_max_freq"), str(khz))
+        limit = self._read(POLICY + "scaling_max_freq")
+        if not limit.isdigit() or int(limit) > khz:         # below is possible: slowed down by heat
+            raise OSError("the limit is %s, not %d" % (limit, khz))
+        self.write(self.root / (POLICY + "scaling_governor"), "ondemand")
+
+    async def _watchdog(self, on):
+        if on == self.guarded:
+            return
+        code, out = await self.run(*WATCHDOG, SIXTEEN if on else "0")
+        if code:
+            log.warning("watchdog: %s", out.strip()[-200:])
+            if on:
+                raise OSError("no watchdog")
+        self.guarded = on
+
+    async def _lower(self):
+        done = self._down()
+        if done:
+            await self._watchdog(False)
+        return done
+
+    async def _raise(self, mhz, test, allowed):
+        """True: it is on. False: not allowed any more, or it failed; then the speed is normal again."""
+        try:
+            self._write_note(mhz, test)
+            await self._watchdog(True)
+            if allowed():                           # something may have begun while the note was written
+                self._up(SPEEDS[mhz])
+                self.now = mhz
+                return True
+        except OSError as e:
+            log.warning("%d MHz: %s", mhz, e)
+            self.broken = True
+        self.guarded = True                         # perhaps: a "0" too many does no harm
+        await self._lower()
+        return False
+
+    # ---- which speed is right
+    def _wanted(self):
+        mhz = self.memory["chosen"]
+        fine = mhz in SPEEDS and mhz in self.memory["passed"] and self.launcher and not self.broken and not self.testing and \
+            (self.memory["news"] or {}).get("what") != "asks" and mhz in self._there() and (self.root / GOOD).exists() and not self._updating()
+        return mhz if fine else None
+
+    async def settle(self):
+        async with self.lock:
+            if self.testing:
+                return
+            want = self._wanted()
+            if want is None and (self.now is not None or self.guarded):
+                await self._lower()
+            elif want != self.now:
+                await self._raise(want, False, lambda: self._wanted() == want)
+
+    async def follow(self):
+        while True:
+            await self.settle()
+            await asyncio.sleep(1)
+
+    def close(self):
+        """The helper ends, in order: with the GameShell, or for an update."""
+        if self.now is None and not self.guarded and not (self.root / NOTE).exists():       # a note: it was about to be raised
+            return
+        self._down()
+        self.last(*WATCHDOG, "0")
+        self.guarded = False
+
+    def alone(self):
+        self.launcher = False
+
+    # ---- commands
+    @command("speed")
+    def speed(self):
+        there, m = self._there(), self.memory
+        return {"speeds": [{"mhz": NORMAL, "state": "passed"}] +
+                          [{"mhz": x, "state": "passed" if x in m["passed"] else "failed" if x in m["failed"] else "new"} for x in there],
+                "chosen": m["chosen"] if m["chosen"] in there and not self.broken else NORMAL, "news": m["news"]}
+
+    @command("speed-ready")
+    async def ready(self):
+        """The launcher is there: the player can see what happens."""
+        self.launcher = True
+        return self.speed()
+
+    @command("speed-set", mhz=OneOf(NORMAL, *SPEEDS))
+    async def choose(self, mhz):
+        if self.testing:
+            raise Refused("The speed test is running.")
+        if mhz != NORMAL and (mhz not in self._there() or mhz not in self.memory["passed"]):
+            raise Refused("That is not possible.")
+        self.broken = False
+        self.keep(chosen=mhz, news=None)
+        await self.settle()
+        if self.broken:
+            self.keep(chosen=NORMAL)
+            self.broken = False
+            raise Refused("This speed could not be switched on.")
+        return self.speed()
+
+    @command("speed-seen")
+    def seen(self):
+        if (self.memory["news"] or {}).get("what") == "failed":
+            self.keep(news=None)
+
+    @command("speed-hold")
+    async def hold(self):
+        """gs-update has its lock and is about to write. The answer means: the speed is normal."""
+        async with self.lock:
+            if self.now is not None and not await self._lower():
+                raise Refused("That did not work.")

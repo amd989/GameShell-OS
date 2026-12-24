@@ -11,6 +11,7 @@ from gshelper.power import Power
 from gshelper.screen import Screen
 from gshelper.server import Helper
 from gshelper.sound import Sound
+from gshelper.speed import Speed
 from gshelper.state import State
 from gshelper.tinycloud import TinyCloud
 from gshelper.status import Status
@@ -31,10 +32,19 @@ async def _main():
     updates = Updates(power)
     sound = Sound(volume, state)
     cloud = TinyCloud(state)
+    speed = Speed(state)
     volume.sound = sound
     power.updating = lambda: updates.busy
     status = Status(volume, power, wifi)
-    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, sound, cloud, Gateway(wifi), System(state)])
+    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, sound, cloud, Gateway(wifi), System(state), speed])
+    speed.begin()
+    try:
+        await _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed)
+    finally:
+        speed.close()                               # normal speed, and no note that looks like a freeze
+
+
+async def _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed):
     await helper.listen(SOCKET)
     asyncio.get_running_loop().create_task(cloud.apply())        # an off may have been cut short
     await bus.connect()
@@ -42,7 +52,7 @@ async def _main():
     await bluetooth.mirror.start()
     end = asyncio.Event()
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, end.set)
-    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), updates.follow(), sound.follow(), bus.ended(), end.wait())]
+    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), updates.follow(), sound.follow(), speed.follow(), bus.ended(), end.wait())]
     done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
     for j in done:
         j.result()                                  # one that broke ends the helper; systemd starts it again
