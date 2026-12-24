@@ -1,6 +1,6 @@
 # Stage 6, part 2b: picture effects for RetroArch, and putting its settings back
 
-Status: waiting for the owner's approval. "Owner" marks what they decided, "Call" what I decided.
+Status: approved by the owner on 2026-12-24, with the download of the seven files. "Owner" marks what they decided, "Call" what I decided.
 
 ## Why
 
