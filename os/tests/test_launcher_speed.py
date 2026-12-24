@@ -293,6 +293,25 @@ def test_the_credits_over_the_test_do_not_keep_it_awake(app):
     assert isinstance(app.page, Credits) and not app.idle.busy
 
 
+def test_1400_without_a_battery(app):
+    now(app, state("passed", "battery"))
+    speed.open(app)
+    assert rows(app)[2] == ("1400 MHz", "Needs a battery", False)
+    picture("speed_battery", app)
+    app.press(DOWN, DOWN, A)
+    assert app.message.startswith("At 1400 MHz the GameShell needs more power") and not asked(app) and isinstance(app.page, speed.Speed)
+
+
+def test_the_test_says_what_to_do_when_it_is_off(app):
+    """Without power there is no start by itself. It happened."""
+    testing(app)
+    drawn, real = [], app.canvas.text
+    app.canvas.text = lambda at, t, *a, **k: drawn.append(t) or real(at, t, *a, **k)
+    app.dirty = True
+    app.run_once([], app.now)
+    assert "press the power button" in " ".join(drawn)
+
+
 # ---- the other languages
 @pytest.mark.parametrize("file, shown", languages(LANGS))
 def test_the_warning_is_whole_in_every_language(tmp_path, monkeypatch, file, shown):

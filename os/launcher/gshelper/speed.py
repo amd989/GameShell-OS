@@ -26,6 +26,8 @@ NORMAL, SPEEDS = 1008, {1200: 1200000, 1400: 1392000}       # MHz as shown: kHz 
 NORMAL_KHZ = 1008000
 POLICY, BOOST = "sys/devices/system/cpu/cpufreq/policy0/", "sys/devices/system/cpu/cpufreq/boost"
 NOTE, GOOD, LOCK = "var/lib/gameshell/speed-run.json", "run/gs-boot-ok", "run/gs-update/lock"     # the last two: gsbase
+BATTERY, NEEDS_IT = "sys/class/power_supply/axp20x-battery/present", (1400,)
+POWER = "At 1400 MHz the GameShell needs more power than USB alone gives. Put a battery in first."
 WATCHDOG = ("busctl", "set-property", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager",
             "RuntimeWatchdogUSec", "t")
 SIXTEEN = "16000000"                                # microseconds; the most this chip's watchdog can wait
@@ -96,6 +98,11 @@ class Speed:
         """The raised speeds that this kernel has."""
         have = self._read(POLICY + "scaling_boost_frequencies").split()
         return [mhz for mhz, khz in SPEEDS.items() if str(khz) in have]
+
+    def _power(self, mhz):
+        """On USB alone (900 mA) the GameShell switched itself off two seconds into the test at 1400 MHz, and without power no
+        watchdog starts it again. One busy core at that speed was fine, so it is not the chip."""
+        return mhz not in NEEDS_IT or self._read(BATTERY) == "1"
 
     def _chip(self):
         """Stands for this one GameShell. The serial number itself is written nowhere."""
@@ -275,7 +282,8 @@ class Speed:
     def _wanted(self):
         mhz = self.memory["chosen"]
         fine = mhz in SPEEDS and mhz in self.memory["passed"] and self.launcher and not self.broken and \
-            (self.memory["news"] or {}).get("what") != "asks" and mhz in self._there() and (self.root / GOOD).exists() and not self._updating()
+            (self.memory["news"] or {}).get("what") != "asks" and mhz in self._there() and self._power(mhz) and (self.root / GOOD).exists() and \
+            not self._updating()
         return mhz if fine else None
 
     async def settle(self):
@@ -318,8 +326,8 @@ class Speed:
                 return int(t) // 1000
         return None
 
-    def _may_go_on(self):
-        return not self.halt and self.launcher and (self.root / GOOD).exists() and not self._updating()
+    def _may_go_on(self, mhz):
+        return not self.halt and self._power(mhz) and self.launcher and (self.root / GOOD).exists() and not self._updating()
 
     async def _test(self, mhz):
         result = "stopped"
@@ -358,7 +366,7 @@ class Speed:
             if code or not re.fullmatch(r"[0-9a-f]{8}( [0-9a-f]{8}){3}\n", out):
                 log.warning("speed-test sums: %s %s", code, out.strip()[-200:])
                 return "failed"
-            if not await self._raise(mhz, True, self._may_go_on):
+            if not await self._raise(mhz, True, lambda: self._may_go_on(mhz)):
                 return "failed" if self.broken else "stopped"
         p = self.program = await self.start(program, "run", *out.split())
         said = {"at": self.clock(), "wrong": None}
@@ -382,7 +390,7 @@ class Speed:
             if self._read(POLICY + "cpuinfo_cur_freq") == str(SPEEDS[mhz]):         # the real clock, not what was asked for
                 counted += now - last
             last = now
-            if not self._may_go_on():
+            if not self._may_go_on(mhz):
                 return "stopped"
             if said["wrong"] or p.returncode is not None or now - said["at"] > SILENT:
                 log.warning("speed test at %d MHz: %s", mhz, said["wrong"] or ("no answer" if p.returncode is None else "it ended with %s" % p.returncode))
@@ -412,8 +420,8 @@ class Speed:
     def speed(self):
         there, m = self._there(), self.memory
         return {"speeds": [{"mhz": NORMAL, "state": "passed"}] +
-                          [{"mhz": x, "state": "passed" if x in m["passed"] else "failed" if x in m["failed"] else "new"} for x in there],
-                "chosen": m["chosen"] if m["chosen"] in there and not self.broken else NORMAL, "news": m["news"]}
+                          [{"mhz": x, "state": "battery" if not self._power(x) else "passed" if x in m["passed"] else "failed" if x in m["failed"] else "new"} for x in there],
+                "chosen": m["chosen"] if m["chosen"] in there and self._power(m["chosen"]) and not self.broken else NORMAL, "news": m["news"]}
 
     @command("speed-ready")
     async def ready(self):
@@ -427,6 +435,10 @@ class Speed:
             raise Refused("The speed test is running.")
         if mhz != NORMAL and (mhz not in self._there() or mhz not in self.memory["passed"]):
             raise Refused("That is not possible.")
+        if not self._power(mhz):
+            if (self.memory["news"] or {}).get("what") == "asks":
+                self.keep(news=None)                # answered: with a battery it comes on by itself
+            raise Refused(POWER)
         self.broken = False
         self.keep(chosen=mhz, news=None)
         await self.settle()
@@ -445,6 +457,8 @@ class Speed:
         try:
             if mhz not in self._there():
                 raise Refused("That is not possible.")
+            if not self._power(mhz):
+                raise Refused(POWER)
             if self._updating() or self.updating():
                 raise Refused("An update is running already.")
             if self.sharing():

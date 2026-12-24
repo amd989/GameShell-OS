@@ -121,16 +121,20 @@ same. We tried it on one GameShell, and that one has a heatsink. Yours may get w
 the time, or may not take a speed at all. If you try it, with or without a heatsink, please
 [tell us how it went](https://github.com/amd989/GameShell-OS/issues).
 
+- **What 1200 MHz gives:** on our GameShell three emulators drew 17 to 18 % more pictures in the same time. With everything
+  busy for half an hour it stayed at about 70 °C, and was slowed down to 1117 MHz on average.
 - **Passing the test is not proof.** If games crash or behave oddly afterwards, go back to normal speed first.
 - "Too warm to finish the test": the GameShell could not stay at that speed for half of the time. Let it cool down, or use
   a lower speed. Without a heatsink 1400 MHz may always end like this.
+- **1400 MHz needs a battery.** On USB alone our GameShell switched itself off during that test. Nobody has told us yet that
+  1400 MHz works with a battery, so please do if you try it.
 - What the page calls 1400 MHz is 1392 MHz, the nearest step that the chip has.
 - Every start is at normal speed. The chosen one comes on by itself about 40 seconds later, once everything runs.
   If you start a game before that, it can stay at normal speed until you are back in the menu.
 - From 70 °C on the raised speeds are taken back step by step, and from 75 °C on also the normal one, as always.
-- If the GameShell freezes, it starts again by itself after about 16 seconds, at normal speed, and asks whether you want
-  to use the raised speed again. If you pull the power or the battery while it runs faster, it asks the same: it cannot
-  tell the two apart. Switching off with the power button is fine.
+- If the GameShell freezes, it starts again by itself after about 20 seconds, at normal speed, and asks whether you want
+  to use the raised speed again. If it is off instead, press the power button. If you pull the power or the battery while it
+  runs faster, it asks the same: it cannot tell the two apart. Switching off with the power button is fine.
 - Updates from the menu and `gs-update` always run at normal speed. If you use `apt` yourself over SSH, choose normal
   speed before.
 

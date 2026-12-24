@@ -15,6 +15,8 @@ POLICY, BOOST = "sys/devices/system/cpu/cpufreq/policy0/", "sys/devices/system/c
 NOTE, LOCK, GOOD = "var/lib/gameshell/speed-run.json", "run/gs-update/lock", "run/gs-boot-ok"
 OPPS = "proc/device-tree/opp-table-cpu/"
 SERIAL = "0123456789abcdef"
+BATTERY = "sys/class/power_supply/axp20x-battery/present"
+POWER = "At 1400 MHz the GameShell needs more power than USB alone gives."
 UP = lambda khz: [("governor", "powersave"), ("boost", "1"), ("limit", str(khz)), ("governor", "powersave"), ("governor", "performance")]
 DOWN = [("governor", "powersave"), ("boost", "0"), ("limit", "1008000"), ("governor", "schedutil")]
 
@@ -27,7 +29,7 @@ class GameShell:
         for mhz, volts in ((1104, 1320000), (1200, 1320000), (1296, 1400000), (1392, 1400000)):
             self.turbo(mhz, volts)
         self.put("proc/device-tree/serial-number", SERIAL.encode() + b"\0")
-        self.boot("one"), self.faster(True)
+        self.boot("one"), self.faster(True), self.put(BATTERY, "1\n")
 
     def put(self, name, value):
         f = self.root / name
@@ -863,3 +865,52 @@ def test_a_card_that_takes_no_writes_does_not_stop_the_helper(gs, monkeypatch, t
     with monkeypatch.context() as m:
         m.setattr(type(gs.root), "unlink", full)
         assert helper(gs).speed()["news"] and gs.get(BOOST) == "0"
+
+
+# ---- 1400 MHz needs a battery: on USB alone the GameShell switched itself off, and no watchdog helps then
+@pytest.mark.parametrize("there", ["0\n", None])
+def test_without_a_battery_1400_is_not_there(gs, there):
+    do(helper(gs, passed=[1200, 1400]).choose(1400))
+    gs.boot("two"), leave_note(gs, "two", 1400)
+    gs.put(BATTERY, there) if there else (gs.root / BATTERY).unlink()
+    s = helper(gs)
+    assert gs.normal and s.speed()["chosen"] == 1008 and [x["state"] for x in s.speed()["speeds"]] == ["passed", "passed", "battery"]
+    with pytest.raises(Refused, match=POWER):
+        do(s.choose(1400))
+    with pytest.raises(Refused, match=POWER):
+        do(s.test(1400))
+    assert not s.testing and gs.normal
+    do(s.choose(1200))
+    assert gs.at(1200000)
+
+
+def test_it_goes_down_with_the_battery_and_up_again(gs):
+    s = helper(gs, passed=[1400])
+    do(s.choose(1400))
+    gs.put(BATTERY, "0\n"), do(s.settle())
+    assert gs.normal
+    gs.put(BATTERY, "1\n"), do(s.settle())
+    assert gs.at(1392000) and s.speed()["chosen"] == 1400
+
+
+def test_a_battery_taken_out_stops_the_test(gs):
+    b = Bench(gs)
+    b.mhz, b.s_khz = 1400, 1392000
+
+    async def scene():
+        await b.s.test(1400)
+        await b.reaches(5)
+        gs.put(BATTERY, "0\n")
+        await b.s.job
+    do(scene())
+    assert b.events[-1]["result"] == "stopped" and gs.normal and 1400 not in b.s.memory["failed"]
+
+
+def test_yes_to_1400_without_a_battery_is_not_asked_for_ever(gs):
+    do(helper(gs, passed=[1400]).choose(1400))
+    gs.boot("two"), leave_note(gs, "one", 1400), gs.put(BATTERY, "0\n")
+    s = helper(gs)
+    assert s.speed()["news"]["what"] == "asks"
+    with pytest.raises(Refused, match=POWER):
+        do(s.choose(1400))
+    assert s.speed()["news"] is None and gs.normal
