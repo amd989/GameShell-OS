@@ -124,6 +124,7 @@ the time, or may not take a speed at all. If you try it, with or without a heats
   a lower speed. Without a heatsink 1400 MHz may always end like this.
 - What the page calls 1400 MHz is 1392 MHz, the nearest step that the chip has.
 - Every start is at normal speed. The chosen one comes on by itself about 40 seconds later, once everything runs.
+  If you start a game before that, it can stay at normal speed until you are back in the menu.
 - From 70 °C on the raised speeds are taken back step by step, and from 75 °C on also the normal one, as always.
 - If the GameShell freezes, it starts again by itself after about 16 seconds, at normal speed, and asks whether you want
   to use the raised speed again. If you pull the power or the battery while it runs faster, it asks the same: it cannot

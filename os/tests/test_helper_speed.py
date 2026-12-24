@@ -15,14 +15,14 @@ POLICY, BOOST = "sys/devices/system/cpu/cpufreq/policy0/", "sys/devices/system/c
 NOTE, LOCK, GOOD = "var/lib/gameshell/speed-run.json", "run/gs-update/lock", "run/gs-boot-ok"
 OPPS = "proc/device-tree/opp-table-cpu/"
 SERIAL = "0123456789abcdef"
-UP = lambda khz: [("governor", "powersave"), ("boost", "1"), ("limit", str(khz)), ("governor", "ondemand")]
+UP = lambda khz: [("governor", "powersave"), ("boost", "1"), ("limit", str(khz)), ("governor", "powersave"), ("governor", "ondemand")]
 DOWN = [("governor", "powersave"), ("boost", "0"), ("limit", "1008000"), ("governor", "schedutil")]
 
 
 class GameShell:
     """Its files, a kernel that behaves like the real one, and the programs that are started."""
     def __init__(self, root):
-        self.root, self.order, self.commands, self.fails, self.warm, self.asked = root, [], [], None, None, 1008000
+        self.root, self.order, self.commands, self.fails, self.warm, self.asked, self.late = root, [], [], None, None, 1008000, None
         self.put(OPPS + "opp-1008000000/opp-hz", (1008000000).to_bytes(8, "big"))
         for mhz, volts in ((1104, 1320000), (1200, 1320000), (1296, 1400000), (1392, 1400000)):
             self.turbo(mhz, volts)
@@ -59,14 +59,16 @@ class GameShell:
         self.order.append((name, text))
         if self.fails == (name, text):
             raise OSError(22, "Invalid argument")
-        path.write_text(text + "\n")
         limit = self.root / POLICY / "scaling_max_freq"
+        if name != "limit":
+            path.write_text(text + "\n")
         if name == "boost":
             limit.write_text("1392000\n" if text == "1" else "1008000\n")
-        if name == "limit" and self.warm:
-            limit.write_text("%d\n" % self.warm)
-        if name == "limit":
-            self.asked = int(text)
+        if name == "limit":                         # a busy kernel does that later (a workqueue), or with the next governor at once
+            self.asked = self.late = int(text)
+        if name == "governor" and self.late:
+            limit.write_text("%d\n" % (self.warm or self.late))
+            self.late = None
         if int(limit.read_text()) > self.asked and self.get(POLICY + "scaling_governor") != "powersave":
             self.order.append("TOO FAST")
 
@@ -801,3 +803,63 @@ def test_with_a_real_program(gs, monkeypatch, line, result):
         await asyncio.wait_for(s.job, 20)
     do(scene())
     assert seen[-1]["result"] == result and (gs.root / "ended").exists() == (result == "passed")
+
+
+def test_a_test_begins_only_when_the_last_one_is_over(gs):
+    """Also while the speed from before is being switched on again: nothing of the first may reach the second."""
+    b = Bench(gs, passed=[1200], chosen=1200)
+    b.mhz, b.s_khz = 1400, 1392000
+    refused = []
+
+    async def scene():
+        real = b.s.run
+
+        async def run(*cmd):
+            if cmd[0] == "busctl" and cmd[-1] != "0" and b.program:             # the speed from before comes back
+                with pytest.raises(Refused, match="The speed test is running."):
+                    await b.s.test(1200)
+                refused.append(1)
+            return await real(*cmd)
+        b.s.run = run
+        await b.s.test(1400)
+        await b.reaches(5)
+        b.s.test_stop()
+        await b.s.job
+    do(scene())
+    assert refused and not b.s.testing and gs.at(1200000)
+
+
+def test_b_right_at_the_start_counts(gs):
+    b = Bench(gs)
+    b.mhz, b.s_khz = 1200, 1200000
+
+    async def scene():
+        real = b.s.run
+
+        async def run(*cmd):
+            if cmd[0] == "systemctl":
+                b.s.test_stop()
+            return await real(*cmd)
+        b.s.run = run
+        await b.s.test(1200)
+        await b.s.job
+    do(scene())
+    assert b.events[-1]["result"] == "stopped" and b.program is None and gs.normal
+
+
+@pytest.mark.parametrize("test", [True, False])
+def test_a_card_that_takes_no_writes_does_not_stop_the_helper(gs, monkeypatch, test):
+    """A freeze can leave such a card. Volume keys, Wi-Fi and switching off are this helper's too."""
+    do(helper(gs, passed=[1200]).choose(1200))
+    gs.boot("two"), leave_note(gs, "one", 1200, test=test)
+
+    def full(*a):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as m:
+        m.setattr(State, "set", full)
+        s = helper(gs)
+        assert s.speed()["news"]["what"] == ("failed" if test else "asks") and gs.get(BOOST) == "0"
+    assert (gs.root / NOTE).exists()                        # what could not be remembered is not thrown away
+    with monkeypatch.context() as m:
+        m.setattr(type(gs.root), "unlink", full)
+        assert helper(gs).speed()["news"] and gs.get(BOOST) == "0"

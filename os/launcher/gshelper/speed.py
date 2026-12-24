@@ -171,9 +171,12 @@ class Speed:
 
     def _drop_note(self):
         f = self.root / NOTE
-        if f.exists():
-            f.unlink()
-            _fsync(f.parent)
+        try:
+            if f.exists():
+                f.unlink()
+                _fsync(f.parent)
+        except OSError as e:                        # a card that can only be read: the next start asks once more than it should
+            log.warning("%s: %s", NOTE, e)
 
     def _froze(self, note):
         """It did not end in order. What was it doing?"""
@@ -193,7 +196,11 @@ class Speed:
         note = self._note()
         ours = bool(note) and note["boot"] == self._boot()          # this helper was started again, not the GameShell
         if note is not None and not ours:
-            self._froze(note)                       # remembered first, then the note goes
+            try:
+                self._froze(note)                   # remembered first, then the note goes
+            except OSError as e:                    # a full card. The rest of this helper has to work all the same
+                log.warning("not remembered: %s", e)
+                note = None                         # it stays, for the next start
         if ours or self._read(BOOST) == "1":
             self.guarded = True
             self._down()
@@ -223,8 +230,10 @@ class Speed:
         self.write(self.root / (POLICY + "scaling_governor"), "powersave")
         self.write(self.root / BOOST, "1")
         self.write(self.root / (POLICY + "scaling_max_freq"), str(khz))
+        self.write(self.root / (POLICY + "scaling_governor"), "powersave")      # the limit is only noted, for a worker that a busy
         limit = self._read(POLICY + "scaling_max_freq")
-        if not limit.isdigit() or int(limit) > khz:         # below is possible: slowed down by heat
+        # processor runs later; with a governor the kernel applies it before it answers. Below is possible: slowed down by heat
+        if not limit.isdigit() or int(limit) > khz:
             raise OSError("the limit is %s, not %d" % (limit, khz))
         self.write(self.root / (POLICY + "scaling_governor"), "ondemand")
 
@@ -263,19 +272,21 @@ class Speed:
     # ---- which speed is right
     def _wanted(self):
         mhz = self.memory["chosen"]
-        fine = mhz in SPEEDS and mhz in self.memory["passed"] and self.launcher and not self.broken and not self.testing and \
+        fine = mhz in SPEEDS and mhz in self.memory["passed"] and self.launcher and not self.broken and \
             (self.memory["news"] or {}).get("what") != "asks" and mhz in self._there() and (self.root / GOOD).exists() and not self._updating()
         return mhz if fine else None
 
     async def settle(self):
         async with self.lock:
-            if self.testing:
-                return
-            want = self._wanted()
-            if want is None and (self.now is not None or self.guarded):
-                await self._lower()
-            elif want != self.now:
-                await self._raise(want, False, lambda: self._wanted() == want)
+            if not self.testing:
+                await self._settle()
+
+    async def _settle(self):
+        want = self._wanted()
+        if want is None and (self.now is not None or self.guarded):
+            await self._lower()
+        elif want != self.now:
+            await self._raise(want, False, lambda: self._wanted() == want)
 
     async def follow(self):
         while True:
@@ -324,10 +335,11 @@ class Speed:
                 self.keep(passed=sorted([*others("passed"), mhz]), failed=others("failed"), chosen=mhz, news=None)
             elif result == "failed":
                 self.keep(passed=others("passed"), failed=sorted([*others("failed"), mhz]), chosen=NORMAL if m["chosen"] == mhz else m["chosen"])
-            self.broken = self.testing = False
-            await self.settle()                     # to the new speed, or to the one from before
+            self.broken = False
+            async with self.lock:
+                await self._settle()                # to the new speed, or to the one from before
         finally:
-            self.testing = False
+            self.testing = False                    # only now, with everything done, may another one begin
             self.tell({"event": "speed-tested", "mhz": mhz, "result": result})
 
     async def _calculate(self, mhz):
@@ -427,7 +439,7 @@ class Speed:
         """Begins the test and answers how many seconds it takes. The rest is told in events."""
         if self.testing:
             raise Refused("The speed test is running.")
-        self.testing = True                         # before anything is waited for: nothing else begins now
+        self.testing, self.halt = True, False       # before anything is waited for: nothing else begins now, and B counts
         try:
             if mhz not in self._there():
                 raise Refused("That is not possible.")
@@ -442,7 +454,6 @@ class Speed:
         except BaseException:
             self.testing = False
             raise
-        self.halt = False
         self.job = asyncio.create_task(self._test(mhz))
         return SECONDS[mhz]
 

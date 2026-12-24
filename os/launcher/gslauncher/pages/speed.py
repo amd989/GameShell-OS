@@ -34,7 +34,7 @@ class Speed(ListPage):
 
     def _choose(self, mhz, state):
         if state == "passed":
-            self.app.do("speed-set", self._list, mhz=mhz)
+            self.app.do("speed-set", self._list, refused=self._refused, mhz=mhz)
         elif self.app.downloads.busy:               # a freeze would spoil what is written
             self.app.say("Please wait until the download is done.")
         else:
@@ -42,6 +42,10 @@ class Speed(ListPage):
             most = mhz == 1400
             text = tr(WARNING_1400 if most else WARNING) % (mhz, "3 " + tr("minutes") if most else "1 " + tr("minute"))
             self.app.ask(text, "Yes", lambda: self.app.push(Test(mhz)))
+
+    def _refused(self, why):
+        self.app.say(why)
+        self.enter()                                # which one is in use now?
 
 
 class Test(Page):
@@ -83,8 +87,10 @@ class Test(Page):
         app = self.app
         if app.page is self:
             app.back()
-        elif self in app.pages:                     # under an update, which keeps the GameShell awake itself
+        elif self in app.pages:                     # under an update, which keeps the GameShell awake itself, or the credits
+            from gslauncher.pages.update import Updating
             app.pages.remove(self)
+            app.idle.busy = any(isinstance(p, Updating) for p in app.pages)
         if words:
             app.say(words)
 

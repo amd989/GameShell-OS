@@ -3,6 +3,7 @@ import pytest
 
 from launcher_kit import A, B, DOWN, LEFT, MENU, RIGHT, START, UP, X, Y, make, picture
 from gslauncher import dialogs
+from gslauncher.app import Credits
 from gslauncher.page import Entry, IconPage
 from gslauncher.pages import settings, speed, update
 
@@ -271,3 +272,19 @@ def test_no_news_no_word(app):
     tells(app, event="connected")
     app.wait(5)
     assert app.page is app.home and not app.message and ("speed-ready", {}) in app.helper.asked and not asked(app)
+
+
+def test_after_a_refused_switch_the_tick_is_where_the_speed_is(app):
+    now(app, state("passed", "passed", chosen=1200))
+    speed.open(app)
+    app.helper.answers["speed-set"] = {"ok": False, "error": "This speed could not be switched on."}
+    app.helper.answers["speed"] = {"ok": True, "value": state("passed", "passed", chosen=1008)}
+    app.press(DOWN, DOWN, A)
+    assert app.message == "This speed could not be switched on." and [r[2] for r in rows(app)] == [True, False, False]
+
+
+def test_the_credits_over_the_test_do_not_keep_it_awake(app):
+    testing(app)
+    app.push(Credits())
+    tells(app, event="speed-tested", mhz=1200, result="stopped")
+    assert isinstance(app.page, Credits) and not app.idle.busy
