@@ -1,6 +1,7 @@
 # Stage 6 part 2a: the Speed setting
 
-Status: draft, waiting for the owner's approval. The owner chose one switch for the whole system on 2026-12-23.
+Status: approved by the owner on 2026-12-23. The owner chose one switch for the whole system, and added with the approval that
+their GameShell has a heatsink, so what it shows cannot be carried over to others, and that everybody has to be told so.
 
 Part 2 of stage 6 ("settings for everyone") is split. This is its first piece, built and released by itself. Sleep, button
 style, battery percentage, "Restore RetroArch settings" and shaders follow in a design of their own.
@@ -17,12 +18,14 @@ not check whether a GameShell could take the speed. This one switches at once, c
 - Off by default. Someone who never opens the page has the same speeds and voltages as today.
 - A GameShell that cannot take a speed finds out in a test, not in the middle of a game.
 - After a freeze the GameShell starts at normal speed and says why. In most cases it also restarts by itself.
+- Whoever turns it on has read that this is overclocking, with the risks it has on any device, and at their own risk.
 
 ## Non-goals
 
 - A speed for each system or game. The owner chose against it.
 - Speeds above 1400 MHz, speeds the player types in, or voltages the player can change.
 - A faster graphics chip or faster memory.
+- A promise that a speed works because it worked on the owner's GameShell. Each one has its own chip, and most have no heatsink.
 - Promises about battery life. The owner's GameShell has no working battery, so it cannot be measured.
 
 ## Anti-goals (a failure even if it works)
@@ -58,7 +61,8 @@ not check whether a GameShell could take the speed. This one switches at once, c
   ([forum](https://forum.clockworkpi.com/t/1-2ghz-and-beyond/5253)). That is why a test must look at results, not only
   at whether the device is still alive.
 - Ours at normal speed: 59 °C after ten minutes on four cores, 63 °C with the graphics chip busy as well. The kernel slows the
-  processor from 75 °C on.
+  processor from 75 °C on. The owner's GameShell has a heatsink now. By the dates of its files it came after these two
+  measurements, but that is not certain.
 
 The first design said that the kernel lists nothing above 1008 MHz for this chip. That was wrong, and is corrected there.
 
@@ -81,8 +85,9 @@ Speed
   1400 MHz            Not tested
 ```
 
-- **A on a speed that is not tested** explains and asks: "Faster, but warmer, and a battery lasts less long. This GameShell
-  tests itself first, for 1 minute. It may freeze and restart. Go on?" The time is 1 minute for 1200 MHz and 3 minutes for 1400 MHz,
+- **A on a speed that is not tested** warns, explains and asks: "Overclocking, at your own risk. 1200 MHz is warmer and uses more
+  battery. It can crash games, lose a save or wear the chip out sooner. The GameShell tests itself first, for 1 minute, and may
+  freeze and restart. Go on?" The time is 1 minute for 1200 MHz and 3 minutes for 1400 MHz,
   because heat needs longer to build up and that is where 1400 MHz fails. For 1400 MHz the text adds: "Not every GameShell can do this."
 - **During the test** the page counts down and shows the temperature. B stops it, and nothing changes.
 - **Passed:** the speed is on at once and has the tick.
@@ -98,7 +103,8 @@ Speed
 After every start it takes about 40 seconds until a chosen speed is on, so a game started right away begins at normal speed. About
 shows the highest speed allowed at the moment, as today: 1200 or 1392, or less while the GameShell is slowing down from heat.
 
-A test that passes is not proof. The guide says so, and advises going back to normal if games crash or behave oddly.
+A test that passes is not proof. The guide says so, and advises going back to normal if games crash or behave oddly. It repeats
+the warning, says that our own measurements come from one GameShell with a heatsink, and asks people without one to tell how it went.
 
 ## How it works (my calls)
 
@@ -147,15 +153,18 @@ under test. They cover whole numbers, floating point, NEON and memory, with shor
 from idle to full load is hard on the voltage. One different result, or a program that ends, is a failure.
 
 It also reads the processor's real clock all the time. Only time spent at the speed under test counts towards the 1 or 3
-minutes. If the GameShell is too warm to get there in twice that time, the test ends with "Too warm to test. Try again when it
-has cooled down", which is neither passed nor failed.
+minutes. If the GameShell is too warm to get there in twice that time, the test ends with "Too warm to finish the test at 1400 MHz.
+Let it cool down and try again, or use a lower speed", which is neither passed nor failed. Without a heatsink that may be how
+1400 MHz always ends: a GameShell that cannot hold the speed for half of the time would gain little from it.
 
 A freeze must not catch anything half written. So the test first makes sure that everything is on the card, and writes nothing itself. It
-does not start while `gs-update` runs, while added games are being unpacked, or while TinyCloud is on: the page then says what to
+does not start while `gs-update` runs, while added games are being unpacked, while Warehouse downloads, or while TinyCloud
+is on: the page then says what to
 wait for or switch off. None of these can start during the test. Files copied over SSH are not covered. If the launcher goes away, the test stops.
 
 **What is remembered** in the helper's state file: the chosen speed, and which speeds passed or failed, together with the chip's
-serial number. In another GameShell the card starts at normal and tests again. It is also forgotten when we change a voltage or speed in the table.
+serial number (`/proc/device-tree/serial-number`, from U-Boot; the kernel's own view of it reads as zeros here).
+In another GameShell the card starts at normal and tests again. It is also forgotten when we change a voltage or speed in the table.
 
 **Temperature control** always stays on. The kernel counts the new speeds as steps of slowing down, so without a change the first four
 steps would do nothing at normal speed and the slowing would set in later than today. Two rules in the tree prevent that:
@@ -170,21 +179,29 @@ on once, so `gs-check` looks at the limit in use and the chosen speed instead. `
 
 ## Checking it
 
+What the owner's GameShell can show for everybody: that switching, slowing down, the test and the way back from a freeze work.
+What it cannot show: how warm another one gets, and whether another chip takes a speed. For those, each GameShell has its own
+self-test and the temperature control, and neither relies on our numbers. So the temperature control is also tried at raised
+speeds with the lowered test trees, where the heatsink does not hide it.
+
 - Tests for switching (order, failures half-way), the notes after a freeze, a helper restart, another chip, the older kernel, updates during
   a raised speed, a test that never reaches its speed, the page and its messages.
 - On the owner's GameShell, with the owner there, in this order. Each step has to pass before the next.
   1. gs17 at normal speed: starts, same speeds and voltages as gs16, the heat test as before. This GameShell never reaches 75 °C at
      normal speed, so slowing down is compared with test trees for gs16 and gs17 in which each temperature is 25 °C lower. These trees are
      not released. gs17 may begin to slow down at most one sensor reading later than gs16.
-  2. 1200 MHz: the self-test, then 30 minutes with four cores and the graphics chip busy, then games.
-  3. 1400 MHz: the same, but for an hour. It must also be faster than 1200 MHz over that hour, after slowing down from heat.
-  4. A real freeze or a forced one: it restarts, comes up at normal speed and asks.
-- In steps 2 and 3 the real clock is recorded, to prove that the speed was reached.
-- No wrong result is allowed in steps 2 and 3, and the temperature must stay at or below 95 °C.
+  2. The temperature control at 1200 and 1400 MHz, with gs17's test tree: the speed falls to 1008 MHz and no lower between the two
+     lowered limits, and below 1008 MHz above the second. The self-test at 1400 MHz ends with a result, "Too warm" included.
+  3. 1200 MHz: the self-test, then 30 minutes with four cores and the graphics chip busy, then games.
+  4. 1400 MHz: the same, but for an hour. It must also be faster than 1200 MHz over that hour, after slowing down from heat.
+  5. A real freeze or a forced one: it restarts, comes up at normal speed and asks.
+- In steps 3 and 4 the real clock is recorded, to prove that the speed was reached.
+- No wrong result is allowed in steps 3 and 4, and the temperature must stay at or below 95 °C.
 - **If 1400 MHz fails on the owner's GameShell, the owner decides** whether it is left out or stays with its warning.
 - This GameShell runs from USB alone, limited to 900 mA, and higher speeds need more power. If it fails, the supply is looked
   at before the chip is blamed.
-- Measured and put into the guide: Virtual Boy and two other slow systems at each speed, and the temperatures.
+- Measured and put into the guide: Virtual Boy and two other slow systems at each speed, and the temperatures, marked as those of
+  one GameShell with a heatsink.
 - It goes out as a pre-release first, public when the owner says so.
 
 ## What is left to the builder
@@ -194,4 +211,4 @@ on once, so `gs-check` looks at the limit in use and the chosen speed instead. `
   linux-sunxi project is worth a look as an example.
 - How `gs-update` and the helper talk to each other, as long as nothing is written before the speed is normal.
 - How the helper finds out that the kernel has been noted as good, and how it switches the watchdog on and off.
-- How a freeze is forced for step 4.
+- How a freeze is forced for step 5.
