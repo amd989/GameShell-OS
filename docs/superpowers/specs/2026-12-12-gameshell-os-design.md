@@ -112,7 +112,8 @@ original D.E.O.T. edition: included only if we find a license, otherwise the use
 **Conveniences**
 - **Sleep:** an entry in Home and in Power off. A setting chooses what the power button does: shut down (the default, as
   on 0.5) or sleep. Sleep may use noticeable power, since this kernel offers only light sleep on this board; how long
-  a battery lasts asleep can only be measured once there is one.
+  a battery lasts asleep can only be measured once there is one. (Corrected 2026-12-24: deep sleep works with a boot
+  loader of our own, and the button sleeps unless the player chooses otherwise. See `2026-12-24-stage-6-sleep-design.md`.)
 - **Speed:** normal (1008 MHz), 1200 and 1400 MHz. Off by default, with a warning and a test before it is used.
   Temperature control always stays on, and every start is at normal speed. (Corrected 2026-12-23: the kernel does list
   1200 MHz, for other boards with this chip. See `2026-12-23-stage-6-speed-design.md`.)
@@ -156,7 +157,8 @@ ClockworkPi's Go launcher was ruled out: it has no license, so it cannot be shar
 - Bluetooth covers controllers, keyboards and sound. Sound from menus, music and games can go to Bluetooth headphones;
   games may lag there. (Call)
 - Power button: a short press shuts down, and the next press boots. (Owner) That is the default; sleep can be chosen
-  instead, see part 2. A running game is told to close first, so
+  instead, see part 2. (Corrected 2026-12-24: with stage 6 part 2c it sleeps by default, and shutting down is in the
+  menu. See `2026-12-24-stage-6-sleep-design.md`.) When it shuts down, a running game is told to close first, so
   its in-game save is written. No confirmation is asked.
 - A failed kernel update must not leave the device dead: the previous kernel stays on the card and can be chosen.
 
@@ -318,7 +320,7 @@ buttons are a setting.
 | 1 GB of memory | No desktop; the launcher frees what it can while a game runs |
 | Updates depend on one person promoting them | The guide says so; testing builds keep coming, so others could take over |
 | One tester, one device | Measure over SSH; invite others on the forum once stage 5 is out |
-| Sleep may not wake up, or may use too much power, on this kernel | Tried in stage 1: it wakes every time. Power use is not measured yet |
+| Sleep may not wake up, or may use too much power, on this kernel | Light sleep woke every time in stage 1, deep sleep 29 of 29 times in the trial of 2026-12-24, at about 0.26 W. If waking fails it restarts by itself |
 | Raised speeds can crash or damage a device | Off by default, a warning, temperature control, automatic way back |
 
 ## Left to the builder

@@ -1,6 +1,6 @@
 # Stage 6 part 2c: Sleep
 
-Status: draft of 2026-12-24, waiting for the owner's approval.
+Status: approved by the owner on 2026-12-24, with way A for starting and "Sleep everywhere" for the button.
 
 ## Intent
 
