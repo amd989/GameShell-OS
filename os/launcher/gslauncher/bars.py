@@ -16,6 +16,8 @@ class Status:
     clock: str = ""
     battery: int | None = None
     charging: bool = False
+    usb: bool = False                               # plugged in, also when the battery is full
+    percent: bool = False                           # the battery as a number too (Settings, Notifications)
     volume: int | None = None                       # 0 to 100
     wifi: int | None = None                         # 0 to 100 when connected
     bluetooth: bool | None = None
@@ -37,7 +39,11 @@ def title(c, text, status):
     c.icon(CORNERS, (0, 0), 0, (10, 10))
     c.icon(CORNERS, (c.width - 10, 0), 1, (10, 10))
     clock = c.text((c.width - 3, (24 - c.measure(status.clock, "varela", 12)[1]) / 2), status.clock, "varela", 12, "Text", align="right")
-    x, y = clock.left - 54, 12
+    left = clock.left
+    if status.percent and status.battery is not None:
+        number = "%d%%" % status.battery
+        left = c.text((left - 5, (24 - c.measure(number, "varela", 11)[1]) / 2), number, "varela", 11, "Text", align="right").left - 1
+    x, y = left - 54, 12
     c.icon(ICONS % "bluetooth", (x - 18, y), {True: 0, False: 1, None: 2}[status.bluetooth], SMALL, center=True)
     if status.downloading:
         c.icon(ICONS % "download", (x - 38, y), 0, SMALL, center=True)
@@ -52,20 +58,25 @@ def title(c, text, status):
 
 
 def footer(c, hints):
-    """hints: what the buttons do here, by button. The order on the screen is the old launcher's: X, Y, A, B from the left."""
+    """hints: what the buttons do here, by button. The order on the screen is the old launcher's: X, Y, A, B from the left.
+    Where the words of a language need the room, "Nav" goes first, then the picture of the D-pad."""
     c.surface.fill(c.theme.color("White"))
     c.icon(CORNERS, (0, 10), 2, (10, 10))
     c.icon(CORNERS, (c.width - 10, 10), 3, (10, 10))
 
-    def draw(button, x):
-        text = c.lang.tr(hints[button])
+    def draw(button, x, text=None):
+        text = c.lang.tr(hints[button]) if text is None else text
         c.icon(FOOTER, (x, 11), BUTTONS.index(button), SMALL, center=True)
         c.text((x + 12, 11 - c.measure(text, "veramono", 10)[1] / 2), text, "veramono", 10, "Text")
-    if hints.get("nav"):
-        draw("nav", 12)
     used = 0
     for b in ("b", "a", "y", "x", "select"):
         if hints.get(b):
             used += 18 + c.measure(c.lang.tr(hints[b]), "veramono", 10)[0] + (5 if used else 0)
             draw(b, c.width - used)
+    left = c.width - used - 9                       # where the first of them starts
+    if hints.get("nav"):
+        if 24 + c.measure(c.lang.tr(hints["nav"]), "veramono", 10)[0] <= left:
+            draw("nav", 12)
+        elif 21 <= left:
+            draw("nav", 12, "")
     c.line((0, 0), (c.width, 0))

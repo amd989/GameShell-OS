@@ -38,13 +38,15 @@ def ways(ap):
     return None if ap.get("Flags", 0) & 1 and not flags & OWE_TOO or flags & 0x800 else ""
 
 
-def profile(ssid, way, password, tries):
+def profile(ssid, way, password, tries, hidden=False):
     """tries: how often in a row a password may be refused; 0 for always, because a router that is just starting says no
     for a while."""
     p = {"connection": {"id": Variant("s", shown(ssid)), "type": Variant("s", "802-11-wireless"), "auth-retries": Variant("i", tries),
                         "autoconnect-retries": Variant("i", 0)},
          "802-11-wireless": {"ssid": Variant("ay", ssid), "mode": Variant("s", "infrastructure")},
          "ipv4": {"method": Variant("s", "auto")}, "ipv6": {"method": Variant("s", "auto")}}
+    if hidden:                                      # NetworkManager then asks for it by its name, also after the next start
+        p["802-11-wireless"]["hidden"] = Variant("b", True)
     if way:
         p["802-11-wireless-security"] = {"key-mgmt": Variant("s", way), "psk": Variant("s", password)}
     return p
@@ -53,6 +55,7 @@ def profile(ssid, way, password, tries):
 class Wifi:
     def __init__(self, mirror, patience=45.0):
         self.mirror, self.patience, self.tell, self.job = mirror, patience, lambda e: None, Job()
+        self.hidden, self.answer = set(), 8.0       # SSIDs that are not in a normal scan; how long one is waited for
         self.news = News(lambda: self.tell({"event": "wifi"}))
         mirror.watchers.append(self.news)
 
@@ -90,7 +93,10 @@ class Wifi:
             except Failed:                          # deleted just now
                 continue
             if s.get("connection", {}).get("type") == "802-11-wireless":
-                found.setdefault(bytes(s["802-11-wireless"]["ssid"]), []).append((path, s["connection"].get("id")))
+                ssid = bytes(s["802-11-wireless"]["ssid"])
+                found.setdefault(ssid, []).append((path, s["connection"].get("id")))
+                if s["802-11-wireless"].get("hidden"):
+                    self.hidden.add(ssid)
         return found
 
     def _networks(self):
@@ -130,6 +136,31 @@ class Wifi:
             log.info("scan: %s", e.name)
         return await self.list()
 
+    async def _call_out(self, device, ssid):
+        """Asks for a network by its name. True when it has answered."""
+        there = lambda: ssid in self._networks()
+        for _ in range(2):                          # one question is easily missed
+            try:
+                await self.mirror.call(device, "Device.Wireless.RequestScan", "a{sv}", {"ssids": Variant("aay", [ssid])})
+            except Failed as e:
+                log.info("asking for a network: %s", e.name)
+            if await self.mirror.until(there, self.answer):
+                return True
+        return False
+
+    @command("wifi-find", called=Text(32))
+    async def find(self, called):
+        """A network that does not say its own name, or None when nobody answers to this one."""
+        device, ssid = self._ready(), called.encode()
+        if not 1 <= len(ssid) <= 32:
+            return None
+        known = await self._known()
+        if ssid not in self._networks():
+            if not await self._call_out(device, ssid):
+                return None
+            self.hidden.add(ssid)
+        return self._entry(ssid, self._networks()[ssid][1], known)
+
     @command("wifi-info", network=Network)
     async def info(self, network):
         device = self._ready()
@@ -148,10 +179,14 @@ class Wifi:
         if not Network(network):
             raise Refused("That is not possible.")
         device, ssid = self._ready(), bytes.fromhex(network)
+        old = (await self._known()).get(ssid, [])
+        if ssid in self.hidden and ssid not in self._networks():            # not heard of since its name was typed
+            if await self.job.run(self._call_out(device, ssid)) == "cancelled":
+                return "cancelled"
         path, ap = self._networks().get(ssid, (None, None))
         if not path:
             return "gone"
-        way, old = ways(ap), (await self._known()).get(ssid, [])
+        way = ways(ap)
         if way is None:
             raise Refused("This kind of network is not supported.")
         if password is None and way and not old:
@@ -176,11 +211,11 @@ class Wifi:
                 mine = max(old, key=lambda o: o[0] == before)[0]
                 active = await self.mirror.call(ROOT, "ActivateConnection", "ooo", mine, device, ap)
             else:                                   # kept in memory until it has worked
-                new, active, _ = await self.mirror.call(ROOT, "AddAndActivateConnection2", "a{sa{sv}}ooa{sv}", profile(ssid, way, password, 1), device, ap,
+                new, active, _ = await self.mirror.call(ROOT, "AddAndActivateConnection2", "a{sa{sv}}ooa{sv}", profile(ssid, way, password, 1, ssid in self.hidden), device, ap,
                                                     {"persist": Variant("s", "memory")})
             why = await self._outcome(active, reasons)
             if why == "ok" and new:
-                await self.mirror.call(new, "Settings.Connection.Update2", "a{sa{sv}}ua{sv}", profile(ssid, way, password, 0), 1, {})    # 1: to the card
+                await self.mirror.call(new, "Settings.Connection.Update2", "a{sa{sv}}ua{sv}", profile(ssid, way, password, 0, ssid in self.hidden), 1, {})    # 1: to the card
                 new = None
                 for o, _ in old:
                     await self._delete(o)

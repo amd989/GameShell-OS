@@ -34,7 +34,7 @@ class Busy(ListPage):
 
 class Wifi(Busy):
     title, scrollbar, label_x = "Scan wifi", "left", 36
-    hints = {"nav": "Nav", "y": "Info", "x": "Scan", "b": "Back", "a": "Enter"}
+    hints = {"nav": "Nav", "y": "Info", "x": "Scan", "b": "Back", "a": "Enter", "select": "Hidden"}
     looked = connecting = False
 
     def enter(self):
@@ -72,11 +72,26 @@ class Wifi(Busy):
             return
         if name == "x":
             self._scan() if self.looked else self.enter()
+        elif name == "select":
+            self._name() if self.looked else self.enter()
         elif name == "y":
             if self.row:
                 self.do("wifi-info", lambda i: self.app.push(Info(i)), network=self.row.data["network"])
         else:
             super().key(name)
+
+    # ---- a network that does not say its name
+    def _name(self, text=""):
+        self.app.keyboard("Enter the network name", self._find, text)
+
+    def _find(self, name):
+        def found(n):
+            if n:
+                return self._chosen(n)
+            self.app.say("No network answers to this name.")
+            self._name(name)
+        if name:
+            self.do("wifi-find", found, busy=self.app.tr("Looking for") + " " + name, called=name)
 
     # ---- connecting
     def _chosen(self, n):

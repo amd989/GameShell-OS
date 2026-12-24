@@ -65,6 +65,15 @@ def test_unknown_profile_is_the_default():
     assert set(PROFILES) == {"supersaving", "powersaving", "server", "balance_saving"}
 
 
+def test_plugged_in_it_stays_on():
+    """It switched itself off while it was charging (clockworkpi/launcher issue 177)."""
+    i = Idle("supersaving", 0.0)
+    i.plugged = True
+    assert run(i, 1000) == {"dim": 10, "off": 40}                   # the screen still rests
+    i.plugged = False                                               # the time starts when the plug is pulled
+    assert i.tick(1001) is None and i.tick(1119) is None and i.tick(1121) == "countdown"
+
+
 # ---- in the launcher
 @pytest.fixture
 def app(tmp_path):
@@ -123,6 +132,28 @@ def test_countdown_stopped(app):
     assert app.page is app.home and not asked(app, "power")
     pass_time(app, 5)
     assert app.page is app.home
+
+
+def test_the_charger_keeps_it_on(app):
+    app.helper.waiting = [{"event": "status", "battery": 50, "charging": True, "usb": True}]
+    pass_time(app, 400)
+    assert not isinstance(app.page, Countdown) and not asked(app, "power")
+    app.helper.waiting = [{"event": "status", "charging": False}]   # full, and still plugged in
+    pass_time(app, 400)
+    assert not asked(app, "power")
+    app.helper.waiting = [{"event": "status", "usb": False}]
+    pass_time(app, 118)
+    assert not isinstance(app.page, Countdown)
+    pass_time(app, 15)
+    assert asked(app, "power") == [{"to": "off"}]
+
+
+def test_the_charger_stops_the_countdown(app):
+    pass_time(app, 163)
+    assert isinstance(app.page, Countdown)
+    app.helper.waiting = [{"event": "status", "usb": True}]
+    pass_time(app, 20)
+    assert app.page is app.home and not asked(app, "power")
 
 
 def test_the_clock_being_set_changes_nothing(app, monkeypatch):

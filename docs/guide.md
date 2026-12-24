@@ -32,6 +32,8 @@ psk=my password
 country=US
 ```
 
+For a network that hides its name, add the line `hidden=yes`, or press SELECT in Settings, Wi-Fi and type the name.
+
 The menu is 0.5's: Home, Retro Games, Indie Games, Warehouse, RetroArch, the other programs, Settings. Holding MENU
 ends any game. Shift+Start and Shift+Select change the volume.
 
@@ -145,6 +147,9 @@ GameShells: `bcm43438a0.hcd`) and keep it there.
 ## What differs from 0.5
 
 - TinyCloud is off on a new card and has a key of its own on every GameShell, not `cpi` for everyone.
+- A favourite stays in the list of games, with a heart. Right opens the favourites, as before.
+- Plugged in, the GameShell does not switch itself off, whatever Power Options says. Its screen still goes dark.
+- The battery can be shown as a number: Settings, Notifications, Battery percentage.
 - SSH works with keys only.
 - Saves live in `saves` beside `games`; they are found and moved there when a game starts. PocketSNES, PCSX and
   mupen64 kept theirs elsewhere on 0.5: copy those by hand (`README.txt` on `GAMESHELL` says from where). Saved states

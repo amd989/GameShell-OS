@@ -9,6 +9,7 @@ class Idle:
     def __init__(self, profile, now):
         self.profile = profile if isinstance(profile, str) and profile in PROFILES else DEFAULT
         self.state, self.since, self.busy = "on", now, False            # busy: something runs that must not be cut off
+        self.plugged = False                        # on the charger or a computer: it rests, but stays on
 
     def back(self, now):
         self.state, self.since = "on", now
@@ -28,6 +29,9 @@ class Idle:
             self.since = now
             return None
         new, seconds = steps[self.state]
+        if new == "countdown" and self.plugged:
+            self.since = now
+            return None
         if not seconds or now - self.since < seconds:
             return None
         self.state, self.since = new, now

@@ -4,6 +4,7 @@ Wi-Fi and SSH, if you want them. Make these two files here, then start the GameS
 wifi.txt      ssid=My network
               psk=my password
               country=US
+              hidden=yes       only for a network that hides its name
 ssh-key.txt   your SSH *public* key. Then: ssh cpi@<address shown on the screen>
 Without ssh-key.txt SSH stays off. There are no passwords to log in with.
 Anyone holding this card can read wifi.txt.
