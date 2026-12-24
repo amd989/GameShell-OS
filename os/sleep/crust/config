@@ -1,0 +1,8 @@
+# Crust for the ClockworkPi GameShell: R16 (an A33) with an AXP223. No serial port: its usual one, UART0, is on the pins of the
+# memory card.
+CONFIG_PLATFORM_A23=y
+CONFIG_SOC_A33=y
+CONFIG_RSB=y
+CONFIG_MFD_AXP20X=y
+CONFIG_MFD_AXP223=y
+# CONFIG_SERIAL is not set

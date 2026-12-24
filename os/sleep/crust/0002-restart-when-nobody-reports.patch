@@ -1,0 +1,96 @@
+Restart when Linux does not report within 25 seconds of waking, and leave a sign that says so. The other side is
+os/launcher/gshelper/suspend.py. BSD-3-Clause OR GPL-2.0-only, as Crust.
+
+diff --git a/common/system.c b/common/system.c
+index c1a633b..ca841f2 100644
+--- a/common/system.c
++++ b/common/system.c
+@@ -13,6 +13,7 @@
+ #include <dram.h>
+ #include <exception.h>
+ #include <irq.h>
++#include <mmio.h>
+ #include <pmic.h>
+ #include <regulator.h>
+ #include <regulator_list.h>
+@@ -22,14 +23,25 @@
+ #include <stddef.h>
+ #include <steps.h>
+ #include <system.h>
++#include <timeout.h>
+ #include <version.h>
+ #include <watchdog.h>
+ #include <clock/ccu.h>
+ #include <gpio/sunxi-gpio.h>
+ #include <msgbox/sunxi-msgbox.h>
++#include <platform/devices.h>
+ 
+ #define NEXT_STATE (system_state + 2)
+ 
++/*
++ * Two registers of the clock chip that survive a restart. In the first Linux
++ * reports after each waking, in the second we leave a sign when it did not.
++ */
++#define REPORT_REG   (DEV_RTC + 0x0110)
++#define REPORTED     0x600d600d
++#define SIGN_REG     (DEV_RTC + 0x0114)
++#define DID_NOT_WAKE 0xbad5eeb0
++
+ /**
+  * The enumeration of possible system states.
+  *
+@@ -85,6 +97,8 @@ system_state_machine(uint32_t exception)
+ 	const struct device *cec, *cir, *mailbox, *pmic, *watchdog;
+ 	uint8_t initial_state = system_state;
+ 	uint8_t suspend_depth;
++	uint32_t patience = 0;
++	bool waiting = false;
+ 
+ 	if (initial_state > SS_BOOT) {
+ 		/*
+@@ -95,6 +109,9 @@ system_state_machine(uint32_t exception)
+ 		 */
+ 		system_state = SS_OFF;
+ 
++		/* A fault on the way to sleep, asleep or on the way back. */
++		mmio_write_32(SIGN_REG, DID_NOT_WAKE);
++
+ 		/* Clear out inactive references. */
+ 		cec      = NULL;
+ 		cir      = NULL;
+@@ -162,11 +179,25 @@ system_state_machine(uint32_t exception)
+ 			if (mailbox)
+ 				scpi_poll(mailbox);
+ 
++			/* Did Linux wake up as well? If not, start over. */
++			if (waiting && mmio_read_32(REPORT_REG) == REPORTED)
++				waiting = false;
++			if (waiting && system_state == SS_AWAKE &&
++			    timeout_expired(patience)) {
++				waiting = false;
++				mmio_write_32(SIGN_REG, DID_NOT_WAKE);
++				system_state = SS_RESET;
++			}
++
+ 			break;
+ 		case SS_SHUTDOWN:
+ 		case SS_SUSPEND:
+ 			debug("Suspending...");
+ 
++			/* What was reported after the last waking is over. */
++			mmio_write_32(REPORT_REG, 0);
++			waiting = false;
++
+ 			/* Synchronize device state with Linux. */
+ 			record_step(STEP_SUSPEND_DEVICES);
+ 			simple_device_sync(&pio);
+@@ -299,6 +330,9 @@ system_state_machine(uint32_t exception)
+ 			record_step(STEP_RESUME_COMPLETE);
+ 			debug("Resume complete!");
+ 
++			waiting  = true;
++			patience = timeout_set(25 * USEC_PER_SEC);
++
+ 			/* The system is now awake. */
+ 			system_state = SS_AWAKE;
+ 			break;

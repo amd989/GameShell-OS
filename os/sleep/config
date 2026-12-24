@@ -1,0 +1,5 @@
+# The second boot loader, for deep sleep: what it has besides os/uboot/config. The card's own loader starts it from a file
+# (os/uboot/boot.cmd). Requests to sleep or to switch a core go on to Crust (uboot/0002-psci-over-scpi.patch).
+CONFIG_ARMV7_PSCI_1_1=y
+CONFIG_USE_PREBOOT=y
+CONFIG_LOCALVERSION="-gs-sleep"

@@ -1,0 +1,22 @@
+Leave the processor block out of its reset during deep sleep on the A33. Found on a ClockworkPi GameShell (R16), see
+docs/superpowers/specs/2026-12-24-stage-6-sleep-design.md. BSD-3-Clause OR GPL-2.0-only, as Crust.
+
+diff --git a/drivers/css/sun6i-a31-css.c b/drivers/css/sun6i-a31-css.c
+index 32a15b8..e296376 100644
+--- a/drivers/css/sun6i-a31-css.c
++++ b/drivers/css/sun6i-a31-css.c
+@@ -33,6 +33,14 @@ css_suspend_css(uint32_t new_state)
+ 	if (new_state < SCPI_CSS_OFF)
+ 		return;
+ 
++	/*
++	 * On the A33 this reset breaks the way from core 0 to the main memory:
++	 * after waking its first read of it never ends, in 7 of 8 tries. Without
++	 * the reset it always worked. Why is not known.
++	 */
++	if (CONFIG(SOC_A33))
++		return;
++
+ 	/* Assert the CPU subsystem reset (active-low). */
+ 	mmio_write_32(CPU_SYS_RESET_REG, 0);
+ }

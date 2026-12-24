@@ -1,0 +1,83 @@
+Deep sleep on the Allwinner R16 (A33) of the ClockworkPi GameShell: where Crust's messages are on this chip, the way back
+for core 0, cores that stay switched off, and a flush that does not take seconds. Found on the device, see
+docs/superpowers/specs/2026-12-24-stage-6-sleep-design.md. GPL-2.0+, as U-Boot.
+
+diff --git a/arch/arm/cpu/armv7/psci.S b/arch/arm/cpu/armv7/psci.S
+index 4142872..d116c1c 100644
+--- a/arch/arm/cpu/armv7/psci.S
++++ b/arch/arm/cpu/armv7/psci.S
+@@ -235,6 +235,17 @@ ENDPROC(psci_enable_smp)
+ ENTRY(psci_cpu_off_common)
+ 	push	{lr}
+ 
++	@ This runs uncached, from the memory that Crust runs from too: a flush
++	@ takes 1.4 s then. The instruction cache makes it quick.
++	mov	r0, #0
++	mcr	p15, 0, r0, c7, c5, 0		@ ICIALLU
++	dsb
++	isb
++	mrc	p15, 0, r0, c1, c0, 0		@ SCTLR
++	orr	r0, r0, #(1 << 12)		@ Set I bit
++	mcr	p15, 0, r0, c1, c0, 0		@ SCTLR
++	isb
++
+ 	bl	psci_v7_flush_dcache_all
+ 
+ 	clrex					@ Why???
+diff --git a/arch/arm/cpu/armv7/sunxi/psci-scpi.c b/arch/arm/cpu/armv7/sunxi/psci-scpi.c
+index f3a33e1..e6d97b5 100644
+--- a/arch/arm/cpu/armv7/sunxi/psci-scpi.c
++++ b/arch/arm/cpu/armv7/sunxi/psci-scpi.c
+@@ -23,7 +23,7 @@
+ #define MPIDR_AFFLVL0(mpidr)	(mpidr & 0xf)
+ #define MPIDR_AFFLVL1(mpidr)	(mpidr >> 8 & 0xf)
+ 
+-#define SCPI_SHMEM_BASE		0x0004be00
++#define SCPI_SHMEM_BASE		0x00053e00
+ #define SUNXI_SUPER_STANDBY_FLAG	0x1a0
+ #define SUNXI_PRIV0			0x1a4
+ #define SUNXI_PRIV1			0x1a8
+@@ -234,14 +234,31 @@ static s32 __secure psci_suspend_common(u32 pc, u32 context_id, u32 core_state,
+ 
+ 	if (core_state == SCPI_POWER_OFF)
+ 		psci_save(MPIDR_AFFLVL0(target_cpu), pc, context_id);
+-	if (css_state == SCPI_POWER_OFF)
++	if (css_state == SCPI_POWER_OFF) {
+ 		gic_dist_init = true;
+ 
++		/*
++		 * Core 0 comes back through the chip's own start code. With
++		 * this flag it goes on to the signed start block, which the
++		 * start script has put there (os/sleep/resume.S).
++		 */
++		writel(0x16aaefe8, SUNXI_CPUCFG_BASE + SUNXI_SUPER_STANDBY_FLAG);
++		writel(0xaa16efe8, SUNXI_CPUCFG_BASE + SUNXI_SUPER_STANDBY_FLAG);
++		writel(0x00047c00, SUNXI_CPUCFG_BASE + SUNXI_PRIV1);
++	}
++
+ 	scpi_set_css_power_state(target_cpu, core_state,
+ 				 cluster_state, css_state);
+ 
+ 	psci_cpu_off_common();
+ 
++	/*
++	 * Once asked to switch off, never go back: Crust waits for this core,
++	 * and an interrupt that is pending ends a single wfi.
++	 */
++	while (core_state == SCPI_POWER_OFF)
++		wfi();
++
+ 	wfi();
+ 
+ 	psci_enable_smp();
+@@ -431,6 +448,10 @@ void __secure psci_arch_init(void)
+ 	if (gic_dist_init) {
+ 		u32 i, itlinesnr;
+ 
++		/* Awake again: a restart from here on is a normal one. */
++		writel(0x16aa0000, SUNXI_CPUCFG_BASE + SUNXI_SUPER_STANDBY_FLAG);
++		writel(0xaa160000, SUNXI_CPUCFG_BASE + SUNXI_SUPER_STANDBY_FLAG);
++
+ 		/* enable the GIC distributor */
+ 		writel(readl(GICD_BASE + GICD_CTLR) | 0x03, GICD_BASE + GICD_CTLR);
+ 
