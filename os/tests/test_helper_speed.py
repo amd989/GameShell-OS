@@ -15,7 +15,7 @@ POLICY, BOOST = "sys/devices/system/cpu/cpufreq/policy0/", "sys/devices/system/c
 NOTE, LOCK, GOOD = "var/lib/gameshell/speed-run.json", "run/gs-update/lock", "run/gs-boot-ok"
 OPPS = "proc/device-tree/opp-table-cpu/"
 SERIAL = "0123456789abcdef"
-UP = lambda khz: [("governor", "powersave"), ("boost", "1"), ("limit", str(khz)), ("governor", "powersave"), ("governor", "ondemand")]
+UP = lambda khz: [("governor", "powersave"), ("boost", "1"), ("limit", str(khz)), ("governor", "powersave"), ("governor", "performance")]
 DOWN = [("governor", "powersave"), ("boost", "0"), ("limit", "1008000"), ("governor", "schedutil")]
 
 
@@ -84,7 +84,7 @@ class GameShell:
             and not (self.root / NOTE).exists()
 
     def at(self, khz):
-        return (self.get(BOOST), self.get(POLICY + "scaling_max_freq"), self.get(POLICY + "scaling_governor")) == ("1", str(khz), "ondemand")
+        return (self.get(BOOST), self.get(POLICY + "scaling_max_freq"), self.get(POLICY + "scaling_governor")) == ("1", str(khz), "performance")
 
 
 @pytest.fixture
@@ -155,7 +155,7 @@ def test_a_warm_gameshell_may_be_below_but_never_above(gs):
     s = helper(gs, passed=[1200])
     gs.warm = 1104000
     do(s.choose(1200))
-    assert gs.get(BOOST) == "1" and gs.get(POLICY + "scaling_governor") == "ondemand"
+    assert gs.get(BOOST) == "1" and gs.get(POLICY + "scaling_governor") == "performance"
     do(s.choose(1008))
     gs.warm = 1296000
     with pytest.raises(Refused):

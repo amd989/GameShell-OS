@@ -118,14 +118,17 @@ switched on, so each start is at normal speed whatever our software does. The vo
 1. Hold the processor at its slowest speed (governor `powersave`).
 2. Switch `boost` on or off.
 3. Write the wanted speed to `scaling_max_freq`, and check that the limit is not above it. It may be below, when it is warm.
-4. Choose the governor: `ondemand` for a raised speed, `schedutil` as today for normal speed.
+   A busy kernel applies the limit later; writing the governor again makes it do so at once.
+4. Choose the governor: `performance` for a raised speed, `schedutil` as today for normal speed.
 
 Without step 1 the processor could run at 1392 MHz for a moment when 1200 is chosen, because switching `boost` on sets the limit to the
 highest speed there is. If any step fails, everything goes back to normal speed.
 
 `schedutil` cannot be kept for a raised speed: it calculates from the highest speed known when the kernel started,
-1008 MHz, and never asks for more. `ondemand` goes to the highest speed allowed when there is a lot to do and slows down
-when there is not. A kernel patch would keep `schedutil`, but would have to be carried along with every new kernel.
+1008 MHz, and never asks for more. A kernel patch would keep `schedutil`, but would have to be carried along with every new
+kernel. `performance` stays at the highest speed that is allowed, also when heat lowers that. The first plan was `ondemand`,
+which slows down when there is little to do. On the GameShell that cost everything 1200 MHz gains, because a game waits for a
+moment after every picture (see the decisions). The menu was no warmer with `performance`.
 
 **Which speeds there are** is read from `scaling_boost_frequencies`. The `boost` file alone says nothing: today's kernel has it as well.
 

@@ -235,7 +235,9 @@ class Speed:
         # processor runs later; with a governor the kernel applies it before it answers. Below is possible: slowed down by heat
         if not limit.isdigit() or int(limit) > khz:
             raise OSError("the limit is %s, not %d" % (limit, khz))
-        self.write(self.root / (POLICY + "scaling_governor"), "ondemand")
+        # Not one that slows down when there is little to do: a game waits after each picture, and with ondemand the way back
+        # up cost all that 1200 MHz gains. The menu is no warmer with it (docs/os/stage-6-speed-decisions.md).
+        self.write(self.root / (POLICY + "scaling_governor"), "performance")
 
     async def _watchdog(self, on):
         if on == self.guarded:
