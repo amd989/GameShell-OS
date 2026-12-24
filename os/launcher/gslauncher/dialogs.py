@@ -29,8 +29,8 @@ def message(c, text, font=MESSAGE, border="Black", padding=5):
 class Question(Page):
     """Drawn over the page it is about."""
     wide = True
-    def __init__(self, text, yes, do, no="Cancel", title="ConfirmQ"):
-        self.text, self.do, self.title = text, do, title
+    def __init__(self, text, yes, do, no="Cancel", title="ConfirmQ", refuse=None):
+        self.text, self.do, self.title, self.refuse = text, do, title, refuse       # refuse(): when No is an answer too
         self.hints = {"nav": "Nav", "b": no, "a": yes}
 
     def key(self, name):
@@ -39,6 +39,8 @@ class Question(Page):
             self.do()
         elif name in BACK:
             self.app.back()
+            if self.refuse:
+                self.refuse()
 
     def draw(self, c):
         below = self.app.below(self)

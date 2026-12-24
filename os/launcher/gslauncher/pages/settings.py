@@ -3,7 +3,7 @@ import importlib
 
 from gslauncher.page import ListPage, Row
 
-PAGES = (("Airplane Mode", "airplane"), ("Power Options", "power_options"), ("Wi-Fi", "wifi"), ("Bluetooth", "bluetooth"), ("Sound Volume", "sound"),
+PAGES = (("Airplane Mode", "airplane"), ("Power Options", "power_options"), ("Speed", "speed"), ("Wi-Fi", "wifi"), ("Bluetooth", "bluetooth"), ("Sound Volume", "sound"),
          ("BackLight Brightness", "brightness"), ("Storage", "storage"), ("Timezone", "timezone"), ("Languages", "languages"), ("Notification", "notification"),
          ("Update", "update"), ("Retroarch cores manager", "cores"), ("Extras", "extras"), ("About", "about"), ("Power OFF", "power"), ("Buttons Layout", "buttons"),
          ("Theme Manager", "skins"), ("Network gateway switch", "gateway"))

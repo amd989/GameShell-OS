@@ -47,6 +47,7 @@ class App:
         self.card_note, self.card_said = card.NOTE, False
         self.langs = self.default_skin = None           # folders, for the pages that offer others
         self.news = add.NEWS                            # what gs-add placed, said once
+        self.speed = None                               # what the helper has to say about the speed, until Home is seen
         self.downloads = Downloads()                    # Warehouse's: they outlive its page
 
     def use(self, theme=None, lang=None):
@@ -122,8 +123,8 @@ class App:
     def say(self, text, seconds=None):
         self.message, self.message_ends, self.dirty = text, None if seconds is None else self.now + seconds, True
 
-    def ask(self, text, yes, do, no="Cancel", title="ConfirmQ"):
-        self.push(dialogs.Question(text, yes, do, no, title))
+    def ask(self, text, yes, do, no="Cancel", title="ConfirmQ", refuse=None):
+        self.push(dialogs.Question(text, yes, do, no, title, refuse))
 
     def keyboard(self, title, do, text=""):
         self.push(dialogs.Keyboard(title, do, text))
@@ -177,6 +178,10 @@ class App:
         for e in self.helper.events():
             self.report(e)
         self._news()
+        if self.speed and self.page is self.home and not self.message:
+            from gslauncher.pages import speed          # only then: it costs time at the start
+            said, self.speed = self.speed, None
+            speed.news(self, said)
         self.downloads.settle()                         # never during a game: this round does not run then
         if self.status.downloading != self.downloads.busy:
             self.status.downloading, self.dirty = self.downloads.busy, True
@@ -259,6 +264,10 @@ class App:
             self.helper.ask("wifi-saving", to=self.idle.profile == "supersaving")
             self.helper.ask("status", lambda a: self.report({"event": "status", **(a["value"] or {})}) if a["ok"] else None)
             self.helper.ask("update-state", lambda a: self.report({"event": "update", **a["value"]}) if a["ok"] and a["value"] else None)
+            self.helper.ask("speed-ready", lambda a: setattr(self, "speed", a["value"] if a["ok"] and a["value"] and a["value"]["news"] else None))
+        if kind == "speed-tested":
+            for page in [p for p in self.pages if hasattr(p, "ended")]:     # an update may lie over it
+                self._call(page, "ended", event["result"])
         if kind == "update":
             from gslauncher.pages import update         # only then: it costs time at the start
             update.report(self, event)

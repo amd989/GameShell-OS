@@ -33,13 +33,13 @@ def labels(app):
 # ---- the list
 def test_settings_list_is_0_5s(app):
     settings.open(app)
-    assert labels(app) == ["Airplane Mode", "Power Options", "Wi-Fi", "Bluetooth", "Sound Volume", "BackLight Brightness", "Storage", "Timezone",
+    assert labels(app) == ["Airplane Mode", "Power Options", "Speed", "Wi-Fi", "Bluetooth", "Sound Volume", "BackLight Brightness", "Storage", "Timezone",
                            "Languages", "Notification", "Update", "Retroarch cores manager", "Extras", "About", "Power OFF", "Buttons Layout", "Theme Manager",
                            "Network gateway switch"]
 
 
 # 0.5's names stay the keys, so its translations keep working. This is what English shows for them.
-SHOWN = ["Airplane Mode", "Power Options", "Wi-Fi", "Bluetooth", "Volume", "Brightness", "Storage", "Time Zone", "Language", "Notifications", "Update",
+SHOWN = ["Airplane Mode", "Power Options", "Speed", "Wi-Fi", "Bluetooth", "Volume", "Brightness", "Storage", "Time Zone", "Language", "Notifications", "Update",
          "RetroArch Cores", "Extras", "About", "Power Off", "Button Layout", "Themes", "Internet Connection"]
 
 
