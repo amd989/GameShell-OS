@@ -116,7 +116,7 @@ original D.E.O.T. edition: included only if we find a license, otherwise the use
 - **Speed:** normal (1008 MHz), 1200 and 1400 MHz. Off by default, with a warning and a test before it is used.
   Temperature control always stays on, and every start is at normal speed. (Corrected 2026-12-23: the kernel does list
   1200 MHz, for other boards with this chip. See `2026-12-23-stage-6-speed-design.md`.)
-- **Game buttons:** 0.5 style (MENU quits) or D.E.O.T. style (MENU opens RetroArch's menu, Shift+MENU twice quits).
+- **Game buttons:** left as they are, as on 0.5: MENU quits, Shift+MENU opens RetroArch's menu (owner, 2026-12-24).
 - **RetroArch:** nicer menu, shaders, filters and on-screen assets installed; "Restore RetroArch settings" when a change
   broke it.
 - **Small things:** battery percentage in the title bar, Left/Right to jump a page in long lists, Wi-Fi address in the
