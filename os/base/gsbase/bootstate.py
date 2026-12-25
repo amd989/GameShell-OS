@@ -1,6 +1,8 @@
 """The kernels on the card's first part, and which one to start. U-Boot's side of this is os/uboot/boot.cmd.
 
 kernel/new and kernel/prev each hold zImage, lcd.dtb, hdmi.dtb (optional), release, and "ok" once it has started well.
+sleep holds what deep sleep needs: a second boot loader, Crust, the block to wake through, release and "ok". sleep.old is
+there only while an update replaces it. sleep1 and sleep2 count the starts of that loader which did not get this far.
 Power can go at any moment, so a folder only gets its final name when everything in it is on the card.
 """
 import os
@@ -9,7 +11,8 @@ import shutil
 from pathlib import Path
 
 FILES = ("zImage", "lcd.dtb", "hdmi.dtb")
-BOOT, STORE = Path("/boot"), Path("/usr/lib/gs-kernel")
+SET = ("uboot.img", "scp.img", "resume.img")
+BOOT, STORE, SLEEP = Path("/boot"), Path("/usr/lib/gs-kernel"), Path("/usr/lib/gs-sleep")
 GOOD = Path("/run/gs-boot-ok")                      # this start went well; the helper waits for it before a raised speed
 
 
@@ -111,6 +114,7 @@ def mark_ok(boot, cmdline, release):
 
     Also runs at shutdown. An update may have replaced "new" by then, and that one has not had its chance yet."""
     running = "prev" if "gs.kernel=prev" in cmdline.split() else "new"
+    _mark_sleep(boot, cmdline, running)
     if running == "prev":
         if (boot / "try2").exists():            # installing a kernel removes it
             proven = (boot / "kernel/new/ok").exists()
@@ -123,6 +127,61 @@ def mark_ok(boot, cmdline, release):
         fs.unlink(boot / t)
     fs.sync()
     return running
+
+
+def _mark_sleep(boot, cmdline, running):
+    """The same for the second boot loader. Without its two marks U-Boot starts it, with both it does not."""
+    ok = boot / "sleep/ok"
+    started = next((w.split("=", 1)[1] for w in cmdline.split() if w.startswith("gs.sleep=")), None)
+    if started:
+        if _release(boot / "sleep") == started and not ok.exists():
+            fs.write(ok, b"")
+    elif running == "prev" and (boot / "try2").exists():
+        pass                                    # four failed starts, the last two without the loader: it was the kernel
+    elif (boot / "sleep2").exists() and ok.exists():
+        fs.unlink(ok)                           # it may just have lost its power twice: another chance, but only one
+    else:
+        return
+    _clear_sleep(boot)
+
+
+def _clear_sleep(boot):
+    for t in ("sleep1", "sleep2"):
+        fs.unlink(boot / t)
+
+
+def install_sleep(boot, source, release):
+    sleep, incoming, old = boot / "sleep", boot / "sleep.new", boot / "sleep.old"
+    if _release(sleep) == release and not old.exists() and all(
+            (sleep / f).exists() and (sleep / f).read_bytes() == (source / f).read_bytes() for f in SET):
+        return
+    if incoming.exists():
+        fs.remove_tree(incoming)
+    try:
+        for f in SET:
+            fs.copy(source / f, incoming / f)
+        fs.write(incoming / "release", release.encode())
+    except OSError:                 # no room: leave the card as it was
+        shutil.rmtree(incoming, ignore_errors=True)
+        raise
+    fs.sync()
+    if sleep.exists():              # if not, an update was cut between the two renames, and "old" is the one in use
+        if old.exists():
+            fs.remove_tree(old)
+        fs.rename(sleep, old)
+    fs.rename(incoming, sleep)
+    fs.sync()
+    _clear_sleep(boot)
+    if old.exists():
+        fs.remove_tree(old)
+    fs.sync()
+
+
+def retry_sleep(boot, source, release):
+    """The player chose Sleep in Settings: the next start tries it again."""
+    install_sleep(boot, source, release)
+    _clear_sleep(boot)
+    fs.sync()
 
 
 def install_script(boot, source):
@@ -157,4 +216,14 @@ def main_install(argv):
 def main_script():
     if os.path.ismount(BOOT):
         install_script(BOOT, STORE / "boot.scr")
+    return 0
+
+
+def main_sleep():
+    """An update must not stop here: without these files the GameShell starts as it always did, only without deep sleep."""
+    if os.path.ismount(BOOT) and (SLEEP / "release").exists():
+        try:
+            install_sleep(BOOT, SLEEP, (SLEEP / "release").read_text().strip())
+        except OSError as e:
+            print("gs-sleep-install: not put on the card:", e)
     return 0

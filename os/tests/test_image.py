@@ -51,7 +51,8 @@ def test_bootloader_is_in_place():
 
 def test_first_part_is_ready_to_start():
     names = fat("-/", "::/").split()
-    for f in ("boot.scr", "gs.txt", "README.txt", "kernel/new/zImage", "kernel/new/lcd.dtb", "kernel/new/release"):
+    for f in ("boot.scr", "gs.txt", "README.txt", "kernel/new/zImage", "kernel/new/lcd.dtb", "kernel/new/release",
+              "sleep/uboot.img", "sleep/scp.img", "sleep/resume.img", "sleep/release"):
         assert "::/" + f in names
     assert run("mtype", "-i", "%s@@1M" % IMG, "::/kernel/new/release").strip() == RELEASE
 

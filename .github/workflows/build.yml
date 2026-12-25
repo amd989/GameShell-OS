@@ -111,10 +111,11 @@ jobs:
           pattern: part-*
           path: parts
           merge-multiple: true
-      - name: Build U-Boot and our packages
+      - name: Build U-Boot, deep sleep and our packages
         run: |
           set -eu
           bash os/build.sh uboot
+          bash os/build.sh sleep
           bash os/build.sh packages
           mkdir -p fresh && cp os/out/packages/gs-games_*.deb os/out/packages/gs-launcher_*.deb \
             os/out/packages/gs-base_*.deb os/out/packages/gs-apps_*.deb os/out/packages/gs-extra-*_all.deb fresh/

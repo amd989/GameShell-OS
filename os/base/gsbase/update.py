@@ -195,7 +195,7 @@ def _work(tell, *command, before=None):
             if why:
                 return 1
             why = "half"
-        restart = command[0] == "full-upgrade" and any(p[0].startswith("gs-kernel") for p in _planned())
+        restart = command[0] == "full-upgrade" and any(p[0].startswith(("gs-kernel", "gs-sleep")) for p in _planned())
         code, out = _watched(APT + list(command), tell)
         if code and (failed := _failed()):
             # the update may just have brought the dpkg settings that let in what their setup needs (love, gs-base 0.3.6)

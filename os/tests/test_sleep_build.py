@@ -89,3 +89,19 @@ def test_the_authors_are_named():
 def test_two_builds_are_the_same():
     for name in ("uboot.img", "scp.img", "resume.img"):
         assert (OUT / name).read_bytes() == (OUT / "twice" / name).read_bytes(), name
+
+
+DEB = Path("/out/packages/gs-sleep_%s_all.deb" % VERSIONS["SLEEP_VERSION"])
+
+
+@pytest.mark.skipif(not DEB.exists(), reason="not built yet: run os/build.sh sleep")
+def test_the_package_holds_the_set(tmp_path):
+    subprocess.run(["dpkg-deb", "-R", str(DEB), str(tmp_path / "p")], check=True)
+    files = tmp_path / "p/usr/lib/gs-sleep"
+    assert sorted(f.name for f in files.iterdir()) == ["release", "resume.img", "scp.img", "uboot.img"]
+    for name in ("uboot.img", "scp.img", "resume.img"):
+        assert (files / name).read_bytes() == (OUT / name).read_bytes()
+    assert (files / "release").read_text().strip() == VERSIONS["SLEEP_VERSION"]
+    assert "Crust" in (tmp_path / "p/usr/share/doc/gs-sleep/copyright").read_text()
+    # gs-base has the program that puts it on the card, and may come later in the same update
+    assert "[ ! -x /usr/sbin/gs-sleep-install ] ||" in (tmp_path / "p/DEBIAN/postinst").read_text()

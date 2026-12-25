@@ -23,7 +23,7 @@ Architecture: all
 Maintainer: GameShell OS
 Section: admin
 Priority: optional
-Depends: python3, exfatprogs, dosfstools, e2fsprogs, fdisk, sudo, openssh-server, openssh-client, network-manager, iw, wireless-regdb, firmware-brcm80211, systemd-zram-generator, alsa-utils, gs-games, gs-launcher, gs-release
+Depends: python3, exfatprogs, dosfstools, e2fsprogs, fdisk, sudo, openssh-server, openssh-client, network-manager, iw, wireless-regdb, firmware-brcm80211, systemd-zram-generator, alsa-utils, gs-games, gs-launcher, gs-release, gs-sleep
 Description: GameShell OS device tools
  Card setup, kernel switching, Wi-Fi and SSH from the card, self-check.
 C
@@ -35,7 +35,7 @@ if [ "\$1" = configure ]; then
 	python3 -m compileall -q /usr/lib/python3/dist-packages/gsbase || true
 	# our kernel trusts the upstream signature on the Wi-Fi country rules, not Debian's
 	update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstream >/dev/null
-	python3 -c "from gsbase import bootstate; bootstate.main_script()"
+	python3 -c "from gsbase import bootstate; bootstate.main_script(); bootstate.main_sleep()"
 	systemctl enable $UNITS >/dev/null 2>&1 || true
 	rm -f /etc/systemd/system/multi-user.target.wants/gs-test.service	# up to 0.1.7 it was the program on the screen
 	! mountpoint -q /data || mkdir -p /data/skins || true	# shared by TinyCloud; a card made before 0.3.9 has none until it starts again

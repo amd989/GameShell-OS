@@ -251,3 +251,163 @@ def test_a_good_start_is_noted_for_the_helper(boot, tmp_path, monkeypatch):
             bootstate.main_ok()
     assert not good.exists()
     assert bootstate.main_ok() == 0 and good.exists()
+
+
+# ---- the second boot loader and Crust, in the folder "sleep"
+
+SET = ("uboot.img", "scp.img", "resume.img")
+MARKS = ("sleep1", "sleep2", "try1", "try2")
+
+
+def a_set(tmp_path, release):
+    d = tmp_path / ("sleep-" + release)
+    d.mkdir(exist_ok=True)
+    for f in SET:
+        (d / f).write_text(f + release)
+    (d / "release").write_text(release + "\n")
+    return d
+
+
+def install_set(boot, tmp_path, release):
+    bootstate.install_sleep(boot, a_set(tmp_path, release), release)
+
+
+def whole(folder):
+    """The release of a set that is all there, as the start script would use it."""
+    texts = [(folder / f).read_text() if (folder / f).exists() else None for f in SET]
+    for r in "ABC":
+        if texts == [f + r for f in SET]:
+            return r
+
+
+def used(boot):
+    """What the start script takes: the same choice as in boot.cmd. None: the old way."""
+    folder = boot / ("sleep" if (boot / "sleep/uboot.img").exists() else "sleep.old")
+    if not all((folder / f).exists() for f in SET):
+        return None
+    assert whole(folder), "a mixed set"
+    return whole(folder)
+
+
+def mark(boot, *names):
+    for n in names:
+        (boot / n).touch()
+
+
+def there(boot):
+    return {n for n in MARKS if (boot / n).exists()}
+
+
+@pytest.mark.parametrize("before", ["A", "between"])
+@pytest.mark.parametrize("cut", range(16))
+def test_a_power_cut_leaves_a_whole_set(boot, tmp_path, cut, before, monkeypatch):
+    install_set(boot, tmp_path, "A")
+    mark(boot, "sleep1", "sleep2")                      # A never started
+    if before == "between":                             # an earlier update was cut between its two renames
+        (boot / "sleep").rename(boot / "sleep.old")
+    with monkeypatch.context() as m:
+        cut_after(m, cut)
+        with suppress(PowerCut):
+            install_set(boot, tmp_path, "B")
+    assert used(boot) in ("A", "B")
+    install_set(boot, tmp_path, "B")                    # and the repair after the next start completes it
+    assert used(boot) == "B" and there(boot) == set()
+    assert sorted(p.name for p in boot.glob("sleep*")) == ["sleep"]
+
+
+def test_that_cut_test_reaches_the_last_step(boot, tmp_path, monkeypatch):
+    install_set(boot, tmp_path, "A")
+    count = cut_after(monkeypatch, 1000)
+    install_set(boot, tmp_path, "B")
+    assert 5 < count[0] < 16
+
+
+def test_the_same_set_again_changes_nothing(boot, tmp_path, monkeypatch):
+    install_set(boot, tmp_path, "A")
+    mark(boot, "sleep1")
+    (boot / "sleep/ok").touch()
+    count = cut_after(monkeypatch, 1000)
+    install_set(boot, tmp_path, "A")
+    assert count[0] == 0 and there(boot) == {"sleep1"} and (boot / "sleep/ok").exists()
+
+
+def test_another_set_gets_two_chances(boot, tmp_path):
+    install_set(boot, tmp_path, "A")
+    (boot / "sleep/ok").touch()
+    mark(boot, "sleep1", "sleep2")
+    install_set(boot, tmp_path, "B")
+    assert there(boot) == set() and not (boot / "sleep/ok").exists() and used(boot) == "B"
+
+
+@pytest.mark.parametrize("at", range(3))
+def test_no_room_leaves_the_card_as_it_was(boot, tmp_path, monkeypatch, capsys, at):
+    """The update goes on, and the GameShell starts as before."""
+    install_set(boot, tmp_path, "A")
+    real, count = bootstate.fs.copy, [0]
+
+    def copy(a, b):
+        count[0] += 1
+        if count[0] > at:
+            raise OSError(28, "No space left on device")
+        real(a, b)
+    monkeypatch.setattr(bootstate.fs, "copy", copy)
+    monkeypatch.setattr(bootstate, "BOOT", boot), monkeypatch.setattr(bootstate, "SLEEP", a_set(tmp_path, "B"))
+    monkeypatch.setattr(bootstate.os.path, "ismount", lambda p: True)
+    assert bootstate.main_sleep() == 0
+    assert "No space left" in capsys.readouterr().out
+    assert used(boot) == "A" and sorted(p.name for p in boot.glob("sleep*")) == ["sleep"]
+
+
+def test_the_set_is_put_on_a_mounted_card_only(boot, tmp_path, monkeypatch):
+    monkeypatch.setattr(bootstate, "BOOT", boot), monkeypatch.setattr(bootstate, "SLEEP", a_set(tmp_path, "A"))
+    assert bootstate.main_sleep() == 0 and not (boot / "sleep").exists()
+    monkeypatch.setattr(bootstate.os.path, "ismount", lambda p: True)
+    assert bootstate.main_sleep() == 0 and used(boot) == "A"
+    monkeypatch.setattr(bootstate, "SLEEP", tmp_path / "nothing")       # the package is not there
+    assert bootstate.main_sleep() == 0 and used(boot) == "A"
+
+
+@pytest.mark.parametrize("cmdline, before, ok, left, ok_left", [
+    ("gs.kernel=new gs.sleep=A", {"sleep1"}, False, set(), True),                   # it works
+    ("gs.kernel=new", {"sleep1", "sleep2"}, True, set(), False),                    # it worked before: another chance
+    ("gs.kernel=new", {"sleep1", "sleep2"}, False, {"sleep1", "sleep2"}, False),    # it never did: off
+    ("gs.kernel=new", {"sleep1"}, True, {"sleep1"}, True),
+    ("gs.kernel=prev", {"sleep1", "sleep2", "try1", "try2"}, True, set(), True),    # the kernel was the bad one
+    ("gs.kernel=prev", {"sleep1", "sleep2", "try1", "try2"}, False, set(), False),
+    ("gs.kernel=prev", {"sleep1", "sleep2"}, False, {"sleep1", "sleep2"}, False),   # prev by choice says nothing about it
+])
+def test_the_loaders_marks(boot, tmp_path, cmdline, before, ok, left, ok_left):
+    installed(boot, tmp_path, "K")
+    install_set(boot, tmp_path, "A")
+    mark(boot, *before)
+    if ok:
+        (boot / "sleep/ok").touch()
+    for _ in range(2):                                  # at the start, and again when shutting down
+        mark_ok(boot, cmdline, "K")
+        assert there(boot) == left and (boot / "sleep/ok").exists() == ok_left
+
+
+def test_a_set_that_an_update_has_replaced_is_not_noted_as_good(boot, tmp_path):
+    installed(boot, tmp_path, "K")
+    install_set(boot, tmp_path, "B")
+    mark_ok(boot, "gs.kernel=new gs.sleep=A", "K")
+    assert not (boot / "sleep/ok").exists()
+
+
+def test_marks_without_a_set_do_no_harm(boot, tmp_path):
+    installed(boot, tmp_path, "K")
+    mark(boot, "sleep1", "sleep2")
+    mark_ok(boot, "gs.kernel=new", "K")
+    mark_ok(boot, "gs.kernel=new gs.sleep=A", "K")
+    assert not (boot / "sleep").exists()
+
+
+def test_retry_repairs_and_clears(boot, tmp_path):
+    install_set(boot, tmp_path, "A")
+    (boot / "sleep/scp.img").write_text("damaged")
+    mark(boot, "sleep1", "sleep2")
+    bootstate.retry_sleep(boot, a_set(tmp_path, "A"), "A")
+    assert used(boot) == "A" and there(boot) == set()
+    mark(boot, "sleep1", "sleep2")                      # nothing wrong with the files this time
+    bootstate.retry_sleep(boot, a_set(tmp_path, "A"), "A")
+    assert there(boot) == set()

@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 PACKAGES = {"gs-games": "GAMES_VERSION", "gs-launcher": "LAUNCHER_VERSION", "gs-base": "BASE_VERSION", "gs-apps": "APPS_VERSION",
-            "gs-extras": "EXTRAS_VERSION"}         # the small packages gs-extra-<id>, all of them
+            "gs-extras": "EXTRAS_VERSION",          # the small packages gs-extra-<id>, all of them
+            "gs-sleep": ("SLEEP_", "CRUST_", "UBOOT_")}
 TABLES = ("sources.tsv", "apps.tsv", "extras.tsv")
 
 
@@ -38,7 +39,7 @@ def inputs(src):
     versions = (src / "versions.env").read_text().splitlines()
     out = {"kernel": _hash([("versions", "\n".join(l for l in versions if l.startswith("KERNEL_")).encode())])}
     for package, key in PACKAGES.items():
-        out[package] = _hash([("version", "\n".join(l for l in versions if l.startswith(key + "=")).encode())])
+        out[package] = _hash([("version", "\n".join(l for l in versions if l.startswith(key)).encode())])
     for table in TABLES:
         for name in sorted({l.split("\t")[0] for l in _rows(e / table)}):
             out[name] = _hash([("rows", "\n".join(r for t in TABLES for r in _rows(e / t, name)).encode()),
@@ -73,6 +74,8 @@ def assets(out, parts):
             mine += [s for s in srcs if s.startswith("gs-kernel-changes-")]
         elif p == "gs-extras":                          # those that we compile are armhf, and parts of their own
             mine = [d for d in debs if re.fullmatch(r"gs-extra-.+_all\.deb", d)]
+        elif p == "gs-sleep":
+            mine = [d for d in debs if d.startswith("gs-sleep_")] + [s for s in srcs if s.startswith("gs-sleep-changes-")]
         elif p in PACKAGES:
             mine = [d for d in debs if d.startswith(p + "_")]
         else:

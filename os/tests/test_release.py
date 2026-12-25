@@ -71,7 +71,7 @@ def names(table):
 
 
 def test_every_emulator_app_and_package_is_a_part():
-    assert set(plan.inputs(SRC)) == {"kernel", "gs-games", "gs-launcher", "gs-base", "gs-apps", "gs-extras"} | names("sources.tsv") | names("apps.tsv") | names("extras.tsv")
+    assert set(plan.inputs(SRC)) == {"kernel", "gs-games", "gs-launcher", "gs-base", "gs-apps", "gs-extras", "gs-sleep"} | names("sources.tsv") | names("apps.tsv") | names("extras.tsv")
 
 
 @pytest.fixture
@@ -108,6 +108,28 @@ def test_a_new_extras_version_rebuilds_them(tree):
     v = tree / "versions.env"
     v.write_text(v.read_text().replace("EXTRAS_VERSION=", "EXTRAS_VERSION=9"))
     assert plan.to_build(plan.inputs(tree), before) == ["gs-extras"]
+
+
+@pytest.mark.parametrize("line", ["SLEEP_VERSION=", "CRUST_SHA256=", "UBOOT_VERSION="])
+def test_what_deep_sleep_is_made_of_rebuilds_it(tree, line):
+    before = plan.inputs(tree)
+    v = tree / "versions.env"
+    v.write_text(v.read_text().replace("\n" + line, "\n" + line + "9"))
+    assert plan.to_build(plan.inputs(tree), before) == ["gs-sleep"]
+
+
+def test_deep_sleep_comes_back_with_its_changes(tmp_path):
+    (tmp_path / "packages").mkdir(), (tmp_path / "sources").mkdir()
+    for f in ("packages/gs-sleep_1_all.deb", "sources/gs-sleep-changes-1.tar.xz", "sources/crust-499a.tar.gz"):
+        (tmp_path / f).write_text("x")
+    assert plan.assets(tmp_path, ["gs-sleep"])["gs-sleep"] == ["gs-sleep-changes-1.tar.xz", "gs-sleep_1_all.deb"]
+
+
+def test_deep_sleep_is_built_for_a_release():
+    text = "\n".join(s.get("run", "") for s in steps("release"))
+    assert text.index("os/build.sh sleep") < text.index("os/build.sh packages")
+    # two compilers and the board's tree go into it: an unchanged version is taken from the last release and not compared
+    assert "gs-sleep" not in re.search(r"mkdir -p fresh && cp (.*?) fresh/", text, re.S)[1]
 
 
 def test_an_extra_we_build_is_a_part(tree):

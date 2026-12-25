@@ -229,13 +229,14 @@ def test_nothing_is_told_without_the_launcher(repo, told):
     assert update.main(["install"]) == 0 and told == []
 
 
-def test_new_kernel_asks_for_a_restart(repo, told):
-    run("dpkg", "-i", repo.add("gs-kernel", "1.0"))
-    repo.add("gs-kernel", "1.1"), repo.publish()
+@pytest.mark.parametrize("name", ["gs-kernel", "gs-sleep"])
+def test_what_starts_the_gameshell_asks_for_a_restart(repo, told, name):
+    run("dpkg", "-i", repo.add(name, "1.0"))
+    repo.add(name, "1.1"), repo.publish()
     try:
         assert update.main(["--tell", "install"]) == 0 and told[-1]["restart"] is True
     finally:
-        subprocess.run(["dpkg", "--purge", "--force-all", "gs-kernel"], capture_output=True)
+        subprocess.run(["dpkg", "--purge", "--force-all", name], capture_output=True)
 
 
 def test_add_and_remove_one_package(repo, told):

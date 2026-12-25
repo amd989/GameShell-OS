@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs in the tools container (../build.sh). Makes /out/sleep/: a second boot loader (uboot.img), Crust for the chip's small
-# helper processor (scp.img) and the block through which core 0 comes back (resume.img). GS_TWICE=1 builds a second time, to
-# see that it comes out the same.
+# helper processor (scp.img) and the block through which core 0 comes back (resume.img). And the package gs-sleep with
+# them. GS_TWICE=1 builds a second time, to see that it comes out the same.
 set -e
 . /src/versions.env
 U=$UBOOT_VERSION O=/out/sleep T=/work/os/sleep
@@ -56,3 +56,33 @@ build() {	# build <folder for the results>
 rm -rf $O/twice; build $O
 [ -z "$GS_TWICE" ] || build $O/twice
 ls -la $O
+
+P=/tmp/gs-sleep D=/tmp/gs-sleep/usr/share/doc/gs-sleep
+rm -rf $P; mkdir -p $P/DEBIAN $P/usr/lib/gs-sleep $D /out/packages
+cp $O/uboot.img $O/scp.img $O/resume.img $P/usr/lib/gs-sleep/
+echo $SLEEP_VERSION > $P/usr/lib/gs-sleep/release
+cat > $D/copyright <<C
+What the GameShell needs for deep sleep:
+ uboot.img, resume.img  U-Boot $U with changes, GPL-2.0-or-later. Some of them are Samuel Holland's.
+ scp.img                Crust, commit $CRUST_COMMIT, with changes, BSD-3-Clause or GPL-2.0-only.
+Their sources and our changes are published with every release: https://github.com/amd989/GameShell-OS/releases
+C
+cat > $P/DEBIAN/control <<C
+Package: gs-sleep
+Version: $SLEEP_VERSION
+Architecture: all
+Maintainer: GameShell OS
+Section: admin
+Priority: optional
+Description: Deep sleep for the ClockworkPi GameShell
+ A second boot loader, which the one on the card starts from a file, and Crust, which keeps watch while the processor is off.
+C
+cat > $P/DEBIAN/postinst <<'C'
+#!/bin/sh
+set -e
+# gs-base has it, and may come later in the same update
+[ "$1" != configure ] || [ ! -x /usr/sbin/gs-sleep-install ] || gs-sleep-install
+C
+find $P -type d -exec chmod 755 {} +; find $P -type f -exec chmod 644 {} +; chmod 755 $P/DEBIAN/postinst
+rm -f /out/packages/gs-sleep_*.deb
+dpkg-deb --root-owner-group -b $P /out/packages/gs-sleep_${SLEEP_VERSION}_all.deb

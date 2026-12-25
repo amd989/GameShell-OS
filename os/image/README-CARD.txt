@@ -42,3 +42,4 @@ Windows may offer to FORMAT a part of this card. Always say no: that part is the
 gs.txt        settings for starting up: kernel = new or prev (the one before), dclk = LCD clock divider
 gs-log.txt    written about a minute after each start
 kernel        the newest kernel and the one before it
+sleep         what the GameShell needs for deep sleep
