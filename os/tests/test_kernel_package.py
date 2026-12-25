@@ -17,6 +17,11 @@ def test_kernel_options(kernel_config):
     assert missing == []
 
 
+def test_the_clock_can_wake_it(kernel_config):
+    """gshelper/suspend.py sets the alarm through /sys/class/rtc/rtc0. Without this there is no wakealarm there, and no Sleep."""
+    assert kernel_config.get("CONFIG_RTC_INTF_SYSFS") == "y"
+
+
 def test_one_logo_only(kernel_config):
     assert [o for o in ("LOGO_LINUX_MONO", "LOGO_LINUX_VGA16") if kernel_config.get("CONFIG_" + o)] == []
 
