@@ -1,0 +1,20 @@
+The power button only noted its key. A press while the system was on its way into sleep was then queued and the system slept on: the
+player had to press again, and the GameShell found the old press at the next look at the battery and woke up by itself. A press now
+says so to the kernel, which then refuses to sleep.
+
+diff --git a/drivers/input/misc/axp20x-pek.c b/drivers/input/misc/axp20x-pek.c
+--- a/drivers/input/misc/axp20x-pek.c
++++ b/drivers/input/misc/axp20x-pek.c
+@@ -205,9 +205,10 @@
+ 	 * The power-button is connected to ground so a falling edge (dbf)
+ 	 * means it is pressed.
+ 	 */
+-	if (irq == axp20x_pek->irq_dbf)
++	if (irq == axp20x_pek->irq_dbf) {
+ 		input_report_key(idev, KEY_POWER, true);
+-	else if (irq == axp20x_pek->irq_dbr)
++		pm_wakeup_hard_event(idev->dev.parent);
++	} else if (irq == axp20x_pek->irq_dbr)
+ 		input_report_key(idev, KEY_POWER, false);
+ 
+ 	input_sync(idev);

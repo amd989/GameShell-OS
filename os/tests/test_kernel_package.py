@@ -2,8 +2,9 @@ import pytest
 
 import re
 import sys
+from pathlib import Path
 
-from conftest import RELEASE, SRC, run
+from conftest import RELEASE, SRC, VERSIONS, run
 
 WANTED = ["SUN4I_GPADC", "EXFAT_FS", "ZRAM", "INPUT_UINPUT", "USB_CONFIGFS", "USB_CONFIGFS_ECM",
           "USB_CONFIGFS_RNDIS", "DRM_ITE_IT66121", "DRM_DISPLAY_CONNECTOR", "I2C_CHARDEV", "LEDS_TRIGGER_TIMER",
@@ -51,6 +52,15 @@ def tree(kernel_tree, name):
 @pytest.mark.parametrize("name", ["lcd", "hdmi"])
 def test_the_green_light_stays_on_asleep(kernel_tree, name):
     assert "retain-state-suspended;" in tree(kernel_tree, name).split("led-power {")[1].split("};")[0]
+
+
+BUTTON = Path("/work/os/linux-%s/drivers/input/misc/axp20x-pek.o" % VERSIONS["KERNEL_VERSION"])
+
+
+@pytest.mark.skipif(not BUTTON.exists(), reason="this kernel was not built here")
+def test_a_press_on_the_way_down_keeps_it_awake():
+    """The driver alone only notes the key: the GameShell would sleep on, and wake by itself at the next look at the battery."""
+    assert "pm_wakeup_dev_event" in run("arm-linux-gnueabihf-nm", "-u", BUTTON)
 
 
 @pytest.mark.parametrize("name", ["lcd", "hdmi"])
