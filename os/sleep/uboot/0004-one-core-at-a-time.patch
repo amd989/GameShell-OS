@@ -1,0 +1,79 @@
+A lock that lets one core at a time write to Crust. The one before read "free" and then wrote "mine": two cores could do that at
+the same moment, as can happen when Linux switches a core off (that core says "off", core 0 asks whether it is). One message then
+overwrites the other, and when it was the "off", Crust never sees all cores off and the system never goes to sleep. GPL-2.0+.
+
+diff --git a/arch/arm/cpu/armv7/sunxi/psci-scpi.c b/arch/arm/cpu/armv7/sunxi/psci-scpi.c
+index e6d97b5..8fb6bab 100644
+--- a/arch/arm/cpu/armv7/sunxi/psci-scpi.c
++++ b/arch/arm/cpu/armv7/sunxi/psci-scpi.c
+@@ -119,17 +119,53 @@ static inline u32 __secure scpi_read_mpidr(void)
+ 	return val;
+ }
+ 
+-static u32 __secure_data lock;
++static u32 __secure_data lock_drawing[4];
++static u32 __secure_data lock_ticket[4];
+ 
+-static void __secure scpi_begin_command(void)
++/*
++ * Lamport's bakery lock: a core draws a ticket and waits for all lower ones.
++ * It needs only plain reads and writes in order, which is what this memory
++ * gives here (uncached, so no ldrex and strex).
++ */
++static void __secure scpi_lock(void)
+ {
+-	u32 mpidr = scpi_read_mpidr();
++	u32 me = MPIDR_AFFLVL0(scpi_read_mpidr());
++	u32 i, mine = 0, other;
++
++	writel(1, &lock_drawing[me]);
++	dsb();
++	for (i = 0; i < ARRAY_SIZE(lock_ticket); i++) {
++		other = readl(&lock_ticket[i]);
++		if (other > mine)
++			mine = other;
++	}
++	mine++;
++	writel(mine, &lock_ticket[me]);
++	dsb();
++	writel(0, &lock_drawing[me]);
++	dsb();
++
++	for (i = 0; i < ARRAY_SIZE(lock_ticket); i++) {
++		if (i == me)
++			continue;
++		while (readl(&lock_drawing[i]));
++		do {
++			other = readl(&lock_ticket[i]);
++		} while (other && (other < mine || (other == mine && i < me)));
++	}
++	dsb();
++}
+ 
+-	do {
+-		while (readl(&lock));
+-		writel(mpidr, &lock);
+-		dsb();
+-	} while (readl(&lock) != mpidr);
++static void __secure scpi_unlock(void)
++{
++	dsb();
++	writel(0, &lock_ticket[MPIDR_AFFLVL0(scpi_read_mpidr())]);
++	dsb();
++}
++
++static void __secure scpi_begin_command(void)
++{
++	scpi_lock();
+ 	while (readl(REMOTE_IRQ_STAT_REG) & RX_IRQ(SCPI_TX_CHANNEL));
+ }
+ 
+@@ -148,7 +184,7 @@ static void __secure scpi_end_command(void)
+ 	while (readl(MSG_STAT_REG(SCPI_RX_CHANNEL)))
+ 		readl(MSG_DATA_REG(SCPI_RX_CHANNEL));
+ 	writel(RX_IRQ(SCPI_RX_CHANNEL), LOCAL_IRQ_STAT_REG);
+-	writel(0, &lock);
++	scpi_unlock();
+ }
+ 
+ static void __secure scpi_set_css_power_state(u32 target_cpu, u32 core_state,
