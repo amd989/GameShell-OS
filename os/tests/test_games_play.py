@@ -175,6 +175,81 @@ def test_quitting_at_once_is_not_a_failure(dev, keypad, monkeypatch):
     assert dev.play("MGBA", "MGBA/a.gba") == P.Outcome(True, "")
 
 
+class Keypad:
+    """One that goes and comes back, as after a sleep: each time as another file."""
+    def __init__(self, folder):
+        self.folder, self.now, self.number = folder, None, 0
+
+    def there(self):
+        return [self.now[0]] if self.now else []
+
+    def plug(self):
+        self.number += 1
+        pipe = self.folder / ("event%d" % self.number)
+        os.mkfifo(pipe)
+        self.now = pipe, os.open(pipe, os.O_RDWR)
+
+    def press(self, down):
+        os.write(self.now[1], menu(down))
+
+    def unplug(self):
+        (pipe, fd), self.now = self.now, None
+        os.close(fd), pipe.unlink()
+
+
+LONGER = NORMAL.replace("1.2", "4")
+
+
+@pytest.fixture
+def usb(dev, tmp_path, monkeypatch):
+    k = Keypad(tmp_path)
+    monkeypatch.setattr(P, "keypads", k.there), monkeypatch.setattr(P, "HOLD", 0.4), monkeypatch.setattr(P, "AGAIN", 0.2)
+    yield k
+    if k.now:
+        k.unplug()
+
+
+def while_it_runs(dev, *steps):
+    """(wait, what to do), counted from when the stand-in is ready."""
+    import threading
+
+    def run():
+        while not dev.out.exists():
+            time.sleep(0.01)
+        for wait, do in steps:
+            time.sleep(wait)
+            do()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def test_menu_works_after_the_keypad_came_back(dev, usb):
+    usb.plug()
+    dev.retroarch(LONGER)
+    while_it_runs(dev, (0.1, usb.unplug), (1.0, usb.plug), (0.5, lambda: usb.press(1)))
+    assert dev.play("MGBA", "MGBA/a.gba") == P.Outcome(True, "") and dev.out.read_text() == "told to end"
+
+
+def test_a_menu_press_from_before_the_sleep_is_forgotten(dev, usb):
+    usb.plug()
+    dev.retroarch(NORMAL)
+    while_it_runs(dev, (0, lambda: usb.press(1)), (0.1, usb.unplug), (0.3, usb.plug))
+    assert dev.play("MGBA", "MGBA/a.gba").ok and dev.out.read_text() == "ended by itself"
+
+
+def test_no_keypad_at_the_start_is_looked_for_too(dev, usb):
+    dev.retroarch(LONGER)
+    while_it_runs(dev, (0.3, usb.plug), (0.5, lambda: usb.press(1)))
+    assert dev.play("MGBA", "MGBA/a.gba") == P.Outcome(True, "") and dev.out.read_text() == "told to end"
+
+
+def test_no_file_stays_open(dev, usb):
+    usb.plug()
+    dev.retroarch(NORMAL)
+    before = len(os.listdir("/proc/self/fd"))
+    while_it_runs(dev, (0.1, usb.unplug), (0.3, usb.plug))
+    assert dev.play("MGBA", "MGBA/a.gba").ok and len(os.listdir("/proc/self/fd")) == before
+
+
 def test_unplugged_keypad_does_not_end_the_game(dev, monkeypatch, tmp_path):
     monkeypatch.setattr(P, "keypads", lambda: [tmp_path / "gone"])
     assert dev.play("MGBA", "MGBA/a.gba").ok

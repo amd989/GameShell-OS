@@ -34,6 +34,7 @@ LITTLE = 10_000_000                     # bytes free below which saves are in da
 
 NO_SAVES = "Nothing could be saved: the GAMES part of the card cannot be written. Start the GameShell again, it checks the card then."
 
+AGAIN = 1.0                             # seconds between two looks for a keypad that is not there
 EVENT = "LLHHi"                         # struct input_event: time, type, code, value
 KEY_ESC = 1
 
@@ -234,12 +235,17 @@ def held():
 
 
 class Menu(threading.Thread):
-    """Ends a game when MENU is held: asks once, and does not ask again."""
+    """Ends a game when MENU is held: asks once, and does not ask again. The keypad goes and comes back when the GameShell
+    sleeps, and may come back as another file."""
     def __init__(self, process, group=False):
         super().__init__(daemon=True)
         self.process, self.pressed, self.asked, self.killed, self.over = process, False, False, False, threading.Event()
         self.group = group
-        self.fds = []
+        self.fds, self.looked = [], 0.0
+        self._look()
+
+    def _look(self):
+        self.looked = time.monotonic()
         for k in keypads():
             try:
                 self.fds.append(os.open(k, os.O_RDONLY | os.O_NONBLOCK))
@@ -248,12 +254,18 @@ class Menu(threading.Thread):
 
     def run(self):
         size, since = struct.calcsize(EVENT), None
-        while self.fds and not self.over.is_set():
+        while not self.over.is_set():
+            if not self.fds and time.monotonic() - self.looked >= AGAIN:
+                self._look()
             for fd in select.select(self.fds, [], [], 0.05)[0]:
                 try:
                     raw = os.read(fd, size * 64)
-                except OSError:                 # unplugged
+                except OSError:
+                    raw = b""
+                if not raw:                     # unplugged, and nobody will say that MENU was let go
                     self.fds.remove(fd)
+                    os.close(fd)
+                    since = None
                     continue
                 for _, _, kind, code, value in struct.iter_unpack(EVENT, raw[:len(raw) // size * size]):
                     if (kind, code) == (1, KEY_ESC) and value < 2:
