@@ -261,7 +261,7 @@ def test_unchanged_parts_replace_what_was_just_built():
 import re                                                       # noqa: E402
 
 DOCS = Path("/docs")
-GUIDE = ["Write the card", "First start", "Add games", "Coming from D.E.O.T.", "Speed", "BIOS files", "Updates", "Testing builds", "SSH", "Bluetooth",
+GUIDE = ["Write the card", "First start", "Add games", "Coming from D.E.O.T.", "Speed", "Sleep", "BIOS files", "Updates", "Testing builds", "SSH", "Bluetooth",
          "What differs from 0.5", "Licenses"]
 
 
@@ -274,6 +274,21 @@ def test_the_guide_warns_about_overclocking():
     part = (DOCS / "guide.md").read_text().split("## Speed")[1].split("\n## ")[0]
     for needed in ("at your own risk", "heatsink", "not proof", "1392", "pull", "apt"):
         assert needed in part, needed
+
+
+def test_the_guide_explains_sleep():
+    part = " ".join((DOCS / "guide.md").read_text().split("## Sleep")[1].split("\n## ")[0].split())
+    for needed in ("not off", "less than a day", "1200 mAh", "Calculated", "Wi-Fi", "Power Off", "Settings, Power Button", "one GameShell", "5 %", "restarts by itself", "save"):
+        assert needed in part, needed
+
+
+def test_the_licences_name_what_wakes_it():
+    text = (DOCS / "os/licenses.md").read_text()
+    crust = re.search(r"^CRUST_COMMIT=(\w+)$", (SRC / "versions.env").read_text(), re.M)[1]
+    line = next(l for l in text.splitlines() if "crust-firmware/crust" in l)
+    assert crust in line and "BSD-3-Clause or GPL-2.0-only" in line
+    line = next(l for l in text.splitlines() if l.startswith("|") and "github.com/u-boot/u-boot" in l)
+    assert "GPL-2.0-or-later" in line and "Samuel Holland" in text and "Armbian" in text
 
 
 def test_the_guide_says_never_sold():

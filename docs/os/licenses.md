@@ -58,6 +58,19 @@ not in GameShell OS, not in a package and not linked. The player copies their ow
 | pcsx-rearmed (PCSX) | https://github.com/notaz/pcsx_rearmed | `56fef013c5f06ee231ebefafb5897abd047a54ee` (r26) | GPL-2.0 | freely |
 | lowres-nx (LowRes NX) | https://github.com/timoinutilis/lowres-nx | `63d5988f74e1eea2ecd6ea0445a8ce260b0a9822` | zlib. Its example games are left out | freely |
 
+# What wakes the GameShell
+
+In the package `gs-sleep`. The kernel and the boot loader that every start begins with are Linux 6.18 (GPL-2.0-only) and the
+same U-Boot without these changes.
+
+| What | Source | Commit or version | License | May be passed on |
+| --- | --- | --- | --- | --- |
+| Crust, which runs on the chip's small second processor while everything else is off | https://github.com/crust-firmware/crust | `499a362645e6ce6ac1fd8ea8d0f25d4df6690688` | BSD-3-Clause or GPL-2.0-only | freely |
+| The second boot loader | https://github.com/u-boot/u-boot | `v2026.07` | GPL-2.0-or-later | freely |
+
+Our changes to both are in `os/sleep`. Two of those to U-Boot, the ones that let Linux talk to Crust, are by Samuel Holland, as
+Armbian keeps them for newer U-Boots (GPL-2.0-or-later). The others are ours, under the license of the program they change.
+
 # RetroArch's picture effects
 
 In `gs-games`, unchanged but for the line ends, from https://github.com/libretro/glsl-shaders, commit `69d34290a8bb300764b7fcf4171c820874c6e09a`. The presets (`.glslp`)
@@ -75,7 +88,7 @@ are ours.
 | What | From | License |
 | --- | --- | --- |
 | `skins/default/Menu`, `sys.py`, `wallpaper` | [clockworkpi/launcher](https://github.com/clockworkpi/launcher), commit `e15f615`, `skin/default` and `sys.py/gameshell/wallpaper`. From `about_bg.png` only the drawing at the right; the company logo and test marks are left out | GPL-3.0 |
-| `skins/default/Menu/GameShell/21_Indie Games/{OpenTyrian,FloppyBird,GSPLauncher}.png`, `60_Utils/*.png` | ours, drawn in the style of 0.5's icons (its ring) | GPL-3.0 |
+| `skins/default/Menu/GameShell/21_Indie Games/{OpenTyrian,FloppyBird,GSPLauncher}.png`, `60_Utils/*.png`, `Sleep.png` | ours, drawn in the style of 0.5's icons (its ring) | GPL-3.0 |
 | `skins/default/Menu/GameShell/20_Retro Games/{SCUMMVM,id,Wswan,Virtual Boy,PCSX,Drastic+}.png`, `LowResNX.png` | [clockworkpi/launcher_deot](https://github.com/clockworkpi/launcher_deot), commit `0d20568`, `skin/DEOT` and `skin/default`. The first six drawn into 0.5's ring | GPL-3.0 |
 | `langs/*.ini` | the first row's source, `sys.py/langs`. Sentences below "new, please check" are ours | GPL-3.0 |
 | `skins/default/truetype/VarelaRound-Regular.ttf` | [Varela Round](https://github.com/alefalefalef/Varela-Round-Hebrew/), by Joe Prince and Avraham Cornfeld | SIL Open Font License 1.1, `LICENSES/OFL-1.1.txt` |

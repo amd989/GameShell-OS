@@ -170,6 +170,30 @@ the time, or may not take a speed at all. If you try it, with or without a heats
 - Updates from the menu and `gs-update` always run at normal speed. If you use `apt` yourself over SSH, choose normal
   speed before.
 
+## Sleep
+
+Press the power button for a moment: the screen goes dark, the green light stays on, and the GameShell sleeps. Press it
+again and you are back where you were, in the middle of a game too. Sleep is also in Home and in Power Off (Y).
+
+**Asleep is not off.** It still uses a little power, and whatever was not saved is lost when the battery runs empty or the
+power goes. Save your game before a long break, and switch the GameShell off if you will not play for a day.
+
+- **To switch it off,** choose Power Off in Home. If you want the power button to do that, as on 0.5, choose it in
+  Settings, Power Button.
+- **How long it lasts:** we measured 0.05 A at 5 V asleep and 0.17 to 0.20 A awake in the menu, on one GameShell and
+  without a battery. Calculated from that, a full 1200 mAh battery is empty in less than a day of sleep, about 17 hours.
+  Nobody has measured it with a battery yet, so please [tell us](https://github.com/amd989/GameShell-OS/issues) if you do.
+- **Every half hour it looks at the battery,** with a dark screen. At 5 % and without a charger it ends the game and
+  switches itself off, and says so at the next start. At 5 % it does not go to sleep either: the green light blinks fast
+  for two seconds.
+- **Everything stops while it sleeps:** music, downloads, TinyCloud, SSH, Bluetooth. Wi-Fi connects again after waking.
+- It does not sleep during an update or a speed test. A raised speed is off while it sleeps and comes back.
+- **If it does not wake up properly,** it restarts by itself after about half a minute, and says so. After two times in a
+  row the power button switches off again. To try once more, choose Sleep in Settings, Power Button.
+- Settings, About says whether this GameShell can sleep. If it says "not available", or Settings, Power Button says
+  "needs a restart", choose Sleep there and restart. The GameShell then tries the way of starting that sleep needs, and goes
+  back to the old one by itself if that does not work.
+
 ## Themes
 
 Themes made for 0.5 work here. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on
@@ -215,6 +239,7 @@ GameShells: `bcm43438a0.hcd`) and keep it there.
 - Saves live in `saves` beside `games`; they are found and moved there when a game starts. PocketSNES, PCSX and
   mupen64 kept theirs elsewhere on 0.5: copy those by hand (`README.txt` on `GAMESHELL` says from where). Saved states
   of 0.5 do not load.
+- The power button puts it to sleep. Switching off is Power Off in Home, or choose it in Settings, Power Button.
 - New: `Add games here`, updates from Settings, what D.E.O.T. had in Settings, Extras, the wide menu and the sound on a TV, PICO-8 with A and B set.
 - Left out: Bean, the GPU driver switch (one driver works) and LauncherGo (no license to pass it on).
 
