@@ -6,8 +6,10 @@ NEWS = {"new": "The power button now puts the GameShell to sleep. To switch it o
 
 
 def news(app, what):
-    app.say(NEWS[what])
-    app.helper.ask("sleep-seen")
+    def closed():
+        app.sleep = ""                              # the helper may have been asked again meanwhile
+        app.helper.ask("sleep-seen")
+    app.say(NEWS[what], closed=closed)              # read, not only shown: the GameShell may be switched off before that
 
 
 def open(app):

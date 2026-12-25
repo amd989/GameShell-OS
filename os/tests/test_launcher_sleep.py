@@ -153,12 +153,31 @@ def test_each_message_is_said_once_on_home(app, news):
     assert not app.message and not asked(app)       # only on Home
     app.press(B)
     app.wait(0.1)
-    assert app.message == NEWS[news] and asked(app) == [("sleep-seen", {})]
     app.wait(60)
-    assert app.message                              # until a button is pressed
+    assert app.message == NEWS[news] and not asked(app)     # until a button is pressed: only then somebody has read it
     app.press(A)
     app.wait(5)
-    assert not app.message and len(asked(app)) == 1
+    assert not app.message and asked(app) == [("sleep-seen", {})]
+
+
+def test_a_message_nobody_closed_is_not_done(app):
+    """Another one came over it: closing that one does not mean this one was read."""
+    now(app, news="new")
+    tells(app, event="connected")
+    app.wait(0.1)
+    app.say("Something else.")
+    app.press(A)
+    assert not app.message and not asked(app)
+
+
+def test_the_helper_started_again_and_it_is_still_said_once(app):
+    now(app, news="new")
+    tells(app, event="connected")
+    app.wait(0.1)
+    tells(app, event="connected")
+    app.press(A)
+    app.wait(5)
+    assert not app.message and asked(app) == [("sleep-seen", {})]
 
 
 def test_no_news_no_word(app):

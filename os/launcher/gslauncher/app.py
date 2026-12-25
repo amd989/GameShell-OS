@@ -37,7 +37,7 @@ class App:
     def __init__(self, canvas, theme, lang, helper, user, data, clock=time.monotonic):
         self.canvas, self.theme, self.lang, self.helper, self.user, self.data, self.clock = canvas, theme, lang, helper, user, data, clock
         self.now, self.pages, self.status = clock(), [], bars.Status()
-        self.message, self.message_ends = "", None      # None: until a button is pressed
+        self.message, self.message_ends, self.closed = "", None, None       # None: until a button is pressed. Then closed()
         self.loud = None                                # (level, until when its bars are shown)
         self.dirty, self.ending, self.typed, self.holding = True, False, [], False
         self.layout = settings.layout(user)
@@ -122,8 +122,8 @@ class App:
         return card.trouble(self.data, self.card_note)
 
     # ---- talking to the player
-    def say(self, text, seconds=None):
-        self.message, self.message_ends, self.dirty = text, None if seconds is None else self.now + seconds, True
+    def say(self, text, seconds=None, closed=None):
+        self.message, self.message_ends, self.closed, self.dirty = text, None if seconds is None else self.now + seconds, closed, True
 
     def ask(self, text, yes, do, no="Cancel", title="ConfirmQ", refuse=None):
         self.push(dialogs.Question(text, yes, do, no, title, refuse))
@@ -168,6 +168,8 @@ class App:
             waiting = self.message_ends is None
             self.message = ""
             if waiting:
+                if self.closed:
+                    self.closed()
                 return
         if self.typed == CODE:
             self.push(Credits())
