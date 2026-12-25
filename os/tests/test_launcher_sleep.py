@@ -190,6 +190,18 @@ def test_waking_ends_the_countdown_and_the_dark(app):
     assert app.idle.state == "on" and app.message == helper_sleep.FAILED and ("screen", {"to": "on"}) in app.helper.asked
 
 
+@pytest.mark.parametrize("left", [0.5, 3, 6])
+def test_the_clock_that_ran_on_does_not_end_the_countdown(app, left):
+    """The menu's clock is about 4 s further when it goes on, and the helper's word is already waiting for it."""
+    app.idle.state, app.idle.since = "countdown", app.now
+    app.push(dialogs.Countdown(lambda: app.helper.ask("power", to="off")))
+    app.wait(app.page.end - app.now - left)
+    app.now += 4
+    tells(app, event="awake", error="", at=app.now)
+    app.wait(30)
+    assert not asked(app, "power") and app.page is app.home
+
+
 @pytest.mark.parametrize("event", [{"event": "sleep-refused", "why": helper_sleep.EMPTY}, {"event": "awake", "error": helper_sleep.FAILED}])
 def test_a_refusal_from_a_game_is_not_said_an_hour_later(app, event):
     tells(app, at=app.now - 3600, **event)

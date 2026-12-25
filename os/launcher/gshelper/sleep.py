@@ -154,6 +154,8 @@ class Sleep:
             await self.speed.settle()
         except Exception:
             log.exception("speed")
+        if not empty:                               # first: the menu's clock ran on, and its countdown would switch off
+            self.tell({"event": "awake", "error": error, "at": self.clock()})
         await self._go_on()
         self._presses()                             # whatever was pressed until now meant this waking
         self.woke, self.down = self.clock(), False
@@ -161,7 +163,6 @@ class Sleep:
             self.power.empty()
             return
         self._try(self.screen.screen, "on")
-        self.tell({"event": "awake", "error": error, "at": self.clock()})
 
     async def _go_on(self):
         try:

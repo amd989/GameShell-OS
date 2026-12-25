@@ -358,6 +358,19 @@ def test_no_room_leaves_the_card_as_it_was(boot, tmp_path, monkeypatch, capsys, 
     assert used(boot) == "A" and sorted(p.name for p in boot.glob("sleep*")) == ["sleep"]
 
 
+@pytest.mark.parametrize("why", [OSError(28, "No space left on device"), OSError(30, "Read-only file system")])
+def test_no_room_for_the_start_script_does_not_end_the_update(boot, tmp_path, monkeypatch, capsys, why):
+    def copy(a, b):
+        b.write_bytes(b"half")
+        raise why
+    (boot / "boot.scr").write_text("the old one"), (tmp_path / "boot.scr").write_text("a new one")
+    monkeypatch.setattr(bootstate.fs, "copy", copy)
+    monkeypatch.setattr(bootstate, "BOOT", boot), monkeypatch.setattr(bootstate, "STORE", tmp_path)
+    monkeypatch.setattr(bootstate.os.path, "ismount", lambda p: True)
+    assert bootstate.main_script() == 0
+    assert (boot / "boot.scr").read_text() == "the old one" and why.strerror in capsys.readouterr().out
+
+
 def test_the_set_is_put_on_a_mounted_card_only(boot, tmp_path, monkeypatch):
     monkeypatch.setattr(bootstate, "BOOT", boot), monkeypatch.setattr(bootstate, "SLEEP", a_set(tmp_path, "A"))
     assert bootstate.main_sleep() == 0 and not (boot / "sleep").exists()

@@ -38,7 +38,8 @@ async def _main():
     volume.sound = sound
     machine = Machine()
     sleep = Sleep(state, power, screen, speed, machine)
-    power.updating = speed.updating = sleep.updating = lambda: updates.busy
+    speed.updating = lambda: updates.busy
+    power.updating = sleep.updating = lambda: updates.busy or speed.locked()        # also one over SSH
     updates.testing = cloud.testing = lambda: speed.testing
     speed.sharing = lambda: state.get("tinycloud", False) or cloud.busy.locked()
     status = Status(volume, power, wifi)

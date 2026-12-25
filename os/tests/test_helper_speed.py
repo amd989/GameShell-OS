@@ -291,6 +291,16 @@ def test_a_new_helper_waits_for_an_update_that_is_still_running(gs):
     assert gs.at(1200000)
 
 
+def test_everybody_can_ask_whether_something_is_changed(gs):
+    """gs-update over SSH tells the helper nothing, but it holds its lock."""
+    s = helper(gs)
+    assert not s.locked()
+    u = Update(gs)
+    assert s.locked()
+    u.end()
+    assert not s.locked()
+
+
 def test_the_launcher_going_away_means_normal_speed(gs):
     s = helper(gs, passed=[1200])
     do(s.choose(1200))
@@ -456,7 +466,7 @@ def test_the_helper_has_the_speed():
     text = (SRC / "launcher/gshelper/main.py").read_text()
     assert text.index("speed.begin()") < text.index("helper.listen(") and "speed.follow()" in text
     assert "speed.close()" in text.split("finally:")[1]
-    for joined in ("speed.updating = sleep.updating = lambda: updates.busy", "updates.testing = cloud.testing = lambda: speed.testing", "speed.sharing = lambda:"):
+    for joined in ("speed.updating = lambda: updates.busy", "power.updating = sleep.updating = lambda: updates.busy or speed.locked()", "updates.testing = cloud.testing = lambda: speed.testing", "speed.sharing = lambda:"):
         assert joined in text
 
 

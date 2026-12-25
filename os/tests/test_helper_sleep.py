@@ -138,7 +138,7 @@ def sleep(gs):
 
 
 ALL = ["screen off", "stop", "speed normal", "sync", "note", "only_button", "alarm 1800", "sleep", "alarm None", "drop note", "speed back",
-       "go_on", "screen on", "awake"]
+       "awake", "go_on", "screen on"]
 
 
 def test_the_order(gs, sleep):
@@ -190,8 +190,14 @@ def test_a_long_waking_press_does_not_send_it_back(gs, sleep):
 def test_a_second_press_on_the_way_down_wakes(gs, sleep, during):
     gs.machine.on[during] = lambda: gs.machine.queue.extend([1, 0])
     press(sleep)
-    assert "sleep" not in gs.order and gs.order[-4:] == ["speed back", "go_on", "screen on", "awake"] and not gs.note
+    assert "sleep" not in gs.order and gs.order[-4:] == ["speed back", "awake", "go_on", "screen on"] and not gs.note
     assert gs.told == [{"event": "awake", "error": "", "at": gs.now}]
+
+
+def test_the_menu_hears_it_before_it_goes_on(gs, sleep):
+    """Its countdown would else switch the GameShell off: its clock ran on for some seconds."""
+    press(sleep)
+    assert gs.order.index("awake") < gs.order.index("go_on") < gs.order.index("screen on")
 
 
 REFUSALS = [("update", "An update is being installed. One moment, please."), ("speed test", "The speed test is running."), ("5 percent", LOST)]
@@ -253,7 +259,7 @@ def test_the_clock_looks_at_the_battery_and_sleeps_on(gs, sleep):
     press(sleep)
     assert gs.order.count("sleep") == 4 and gs.order.count("alarm 1800") == 4
     last = len(gs.order) - 1 - gs.order[::-1].index("sleep")
-    assert "go_on" not in gs.order[:last] and "screen on" not in gs.order[:last] and gs.order[-1] == "awake"
+    assert "go_on" not in gs.order[:last] and "screen on" not in gs.order[:last] and gs.order[-1] == "screen on"
 
 
 def test_a_charger_pulled_while_asleep(gs, sleep):
@@ -269,7 +275,7 @@ def test_a_charger_pulled_while_asleep(gs, sleep):
 def test_a_press_during_the_look_wakes_for_good(gs, sleep):
     gs.machine.nights = [("clock", lambda: gs.machine.queue.append(1))]
     press(sleep)
-    assert gs.order.count("sleep") == 1 and gs.order[-1] == "awake"
+    assert gs.order.count("sleep") == 1 and gs.order[-1] == "screen on"
 
 
 def test_in_doubt_it_was_the_button(gs, sleep):
@@ -281,7 +287,7 @@ def test_in_doubt_it_was_the_button(gs, sleep):
 def test_a_kernel_that_refuses(gs, sleep):
     gs.machine.nights = [OSError(16, "busy")] * 3
     press(sleep)
-    assert gs.order.count("sleep") == 3 and gs.order.count("nap 1") == 2 and gs.order[-4:] == ["speed back", "go_on", "screen on", "awake"]
+    assert gs.order.count("sleep") == 3 and gs.order.count("nap 1") == 2 and gs.order[-4:] == ["speed back", "awake", "go_on", "screen on"]
     assert gs.told == [{"event": "awake", "error": "The GameShell could not go to sleep.", "at": gs.now}] and not gs.note
 
 
@@ -305,7 +311,7 @@ def test_whatever_goes_wrong_everything_runs_again(gs, sleep, where, error):
         raise error
     gs.machine.on[where] = fail
     press(sleep)
-    assert "sleep" not in gs.order and gs.order[-3:] == ["go_on", "screen on", "awake"] and not gs.note
+    assert "sleep" not in gs.order and gs.order[-3:] == ["awake", "go_on", "screen on"] and not gs.note
     assert gs.told[-1]["error"] == "The GameShell could not go to sleep."
 
 
@@ -470,7 +476,7 @@ def test_the_round_can_set_the_battery(gs, sleep):
     gs.put("run/gs-sleep-test.json", '{"every": 20, "looks": 2, "silent": true}')
     gs.machine.nights = ["clock", "clock"]
     press(sleep)
-    assert gs.order.count("alarm 20") == 2 and gs.order.count("sleep silent") == 2 and gs.order[-1] == "awake"
+    assert gs.order.count("alarm 20") == 2 and gs.order.count("sleep silent") == 2 and gs.order[-1] == "screen on"
     gs.now += 5
     gs.put("run/gs-sleep-test.json", '{"battery": 4}')
     press(sleep)

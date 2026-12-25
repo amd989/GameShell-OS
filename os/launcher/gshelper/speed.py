@@ -118,7 +118,7 @@ class Speed:
                 found += (d / "opp-hz").read_bytes() + (d / "opp-microvolt").read_bytes()
         return hashlib.sha256(found).hexdigest() if found else None
 
-    def _updating(self):
+    def locked(self):
         """gs-update holds its lock as long as it changes something, however it ends."""
         try:
             with open(self.root / LOCK) as f:
@@ -284,7 +284,7 @@ class Speed:
         mhz = self.memory["chosen"]
         fine = mhz in SPEEDS and mhz in self.memory["passed"] and self.launcher and not self.asleep and not self.broken and \
             (self.memory["news"] or {}).get("what") != "asks" and mhz in self._there() and self._power(mhz) and (self.root / GOOD).exists() and \
-            not self._updating()
+            not self.locked()
         return mhz if fine else None
 
     async def settle(self):
@@ -328,7 +328,7 @@ class Speed:
         return None
 
     def _may_go_on(self, mhz):
-        return not self.halt and self._power(mhz) and self.launcher and (self.root / GOOD).exists() and not self._updating()
+        return not self.halt and self._power(mhz) and self.launcher and (self.root / GOOD).exists() and not self.locked()
 
     async def _test(self, mhz):
         result = "stopped"
@@ -460,7 +460,7 @@ class Speed:
                 raise Refused("That is not possible.")
             if not self._power(mhz):
                 raise Refused(POWER)
-            if self._updating() or self.updating():
+            if self.locked() or self.updating():
                 raise Refused("An update is running already.")
             if self.sharing():
                 raise Refused("Please turn TinyCloud off first.")

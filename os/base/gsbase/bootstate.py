@@ -224,8 +224,12 @@ def main_install(argv):
 
 
 def main_script():
+    """An update must not stop here either: the start script that is there goes on working."""
     if os.path.ismount(BOOT):
-        install_script(BOOT, STORE / "boot.scr")
+        try:
+            install_script(BOOT, STORE / "boot.scr")
+        except OSError as e:
+            print("the start script was not put on the card:", e)
     return 0
 
 
