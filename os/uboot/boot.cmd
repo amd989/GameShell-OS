@@ -27,7 +27,7 @@ setenv set sleep
 test -e ${part} sleep/uboot.img || setenv set sleep.old
 setenv deep
 if test -n "${gs_sleep}"; then
-	# the chip's watchdog again, 16 s: the new loader has switched it off
+	# the chip's watchdog again, 16 s from here: the new loader has set it to 16 s at its own start
 	mw.l ${dogcfg} 1; mw.l ${dogmode} b1; mw.l ${dogctl} 14af
 	setenv crust bad
 	if load ${part} ${kernel_addr_r} ${set}/resume.img && iminfo ${kernel_addr_r}; then

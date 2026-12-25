@@ -46,6 +46,23 @@ def test_the_loader_says_which_one_it_is():
 
 
 @built
+def test_the_loader_restarts_by_itself_when_it_hangs(tmp_path):
+    """The driver would switch the chip's watchdog off, long before the start script can switch it on again. Ours sets it to 16 s
+    instead, and tells nobody: so nothing feeds it."""
+    text = (OUT / "uboot.sym").read_text()
+    places = sorted((int(a, 16), n) for a, n in re.findall(r"^(\w+) [tT] (\w+)$", text, re.M))
+    begin = next(a for a, n in places if n == "sunxi_wdt_probe")
+    end = next(a for a, n in places if a > begin)
+    start = next(a for a, n in places if n == "sunxi_wdt_start")
+    (tmp_path / "u-boot.bin").write_bytes(contents("uboot.img"))
+    code = subprocess.run(["arm-linux-gnueabihf-objdump", "-D", "-b", "binary", "-m", "arm", "-M", "force-thumb", "--adjust-vma=0x4a000000",
+                           "--start-address=%d" % begin, "--stop-address=%d" % end, str(tmp_path / "u-boot.bin")], capture_output=True, text=True, check=True).stdout
+    assert re.search(r"\sbl?(\.w)?\s+0x%x" % start, code), code
+    assert "#16000" in code or "#0x3e80" in code or "16000" in code, code
+    assert "CONFIG_WATCHDOG_AUTOSTART=y" not in "\n".join(ours().values())
+
+
+@built
 def test_the_sizes_fit():
     assert 4096 < len(contents("scp.img")) <= ENDS_AT
     assert len(contents("resume.img")) == 0x400
