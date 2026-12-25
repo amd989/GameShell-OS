@@ -49,6 +49,11 @@ def tree(kernel_tree, name):
 
 
 @pytest.mark.parametrize("name", ["lcd", "hdmi"])
+def test_the_green_light_stays_on_asleep(kernel_tree, name):
+    assert "retain-state-suspended;" in tree(kernel_tree, name).split("led-power {")[1].split("};")[0]
+
+
+@pytest.mark.parametrize("name", ["lcd", "hdmi"])
 def test_faster_speeds_are_off_until_asked_for(kernel_tree, name):
     opps = {int(hz): body for hz, body in re.findall(r"opp-(\d+) \{(.*?)\};", tree(kernel_tree, name).split("opp-table-cpu {")[1].split("\n\t};")[0], re.S)}
     volts = {hz // 10**6: int(re.search(r"opp-microvolt = <(0x[0-9a-f]+)>", b)[1], 16) for hz, b in opps.items()}

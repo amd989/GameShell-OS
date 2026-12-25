@@ -96,6 +96,7 @@
 			label = "gameshell:green:power";
 			gpios = <&pio 1 7 GPIO_ACTIVE_LOW>; /* PB7 */
 			default-state = "on";
+			retain-state-suspended;		/* on: it only sleeps */
 		};
 	};
 
