@@ -166,7 +166,7 @@ the time, or may not take a speed at all. If you try it, with or without a heats
 - From 70 °C on the raised speeds are taken back step by step, and from 75 °C on also the normal one, as always.
 - If the GameShell freezes, it starts again by itself after about 20 seconds, at normal speed, and asks whether you want
   to use the raised speed again. If it is off instead, press the power button. If you pull the power or the battery while it
-  runs faster, it asks the same: it cannot tell the two apart. Switching off with the power button is fine.
+  runs faster, it asks the same: it cannot tell the two apart. Switching off in the menu is fine.
 - Updates from the menu and `gs-update` always run at normal speed. If you use `apt` yourself over SSH, choose normal
   speed before.
 
