@@ -191,6 +191,8 @@ class Sleep:
                     if refused == TRIES:
                         raise
                 await self.nap(1)
+            if test.get("silent"):                  # as if it had not come back: nothing more is done, and Crust restarts it
+                await asyncio.Event().wait()
             refused, looks = 0, looks + 1
             self._keep(failed=0)
             # not the clock, for certain: then it was the button, even if nobody heard it

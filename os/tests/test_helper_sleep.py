@@ -473,11 +473,21 @@ def test_a_damaged_memory_is_a_new_one(gs, kept):
 
 def test_the_round_can_set_the_battery(gs, sleep):
     gs.battery(None, usb=1)
-    gs.put("run/gs-sleep-test.json", '{"every": 20, "looks": 2, "silent": true}')
+    gs.put("run/gs-sleep-test.json", '{"every": 20, "looks": 2}')
     gs.machine.nights = ["clock", "clock"]
     press(sleep)
-    assert gs.order.count("alarm 20") == 2 and gs.order.count("sleep silent") == 2 and gs.order[-1] == "screen on"
+    assert gs.order.count("alarm 20") == 2 and gs.order.count("sleep") == 2 and gs.order[-1] == "screen on"
     gs.now += 5
     gs.put("run/gs-sleep-test.json", '{"battery": 4}')
     press(sleep)
     assert gs.told[-1]["event"] == "sleep-refused" and gs.told[-1]["why"] == LOST
+
+
+def test_the_round_can_make_a_wake_fail(gs, sleep):
+    """As in a real one, nothing at all is done after it: the note stays, and so does the count."""
+    sleep._keep(failed=1)
+    gs.put("run/gs-sleep-test.json", '{"every": 20, "looks": 1, "silent": true}')
+    gs.machine.nights = ["clock"]
+    with pytest.raises(TimeoutError):
+        do(asyncio.wait_for(sleep._sleep(), 0.3))
+    assert gs.order[-1] == "sleep silent" and gs.note and sleep.memory["failed"] == 1
