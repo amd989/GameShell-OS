@@ -20,7 +20,7 @@ pygame), systemd 257, pytest in the tools container.
 - The boot loader at the start of the card is never written. Everything new is a file on the card's first part.
 - Sleeping is refused at 5 percent or less without a charger. The look at the battery asleep comes every 30 minutes (1800 s).
 - A press within 2 seconds of waking does nothing. A refusal blinks the green light quickly for 2 seconds.
-- Crust restarts the GameShell 25 seconds after a wake that the system did not report. The chip's watchdog in the start: 16 s.
+- Crust restarts the GameShell 25 seconds, by its own slow clock, after a wake that the system did not report (measured: about 36). The chip's watchdog in the start: 16 s.
 - Two failed starts in a row: the old way. Two failed wakes in a row: the button shuts down.
 - Light sleep is never used in place of deep sleep.
 - Only the power button and the clock may wake it.
@@ -111,7 +111,7 @@ def test_two_builds_are_the_same():        # with GS_TWICE=1 build.sh builds a s
   `uboot/build.sh`, uses `SOURCE_DATE_EPOCH=1798000000` for both programs and `mkimage`, and the board's `uboot/config`,
   `uboot/patches/*` and tree first, then its own. `config` adds `CONFIG_ARMV7_PSCI_1_1=y`, `CONFIG_USE_PREBOOT=y` and the
   `CONFIG_PREBOOT` line. `resume.S` is only the jump to `psci_cpu_entry`. In Crust patch 0002: on the way to sleep the report
-  register is set to 0; after waking, 25 s without `0x600d600d` writes the sign and restarts.
+  register is set to 0; after waking, 25 s (by Crust's clock, really about 36) without `0x600d600d` writes the sign and restarts.
 - [ ] **Step 4: Build and test.** `GS_TWICE=1 bash os/build.sh sleep && bash os/build.sh test /src/tests/test_sleep_build.py`. Expected: PASS.
 - [ ] **Step 5: On the owner's GameShell, after telling them (design, step 0).** The trial's own start script and `trial.py`
   carry the new files, with `gs_sleep` in place of `deep` and the images' 64-byte headers taken off. Ten sleeps of 60 s by the clock.

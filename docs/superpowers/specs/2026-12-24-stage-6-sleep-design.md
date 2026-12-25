@@ -165,7 +165,7 @@ New cards start the same way. One way of starting for everybody is worth more th
 time to win back, for example in the pauses of the two boot loaders.
 
 **Crust** is built in our own build from the pinned source, without what the trial added for finding faults. One thing stays: if
-the system does not report within 25 seconds of waking, Crust restarts the GameShell. It first leaves a sign in a register of the clock
+the system does not report within 25 seconds of waking (by Crust's own clock, which is slow: measured, about 36), Crust restarts the GameShell. It first leaves a sign in a register of the clock
 chip that survives the restart. Only that sign makes a failed wake; the note on the card alone does not.
 
 **The power button.** While Sleep is chosen and possible, our helper (`gs-helper`) takes over the button through systemd's own lock for it
