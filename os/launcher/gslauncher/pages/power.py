@@ -7,13 +7,17 @@ class Off(Question):
 
     def __init__(self, app):
         super().__init__("Confirm Power OFF?", "Shutdown", lambda: app.switch("off"), title="Power OFF")
-        self.hints = {"nav": "Nav", "x": "Reboot", "b": "Cancel", "a": "Shutdown"}
+        self.hints = {"nav": "Nav", "y": "Sleep", "x": "Reboot", "b": "Cancel", "a": "Shutdown"}
 
     def key(self, name):
         if name == "x":
             app = self.app
             app.back()
             app.switch("reboot")
+        elif name == "y":
+            app = self.app
+            app.back()
+            app.do("sleep")
         else:
             super().key(name)
 

@@ -34,13 +34,13 @@ def labels(app):
 # ---- the list
 def test_settings_list_is_0_5s(app):
     settings.open(app)
-    assert labels(app) == ["Airplane Mode", "Power Options", "Speed", "Wi-Fi", "Bluetooth", "Sound Volume", "BackLight Brightness", "Storage", "Timezone",
+    assert labels(app) == ["Airplane Mode", "Power Options", "Power Button", "Speed", "Wi-Fi", "Bluetooth", "Sound Volume", "BackLight Brightness", "Storage", "Timezone",
                            "Languages", "Notification", "Update", "Retroarch cores manager", "Restore RetroArch", "Extras", "About", "Power OFF", "Buttons Layout", "Theme Manager",
                            "Network gateway switch"]
 
 
 # 0.5's names stay the keys, so its translations keep working. This is what English shows for them.
-SHOWN = ["Airplane Mode", "Power Options", "Speed", "Wi-Fi", "Bluetooth", "Volume", "Brightness", "Storage", "Time Zone", "Language", "Notifications", "Update",
+SHOWN = ["Airplane Mode", "Power Options", "Power Button", "Speed", "Wi-Fi", "Bluetooth", "Volume", "Brightness", "Storage", "Time Zone", "Language", "Notifications", "Update",
          "RetroArch Cores", "Restore RetroArch", "Extras", "About", "Power Off", "Button Layout", "Themes", "Internet Connection"]
 
 
@@ -193,6 +193,15 @@ def test_about(app, tmp_path):
     assert rows["Memory:"] == "1000 MB" and rows["Kernel:"] == "Linux 6.18.67-gs12" and rows["Launcher:"] == "0.1.9" and rows["OS Image:"] == "Debian 13.2"
     assert "Features:" in rows
     assert dict(about.facts(tmp_path / "nothing", "x", "y")).keys() == {"Kernel:", "Launcher:"}
+
+
+def test_about_says_whether_it_can_sleep(tmp_path):
+    for name, text in (("proc/cmdline", "gs.sleep=0.1.0"), ("sys/power/mem_sleep", "s2idle [deep]")):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    assert dict(about.facts(tmp_path, "x", "y"))["Sleep:"] == "deep"
+    (tmp_path / "sys/power/mem_sleep").write_text("[s2idle]")
+    assert dict(about.facts(tmp_path, "x", "y"))["Sleep:"] == "not available"
 
 
 def test_about_shows_the_build(tmp_path):

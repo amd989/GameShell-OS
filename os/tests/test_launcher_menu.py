@@ -155,7 +155,7 @@ SKIN = SRC / "launcher/files/usr/share/gameshell/skins/default"
 def test_home_is_in_05s_order():
     assert [e.name for e in menu.read([OURS])] == ["Settings", "Retro Games", "Indie Games", "Warehouse", "RetroArch", "Cave Story", "FreeDM",
                                                    "ChocoDM", "PICO-8", "TIC-80", "Love2D", "Utils", "Reload UI", "Music Player",
-                                                   "TinyCloud", "PowerOFF"]
+                                                   "TinyCloud", "Sleep", "PowerOFF"]
 
 
 def test_indie_games_and_utils_in_05s_order():

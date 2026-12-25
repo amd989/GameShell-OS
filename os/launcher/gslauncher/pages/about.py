@@ -3,6 +3,7 @@ import os
 import re
 from pathlib import Path
 
+from gsbase import bootstate
 from gslauncher.page import ICONS, HEIGHT, Page
 
 VERSION = Path("/usr/share/gameshell/launcher-version")
@@ -23,8 +24,9 @@ def facts(root, kernel, launcher):
     speed = _read(root / "sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq").strip()
     debian = _read(root / "etc/debian_version").strip()
     build = _read(root / "usr/share/gameshell/build").strip()            # gs-release: GitHub's build number
+    sleep = "" if not (root / "sys/power/mem_sleep").exists() else "deep" if bootstate.sleeps(root) else "not available"
     found = [("Processor:", line("model name")), ("CPU cores:", str(int(cores[-1]) + 1) if cores else ""), ("CPU Mhz:", str(int(speed) // 1000) if speed.isdigit() else ""),
-             ("Features:", line("Features")), ("Memory:", "%d MB" % (int(memory[1]) // 1024) if memory else ""), ("Kernel:", "Linux " + kernel), ("Launcher:", launcher),
+             ("Features:", line("Features")), ("Memory:", "%d MB" % (int(memory[1]) // 1024) if memory else ""), ("Kernel:", "Linux " + kernel), ("Launcher:", launcher), ("Sleep:", sleep),
              ("Build:", build if build not in ("", "0") else ""), ("OS Image:", "Debian " + debian if debian else "")]
     return [f for f in found if f[1]]
 

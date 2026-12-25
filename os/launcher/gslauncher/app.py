@@ -49,6 +49,7 @@ class App:
         self.langs = self.default_skin = None           # folders, for the pages that offer others
         self.news = add.NEWS                            # what gs-add placed, said once
         self.speed = None                               # what the helper has to say about the speed, until Home is seen
+        self.sleep = ""                                 # and about sleep
         self.downloads = Downloads()                    # Warehouse's: they outlive its page
 
     def use(self, theme=None, lang=None):
@@ -183,6 +184,10 @@ class App:
             from gslauncher.pages import speed          # only then: it costs time at the start
             said, self.speed = self.speed, None
             speed.news(self, said)
+        if self.sleep and self.page is self.home and not self.message:
+            from gslauncher.pages import sleep
+            said, self.sleep = self.sleep, ""
+            sleep.news(self, said)
         self.downloads.settle()                         # never during a game: this round does not run then
         if self.status.downloading != self.downloads.busy:
             self.status.downloading, self.dirty = self.downloads.busy, True
@@ -266,6 +271,13 @@ class App:
             self.helper.ask("status", lambda a: self.report({"event": "status", **(a["value"] or {})}) if a["ok"] else None)
             self.helper.ask("update-state", lambda a: self.report({"event": "update", **a["value"]}) if a["ok"] and a["value"] else None)
             self.helper.ask("speed-ready", lambda a: setattr(self, "speed", a["value"] if a["ok"] and a["value"] and a["value"]["news"] else None))
+            self.helper.ask("sleep-state", lambda a: setattr(self, "sleep", a["value"]["news"] if a["ok"] and a["value"] else ""))
+        if kind in ("awake", "sleep-refused"):
+            self.idle.back(self.now)
+            self._wake()
+            why = event.get("error") or event.get("why")
+            if why and self.now - event["at"] < 5:      # not after the game in which it happened
+                self.say(why)
         if kind == "speed-tested":
             for page in [p for p in self.pages if hasattr(p, "ended")]:     # an update may lie over it
                 self._call(page, "ended", event["result"])

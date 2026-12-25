@@ -62,8 +62,8 @@ def test_the_rows(app):
 
 def test_it_is_in_settings(app):
     settings.open(app)
-    assert [r.label for r in app.page.rows][1:3] == ["Power Options", "Speed"]
-    app.press(DOWN, DOWN, A)
+    assert [r.label for r in app.page.rows][1:4] == ["Power Options", "Power Button", "Speed"]
+    app.press(DOWN, DOWN, DOWN, A)
     assert isinstance(app.page, speed.Speed) and app.page.title == "Speed"
 
 

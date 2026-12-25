@@ -3,7 +3,7 @@ from gsbase import check
 from gsbase.check import Result
 
 NAMES = ["temperature", "cooling", "cpu_max", "screen", "keypad", "backlight", "sound", "3d", "wifi", "bluetooth",
-         "battery", "games_part", "kernel", "failed_units", "memory"]
+         "battery", "games_part", "kernel", "sleep", "failed_units", "memory"]
 
 
 @pytest.fixture
@@ -164,3 +164,10 @@ def test_a_broken_check_is_reported_as_bad(root, monkeypatch):
     def boom(ctx): raise RuntimeError("x")
     monkeypatch.setitem(check.CHECKS, "sound", boom)
     assert get(root, "sound") == Result("sound", "bad", "check failed: RuntimeError: x")
+
+
+@pytest.mark.parametrize("cmdline, kinds, wanted", [("gs.sleep=0.1.0", "s2idle [deep]", ("ok", "deep")), ("gs.kernel=new", "[s2idle]", ("bad", "started the old way"))])
+def test_check_says_whether_it_can_sleep(root, cmdline, kinds, wanted):
+    put(root, "proc/cmdline", cmdline), put(root, "sys/power/mem_sleep", kinds)
+    r = get(root, "sleep")
+    assert (r.status, r.detail) == wanted

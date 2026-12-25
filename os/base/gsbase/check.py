@@ -6,6 +6,8 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from gsbase import bootstate
+
 HOT, COLD = 95, 10          # °C: outside of this the sensor is broken or the board is in trouble
 NORMAL, FASTER = 1008000, {1200: 1200000, 1400: 1392000}       # kHz; what Settings > Speed offers
 MB = 1 << 20
@@ -155,6 +157,10 @@ def kernel(s):
     return "bad", "prev: the newest kernel did not start" if "gs.kernel=prev" in words else "unknown"
 
 
+def sleep(s):
+    return ("ok", "deep") if bootstate.sleeps(s.root) else ("bad", "started the old way")
+
+
 def failed_units(s):
     failed = s.failed_units()
     return "bad" if failed else "ok", ", ".join(failed) or "none"
@@ -172,7 +178,7 @@ CHECKS = {"temperature": temperature, "cooling": cooling, "cpu_max": cpu_max, "s
           "backlight": backlight, "sound": sound,
           "3d": exists("sys/bus/platform/drivers/lima/*.gpu"), "wifi": wifi,
           "bluetooth": exists("sys/class/bluetooth/hci*"), "battery": battery, "games_part": games_part,
-          "kernel": kernel, "failed_units": failed_units, "memory": memory}
+          "kernel": kernel, "sleep": sleep, "failed_units": failed_units, "memory": memory}
 
 
 def _systemd_failed():
