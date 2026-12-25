@@ -11,7 +11,8 @@ chmod 755 $P/usr/sbin/*; chmod 440 $P/etc/sudoers.d/*
 # newer GameShells have an AP6212A (chip A1): Debian has its settings, under other boards' names
 ln -s ../../brcm/brcmfmac43430-sdio.AP6212.txt "$P/usr/lib/firmware/updates/brcm/brcmfmac43430-sdio.clockwork,clockworkpi-cpi3.txt"
 # U-Boot's script goes with the tools that share its folders on the card
-[ -f /out/uboot/boot.scr ] || { echo "run os/build.sh uboot first"; exit 1; }
+# (72 bytes of header, then the text: one that was built before the last change would go out unseen)
+tail -c +73 /out/uboot/boot.scr | cmp -s - /src/uboot/boot.cmd || { echo "boot.scr is missing or older than boot.cmd: run os/build.sh uboot first"; exit 1; }
 install -D -m 644 /out/uboot/boot.scr $P/usr/lib/gs-kernel/boot.scr
 echo "GameShell OS device tools, GPL-3.0. Wi-Fi settings (NVRAM) as linux-firmware ships them, GPL-2.0." > $P/usr/share/doc/gs-base/copyright
 # our dpkg settings are no settings file: one would wait as .dpkg-new until gs-base is set up, and love waits for them

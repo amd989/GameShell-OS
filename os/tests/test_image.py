@@ -3,7 +3,7 @@ import os
 import re
 from pathlib import Path
 import pytest
-from conftest import RELEASE, run
+from conftest import RELEASE, SRC, run
 from gsgames import standalone
 from gsgames.systems import ENTRIES
 
@@ -60,6 +60,7 @@ def test_first_part_is_ready_to_start():
 def test_boot_script_is_the_packaged_one(root):
     on_card = run("mtype", "-i", "%s@@1M" % IMG, "::/boot.scr", errors="replace")
     assert on_card == run("debugfs", "-R", "cat /usr/lib/gs-kernel/boot.scr", root, errors="replace") and "gs.video" in on_card
+    assert on_card.endswith((SRC / "uboot/boot.cmd").read_text()), "older than os/uboot/boot.cmd: run os/build.sh uboot, then packages and image"
 
 
 def test_no_password_anywhere(root):
