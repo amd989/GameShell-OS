@@ -208,12 +208,15 @@ def retroarch_command(name, game, home, data, target, menu=False):
 
 
 # ---- during
-def keypads():
+def keypads(root=Path("/")):
     """The GameShell's keypad is a USB keyboard. Reading along does not take the keys away from the game."""
     found = []
-    for d in Path("/sys/class/input").glob("event*/device/id"):
-        if [(d / f).read_text().strip() for f in ("vendor", "product")] == ["4242", "e131"]:
-            found.append(Path("/dev/input") / d.parent.parent.name)
+    for d in (root / "sys/class/input").glob("event*/device/id"):
+        try:
+            if [(d / f).read_text().strip() for f in ("vendor", "product")] == ["4242", "e131"]:
+                found.append(root / "dev/input" / d.parent.parent.name)
+        except OSError:                             # it goes away at this very moment, as after sleep
+            pass
     return found
 
 

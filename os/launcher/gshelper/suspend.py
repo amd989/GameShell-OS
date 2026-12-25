@@ -147,7 +147,7 @@ class Machine:
     def fileno(self):
         if self.button is None:
             for f in sorted((self.root / "sys/class/input").glob("event*/device/name")):
-                if f.read_text().strip() == BUTTON:
+                if self._read(f.relative_to(self.root)) == BUTTON:      # the keypad may go away at this very moment
                     try:
                         self.button = os.open(self.root / "dev/input" / f.parent.parent.name, os.O_RDONLY | os.O_NONBLOCK)
                     except OSError as e:

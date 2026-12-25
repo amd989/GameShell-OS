@@ -44,6 +44,7 @@ def ask(do, wait_for=None, seconds=30, **args):
                     return m, None
             if answer and m.get("event") == wait_for:
                 return answer, m
+    sys.exit("the helper ended meanwhile: journalctl -b -u gs-helper")
 
 
 def facts():

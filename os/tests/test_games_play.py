@@ -365,3 +365,14 @@ def test_starting_a_game_offers_the_effects(dev, monkeypatch):
     monkeypatch.setattr(P.settings, "LINKS", {"shaders/GameShell": dev.tmp / "effects"})
     dev.play("MGBA", "MGBA/a.gba")
     assert (dev.home / ".config/retroarch/shaders/GameShell").resolve() == dev.tmp / "effects"
+
+
+def test_a_keypad_that_goes_away_while_it_is_looked_at(tmp_path):
+    """After sleep it is taken out and found again: its folder can be gone between two files. That ended gs-helper once."""
+    def there(event, **files):
+        for name, text in files.items():
+            f = tmp_path / "sys/class/input" / event / "device/id" / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text + "\n")
+    there("event1", vendor="4242"), there("event2", vendor="4242", product="e131"), there("event3", vendor="0001", product="0001")
+    assert [k.name for k in P.keypads(tmp_path)] == ["event2"]

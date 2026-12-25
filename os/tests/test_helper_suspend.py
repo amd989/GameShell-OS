@@ -183,6 +183,12 @@ def test_the_button(gs, machine):
         assert machine.presses() == [1, 0] and machine.presses() == []      # the repeats of a held key are no presses
 
 
+def test_the_button_is_found_beside_a_keypad_that_goes_away(gs, machine):
+    gs.put("sys/class/input/event5/device/name", "axp20x-pek\n"), gs.put("dev/input/event5", "")
+    (gs.root / "sys/class/input/event2/device/name").mkdir(parents=True)         # there, and cannot be read
+    assert machine.fileno() is not None
+
+
 def test_no_button_no_presses(gs, machine):
     assert machine.fileno() is None and machine.presses() == []
 
