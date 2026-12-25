@@ -18,6 +18,8 @@ class Power:
         self.state, self.root, self.run, self.tell = state, root, run, lambda e: None
         self.updating = lambda: False
         self.mode, self.urgent, self.warned, self.shown = "on", False, 100, None
+        self.asleep = False                         # sleep.py: it looks after the battery itself then
+        self.hurried, self.again = 0, asyncio.Event()
 
     def _read(self, name, default=""):
         try:
@@ -42,6 +44,8 @@ class Power:
 
     def look(self):
         """Every few seconds: is the battery running out?"""
+        if self.asleep:
+            return
         b = self.battery()
         if b["battery"] is None or b["charging"]:
             self.urgent, self.warned = False, 100
@@ -80,10 +84,18 @@ class Power:
         self.mode = "on"
 
     def lit(self, t):
-        """Is the light on at this moment? A slow blink: the screen is off. A fast one: the battery is nearly empty."""
-        if self.urgent:
+        """Is the light on at this moment? A slow blink: the screen is off. A fast one: the battery is nearly empty, or no
+        for a moment (hurry)."""
+        if self.asleep:
+            return True
+        if self.urgent or t < self.hurried:
             return t % 0.5 < 0.25
         return self.mode == "on" or self.mode == "blink" and t % 2 < 0.4
+
+    def hurry(self, seconds):
+        """The button was pressed, and it does not go to sleep now."""
+        self.hurried = time.monotonic() + seconds
+        self.again.set()
 
     def _show(self, on):
         if on != self.shown:
@@ -96,8 +108,14 @@ class Power:
 
     async def run_light(self):
         while True:
-            self._show(self.lit(time.monotonic()))
-            await asyncio.sleep(1.0 if self.mode != "blink" and not self.urgent else 0.1)
+            now = time.monotonic()
+            self._show(self.lit(now))
+            quick = self.mode == "blink" or self.urgent or now < self.hurried
+            self.again.clear()
+            try:
+                await asyncio.wait_for(self.again.wait(), 0.1 if quick else 1.0)
+            except TimeoutError:
+                pass
 
     async def run_battery(self):
         while True:

@@ -456,7 +456,7 @@ def test_the_helper_has_the_speed():
     text = (SRC / "launcher/gshelper/main.py").read_text()
     assert text.index("speed.begin()") < text.index("helper.listen(") and "speed.follow()" in text
     assert "speed.close()" in text.split("finally:")[1]
-    for joined in ("speed.updating = lambda: updates.busy", "updates.testing = cloud.testing = lambda: speed.testing", "speed.sharing = lambda:"):
+    for joined in ("speed.updating = sleep.updating = lambda: updates.busy", "updates.testing = cloud.testing = lambda: speed.testing", "speed.sharing = lambda:"):
         assert joined in text
 
 
@@ -914,3 +914,15 @@ def test_yes_to_1400_without_a_battery_is_not_asked_for_ever(gs):
     with pytest.raises(Refused, match=POWER):
         do(s.choose(1400))
     assert s.speed()["news"] is None and gs.normal
+
+
+def test_normal_speed_while_asleep(gs):
+    s = helper(gs, passed=(1200,))
+    do(s.choose(1200))
+    assert gs.at(1200000)
+    s.asleep = True
+    do(s.settle()), do(s.settle())
+    assert gs.normal
+    s.asleep = False
+    do(s.settle())
+    assert gs.at(1200000)

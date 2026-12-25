@@ -84,6 +84,7 @@ class Speed:
         self.guarded = False                        # the watchdog is on
         self.broken = False                         # raising failed: not again until somebody chooses it again
         self.launcher = self.testing = self.halt = False
+        self.asleep = False                         # sleep.py: normal speed on the way down and up
         self.job = self.program = None              # the test, and what it runs
         self.chip, self.table, self.memory, self.known = None, None, dict(NOTHING), False
 
@@ -281,7 +282,7 @@ class Speed:
     # ---- which speed is right
     def _wanted(self):
         mhz = self.memory["chosen"]
-        fine = mhz in SPEEDS and mhz in self.memory["passed"] and self.launcher and not self.broken and \
+        fine = mhz in SPEEDS and mhz in self.memory["passed"] and self.launcher and not self.asleep and not self.broken and \
             (self.memory["news"] or {}).get("what") != "asks" and mhz in self._there() and self._power(mhz) and (self.root / GOOD).exists() and \
             not self._updating()
         return mhz if fine else None

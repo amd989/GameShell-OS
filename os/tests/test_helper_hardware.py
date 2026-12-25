@@ -318,3 +318,32 @@ def test_notices_can_be_switched_off(power, sysfs):
     battery(sysfs, 1)
     power.look()
     assert power.ran                                            # and it is still switched off before it is empty
+
+
+# ---- asleep, and a refusal to sleep
+def test_the_light_hurries_for_a_moment(sysfs):
+    power = Power(State(sysfs.root / "s.json"), sysfs.root)
+    shown = []
+    power._show = shown.append
+
+    async def go():
+        job = asyncio.create_task(power.run_light())
+        await asyncio.sleep(0.05)
+        power.hurry(0.6)                            # at once, not at the next look a second later
+        await asyncio.sleep(0.9)
+        job.cancel()
+    asyncio.run(go())
+    changes = [a for a, b in zip(shown, shown[1:]) if a != b]
+    assert len(changes) >= 2 and shown[-1] is True
+
+
+def test_asleep_the_light_is_on_and_the_battery_is_not_ours(sysfs):
+    said, power = [], Power(State(sysfs.root / "s.json"), sysfs.root, run=lambda *cmd: said.append(cmd))
+    power.tell, power.asleep = said.append, True
+    power.light("off")
+    sysfs("sys/class/power_supply/axp20x-battery/capacity", 1)
+    power.look()                                    # Sleep looks after it, and ends the game properly
+    assert said == [] and all(power.lit(t / 10) for t in range(30))
+    power.asleep = False
+    power.look()
+    assert ("systemctl", "poweroff") in said

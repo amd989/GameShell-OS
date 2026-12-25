@@ -10,9 +10,11 @@ from gshelper.gateway import Gateway
 from gshelper.power import Power
 from gshelper.screen import Screen
 from gshelper.server import Helper
+from gshelper.sleep import Sleep
 from gshelper.sound import Sound
 from gshelper.speed import Speed
 from gshelper.state import State
+from gshelper.suspend import Machine
 from gshelper.tinycloud import TinyCloud
 from gshelper.status import Status
 from gshelper.system import System
@@ -34,19 +36,23 @@ async def _main():
     cloud = TinyCloud(state)
     speed = Speed(state)
     volume.sound = sound
-    power.updating = speed.updating = lambda: updates.busy
+    machine = Machine()
+    sleep = Sleep(state, power, screen, speed, machine)
+    power.updating = speed.updating = sleep.updating = lambda: updates.busy
     updates.testing = cloud.testing = lambda: speed.testing
     speed.sharing = lambda: state.get("tinycloud", False) or cloud.busy.locked()
     status = Status(volume, power, wifi)
-    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, sound, cloud, Gateway(wifi), System(state), speed])
+    helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, sound, cloud, Gateway(wifi), System(state), speed, sleep])
     speed.begin()
+    sleep.begin()
     try:
-        await _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed)
+        await _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed, sleep)
     finally:
+        machine.close()
         speed.close()                               # normal speed, and no note that looks like a freeze
 
 
-async def _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed):
+async def _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed, sleep):
     await helper.listen(SOCKET)
     asyncio.get_running_loop().create_task(cloud.apply())        # an off may have been cut short
     await bus.connect()
@@ -54,7 +60,7 @@ async def _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, upd
     await bluetooth.mirror.start()
     end = asyncio.Event()
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, end.set)
-    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), updates.follow(), sound.follow(), speed.follow(), bus.ended(), end.wait())]
+    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), updates.follow(), sound.follow(), speed.follow(), sleep.follow(), bus.ended(), end.wait())]
     done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
     for j in done:
         j.result()                                  # one that broke ends the helper; systemd starts it again

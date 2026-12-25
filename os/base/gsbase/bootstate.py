@@ -177,6 +177,16 @@ def install_sleep(boot, source, release):
     fs.sync()
 
 
+def sleeps(root):
+    """Did this start come through the second boot loader, so that the GameShell can sleep deeply?"""
+    def read(name):
+        try:
+            return (root / name).read_text()
+        except OSError:
+            return ""
+    return bool(re.search(r"(^| )gs\.sleep=\S", read("proc/cmdline"))) and re.search(r"\bdeep\b", read("sys/power/mem_sleep")) is not None
+
+
 def retry_sleep(boot, source, release):
     """The player chose Sleep in Settings: the next start tries it again."""
     install_sleep(boot, source, release)
