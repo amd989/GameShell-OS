@@ -187,6 +187,8 @@ power goes. Save your game before a long break, and switch the GameShell off if 
   switches itself off, and says so at the next start. At 5 % it does not go to sleep either: the green light blinks fast
   for two seconds.
 - **Everything stops while it sleeps:** music, downloads, TinyCloud, SSH, Bluetooth. Wi-Fi connects again after waking.
+- **Not tried yet:** sleep while a TV is connected, or with a Bluetooth headset. If the picture or the sound does not come back,
+  restart the GameShell, and please tell us.
 - It does not sleep during an update or a speed test. A raised speed is off while it sleeps and comes back.
 - **If it does not wake up properly,** it restarts by itself after about half a minute, and says so. After two times in a
   row the power button switches off again. To try once more, choose Sleep in Settings, Power Button.
