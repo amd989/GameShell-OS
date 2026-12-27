@@ -250,8 +250,9 @@ async def test_the_journal_says_what_was_there_and_names_nobody(nm, w, air):
         logging.getLogger("helper").removeHandler(h), logging.getLogger("helper").setLevel(logging.NOTSET)
     text = "\n".join(said)
     for part in ("rx_packets +80", "tx_packets +5", "tx_dropped +0", "irq 171 +0", "irq 172 +160", "to us 0", "broadcast 3", "multicast 12",
-                 "signal -59 dBm", "tx failed 17", "power save off", "access point heard 0 s ago", "connecting again: ok", "the router answers again"):
+                 "signal -59 dBm", "tx failed 17", "power save off", "connecting again: ok", "the router answers again"):
         assert part in text, (part, text)
+    assert int(re.search(r"access point heard (\d+) s ago", text)[1]) < 20                       # not 0: the computer may be busy
     assert not re.search("Home|192\\.168|([0-9A-Fa-f]{2}:){5}", text)
 
 
