@@ -7,7 +7,8 @@ import sys
 from gsgames import extras, play
 
 PROGRAMS = {"scummvm": ["/usr/games/scummvm"], "id": ["/usr/games/chocolate-" + p for p in ("heretic", "hexen", "strife")],
-            "lowres-nx": ["/usr/lib/gameshell/lowres-nx/LowResNX"], "drastic": []}
+            "lowres-nx": ["/usr/lib/gameshell/lowres-nx/LowResNX"], "drastic": [],
+            "devilutionx": ["/usr/lib/gameshell/devilutionx/" + p for p in ("devilutionx", "unpack_and_minify_mpq")]}
 
 
 class Info(ctypes.Structure):

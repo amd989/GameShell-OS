@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from gsgames import apps, play as P
+from gsgames import apps, extras, play as P
 from gsgames.apps import App
 
 BEAN = App("bean", "Bean", ("{found}/bean",), needs=("bean",), folder="Bean", copy="apps/Menu/60_Utils/02_Bean")
@@ -249,8 +249,15 @@ PLAYER_ADDS = ("planet-busters", "no909", "floppybird", "nyancat", "pico8", "gsp
 
 def test_every_menu_app_has_a_row():
     ids = {f.read_text().strip() for f in MENU.rglob("*.app")}
-    assert ids and ids == set(apps.APPS)
+    assert ids and ids == {i for i, a in apps.APPS.items() if not a.extra}
     assert all(apps.APPS[i].id == i for i in ids)
+
+
+def test_an_extras_row_has_its_entry_in_that_package():
+    # the package of the extra brings the .app file (its recipe), not the launcher
+    for row in (a for a in apps.APPS.values() if a.extra):
+        assert row.extra in extras.BY_ID and extras.BY_ID[row.extra].built, row.id
+        assert "echo %s > " % row.id in (SRC / "emulators/recipes" / (row.extra + ".sh")).read_text(), row.id
 
 
 def test_shipped_rows_need_nothing_from_the_player():
@@ -382,6 +389,57 @@ def test_cave_story_of_05_needs_no_extracting(tmp_path):
     game = tmp_path / "games/nxengine/cavestory"
     put(game / "Doukutsu.exe"); put(game / "data/stage.dat")
     assert cavestory(tmp_path)(game).returncode == 0 and not (game / "extracted").exists()
+
+
+# ---- DevilutionX (an extra)
+def test_diabdat_is_found_in_the_letters_windows_gave_it(tmp_path):
+    row = apps.APPS["devilutionx"]
+    put(tmp_path / "games/DevilutionX/DIABDAT.MPQ")
+    assert apps.missing(row, tmp_path) == "" and apps.where(row, tmp_path) == tmp_path / "games/DevilutionX"
+
+
+def test_without_diabdat_devilutionx_says_where_it_goes(tmp_path):
+    (tmp_path / "games/DevilutionX").mkdir(parents=True)
+    row = apps.APPS["devilutionx"]
+    assert apps.missing(row, tmp_path) == "Put DIABDAT.MPQ into games/DevilutionX on the GAMES drive."
+    assert row.drop and extras.BY_ID["devilutionx"].drops == {"mpq": "DevilutionX"}
+
+
+def devilutionx(tmp_path):
+    """gs-devilutionx with a pretend DevilutionX: the tool says which files it got and makes diabdat/, the game says
+    where it looks."""
+    dx = tmp_path / "dx"
+    put(dx / "unpack_and_minify_mpq", "#!/bin/sh\n[ \"$1\" = --output-dir ] || exit 2\nout=$2; shift 2\n"
+        "for f; do basename \"$f\"; done >> \"$HOME/unpacked\"\nmkdir -p \"$out/diabdat\"\n")
+    put(dx / "devilutionx", "#!/bin/sh\necho \"$@\"\n")
+    env = dict(os.environ, GS_DEVILUTIONX=str(dx), HOME=str(tmp_path))
+    return lambda game: subprocess.run([str(SRC / "games/files/usr/bin/gs-devilutionx"), str(game), str(tmp_path / "saves/DevilutionX")],
+                                       env=env, capture_output=True, text=True)
+
+
+def test_devilutionx_unpacks_once_and_again_for_a_new_file(tmp_path):
+    game = tmp_path / "games/DevilutionX"
+    put(game / "DIABDAT.MPQ", "diablo")
+    run = devilutionx(tmp_path)
+    first, second = run(game), run(game)
+    assert first.returncode == 0 and second.returncode == 0, first.stderr
+    assert (tmp_path / "unpacked").read_text() == "diabdat.mpq\n"       # the tool knows lower-case names only
+    assert first.stdout.split() == ["--data-dir", str(game / "unpacked"), "--save-dir", str(tmp_path / "saves/DevilutionX")]
+    assert (game / "unpacked/diabdat").is_dir() and (tmp_path / "saves/DevilutionX").is_dir()
+    put(game / "hellfire.mpq", "hellfire")
+    assert run(game).returncode == 0
+    assert (tmp_path / "unpacked").read_text() == "diabdat.mpq\ndiabdat.mpq\nhellfire.mpq\n"
+
+
+def test_devilutionx_keeps_what_was_unpacked_when_unpacking_fails(tmp_path):
+    game = tmp_path / "games/DevilutionX"
+    put(game / "DIABDAT.MPQ", "diablo")
+    run = devilutionx(tmp_path)
+    assert run(game).returncode == 0
+    put(game / "hellfire.mpq", "broken")
+    put(tmp_path / "dx/unpack_and_minify_mpq", "#!/bin/sh\nexit 1\n")
+    r = run(game)
+    assert r.returncode != 0 and "--data-dir" not in r.stdout and (game / "unpacked/diabdat").is_dir()
 
 
 def test_opentyrian_starts_on_the_whole_screen(tmp_path, monkeypatch):

@@ -17,7 +17,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(table, "MARKS", marks)
     a = make(tmp_path, IconPage("GameShell", [Entry("Settings"), Entry("Retro Games")]))
     a.marks, a.size = marks, {"why": "", "bytes": 114_600_000, "room": True}
-    a.helper.answers["extras"] = lambda: {"ok": True, "value": [{"id": x.id, "label": x.label, "note": x.note, "added": (marks / x.id).exists()} for x in table.EXTRAS]}
+    a.helper.answers["extras"] = lambda: {"ok": True, "value": [{"id": x.id, "label": x.label, "note": x.note, "deot": x.deot, "added": (marks / x.id).exists()} for x in table.EXTRAS]}
     a.helper.answers["extra-size"] = lambda extra: {"ok": True, "value": a.size}
     return a
 
@@ -47,7 +47,8 @@ def test_the_page(app):
     (app.marks / "id").touch()
     extras.open(app)
     assert rows(app) == [EVERYTHING, ("ScummVM", "Add"), ("Heretic, Hexen, Strife", "Added"), ("WonderSwan", "Add"), ("Virtual Boy (slow)", "Add"),
-                         ("PlayStation (RetroArch)", "Add"), ("Nintendo DS", "Add, not tested"), ("LowRes NX", "Add")]
+                         ("PlayStation (RetroArch)", "Add"), ("Nintendo DS", "Add, not tested"), ("LowRes NX", "Add"),
+                         ("DevilutionX (Diablo)", "Add")]
     (app.marks / "drastic").touch()
     app.press(B)
     extras.open(app)
@@ -96,7 +97,7 @@ def test_everything_at_once(app):
         (app.marks / x.id).touch()
     finish(app)
     assert isinstance(app.page, extras.Extras) and not app.message
-    assert EVERYTHING not in rows(app) and all(value.startswith("Added") for _, value in rows(app)) and len(rows(app)) == 7
+    assert EVERYTHING not in rows(app) and all(value.startswith("Added") for _, value in rows(app)) and len(rows(app)) == 8
 
 
 def test_removing_says_that_games_stay(app):
@@ -142,8 +143,9 @@ def test_what_went_wrong_is_said(app):
 
 def test_the_choice_stays_on_its_row(app):
     """The row above goes when the last one was added."""
-    for x in table.EXTRAS[:-1]:
-        (app.marks / x.id).touch()
+    for x in table.EXTRAS:
+        if x.deot and x.id != "lowres-nx":
+            (app.marks / x.id).touch()
     extras.open(app)
     app.press(*[DOWN] * 7)
     assert app.page.row.label == "LowRes NX"
@@ -168,7 +170,7 @@ def test_no_folder_without_the_card(app):
     (app.marks / "wswan").touch()
     app.card = lambda: "There is no games part on this card."
     extras.open(app)
-    assert not (app.data / "games/WSWAN").exists() and len(rows(app)) == 8
+    assert not (app.data / "games/WSWAN").exists() and len(rows(app)) == 9
 
 
 def test_a_card_that_can_only_be_read(app, monkeypatch):
@@ -178,7 +180,7 @@ def test_a_card_that_can_only_be_read(app, monkeypatch):
         raise OSError(30, "Read-only file system")
     monkeypatch.setattr(extras.Path, "mkdir", readonly)
     extras.open(app)
-    assert len(rows(app)) == 8 and not app.message
+    assert len(rows(app)) == 9 and not app.message
 
 
 def test_the_new_entry_is_there_without_a_restart(app, tmp_path):

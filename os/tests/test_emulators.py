@@ -1,6 +1,7 @@
 """The emulators we build: for the right processor, complete, with their licenses, without anybody's BIOS."""
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -74,6 +75,8 @@ def test_extras_bring_their_marker(package, name):
 
 
 def test_lowres_brings_its_entry_of_home(package, name):
+    if name == "devilutionx":
+        return
     if name != "lowres-nx":
         assert not (package / "usr/share/gameshell/menu").exists()
         return
@@ -82,6 +85,19 @@ def test_lowres_brings_its_entry_of_home(package, name):
     program = "/usr/lib/gameshell/lowres-nx/LowResNX"
     assert e.run == "own:%s -disabledev yes -fullscreen yes -zoom 1 -mapping 1 -disabledelay yes" % program
     assert (package / program[1:]).stat().st_mode & 0o111
+
+
+def test_devilutionx_brings_its_entry_of_home_without_libmpq(package, name):
+    if name != "devilutionx":
+        return
+    menu_ = package / "usr/share/gameshell/menu"
+    assert (menu_ / "34_DevilutionX.app").read_text().strip() == "devilutionx"
+    assert struct.unpack(">II", (menu_ / "DevilutionX.png").read_bytes()[16:24]) == (80, 80)       # Home's size
+    here = package / "usr/lib/gameshell/devilutionx"
+    assert (here / "devilutionx").stat().st_mode & 0o111 and (here / "unpack_and_minify_mpq").stat().st_mode & 0o111
+    assert (here / "assets/fonts").is_dir()
+    # an MPQ reader (the GPL's libmpq) only in the separate tool, never in the game; the build checks the symbols
+    assert b"(listfile)" not in (here / "devilutionx").read_bytes() and b"(listfile)" in (here / "unpack_and_minify_mpq").read_bytes()
 
 
 def test_license_travels_along(package, name):

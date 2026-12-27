@@ -12,6 +12,7 @@ SETTINGS = Path("/usr/share/gameshell/apps")      # <id>/..., copied into the pl
 ALONE = "/usr/lib/gameshell"
 NO_GAMES = "The games part of the card is not there."
 COPY = "Copy %s from your 0.5 card into games/%s on the GAMES drive."
+PUT = "Put %s into games/%s on the GAMES drive."
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class App:
     drop: str = ""                      # the file to drop into Add games here, when gs-add can place it
     fallback: str = ""                  # "cage": started again inside cage when it ends at once with an error
     core: str = ""                      # a libretro core: run is the content, started like a game of RetroArch
+    extra: str = ""                     # the extra whose package brings its entry of Home (gsgames.extras)
 
 
 GLES = {"LOVE_GRAPHICS_USE_OPENGLES": "1"}         # LÖVE's desktop OpenGL is not there on this chip
@@ -78,6 +80,11 @@ _ROWS = [
     # L smart bomb.
     App("hurrican", "Hurrican", (ALONE + "/hurrican/hurrican", "-L", "--pathdata", ALONE + "/hurrican"),
         home="{home}/.local/share/hurrican"),
+    # Diablo, an extra: the entry of Home comes with it. gs-devilutionx unpacks the player's .mpq files once (DevilutionX
+    # is built without libmpq, see its recipe). Keys are DevilutionX's own for the GameShell: B attack, talk; A spell;
+    # Y pick up, open; X cast; START menus; L/R health, mana; SELECT with the D-pad moves a pointer.
+    App("devilutionx", "DevilutionX", ("gs-devilutionx", "{found}", "{data}/saves/DevilutionX"), needs=("diabdat.mpq",),
+        folder="DevilutionX", home="{home}", drop="DIABDAT.MPQ", extra="devilutionx"),
     # 0.5's GSP games, in a browser without a window around it. Its pages read their lists from files, as 0.5's nwjs let them.
     App("gsplauncher", "GSPLauncher", ("cog", "--allow-file-access-from-file-urls=true", "file://{found}/index.html"), needs=("index.html",), folder="GSP",
         copy="games/GSP", cage="wayland", home="{home}"),
@@ -89,7 +96,7 @@ def where(app, data):
     """The folder that holds all of the row's files: games/<folder>, or one folder below it (0.5's folder copied as
     it is). None when they are not there."""
     top = Path(data) / "games" / app.folder
-    has = lambda d: all((d / n).exists() for n in app.needs)
+    has = lambda d: all(_there(d, n) for n in app.needs)
     if has(top):
         return top
     try:
@@ -97,6 +104,16 @@ def where(app, data):
     except OSError:
         return None
     return next((d for d in below if has(d)), None)
+
+
+def _there(d, name):
+    """name in folder d; a file of d's own also in other letters (DIABDAT.MPQ from Windows for diabdat.mpq)."""
+    if (d / name).exists():
+        return True
+    try:
+        return "/" not in name and any(f.name.lower() == name.lower() for f in d.iterdir())
+    except OSError:
+        return False
 
 
 def uses_games(app):
@@ -110,7 +127,12 @@ def missing(app, data):
         return ""
     if not Path(data).is_dir():
         return NO_GAMES
-    return "" if where(app, data) else COPY % (app.copy, app.folder)
+    return "" if where(app, data) else lacking(app)
+
+
+def lacking(app):
+    """The sentence for a row whose files are not there: from the 0.5 card, or the files themselves."""
+    return COPY % (app.copy, app.folder) if app.copy else PUT % (app.drop or " and ".join(app.needs), app.folder)
 
 
 # PICO-8 listens to Z and X; the keypad's A and B type J and K (SDL scancodes 13 and 14), as 0.5's config.txt had them

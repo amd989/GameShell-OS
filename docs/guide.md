@@ -109,6 +109,30 @@ Not brought back: FinalBurn Neo, whose license does not fit this project for now
 your own core to `apps/emulators`); Fceux+ and Ohboy+, whose games NESTOPIA and MGBA play; SamplerBox and BatMon; and
 Mail, Manual and Operation, which came in Chinese only (your own copies in `apps/Menu` still show up).
 
+## Diablo (DevilutionX)
+
+DevilutionX plays Diablo, and Hellfire too, from your own copy: the game's files cannot be included. Add it in
+Settings, Extras ("DevilutionX (Diablo)"; it is not one of D.E.O.T.'s, so "Add everything" leaves it out). It brings
+DevilutionX to Home.
+
+1. Find `DIABDAT.MPQ` in your Diablo folder (GOG, or the CD). For Hellfire also take `hellfire.mpq`, `hfmonk.mpq`,
+   `hfmusic.mpq` and `hfvoice.mpq`.
+2. Drop them into `games/Add games here`, or straight into `games/DevilutionX`.
+3. Start DevilutionX from Home. The first start, and the first after you add a file, unpacks the files once and takes
+   a few minutes: the screen says "Launching" until the game is there. Saves go to `saves/DevilutionX`.
+
+| Button | In the game |
+| --- | --- |
+| D-pad | walk |
+| B | attack, talk, take or put down in the inventory, OK in menus |
+| A | choose a spell, back in menus |
+| Y | pick up, open doors and chests, use an item |
+| X | cast the spell |
+| L, R | a health potion, a mana potion from the belt |
+| START | the game's menu, skip a film |
+| START with left, right, down | character, inventory, map |
+| SELECT with the D-pad | move a pointer; SELECT with L or R clicks |
+
 ## RetroArch: picture effects and settings
 
 Shift+MENU in a game opens RetroArch's menu, for the games that run in RetroArch.

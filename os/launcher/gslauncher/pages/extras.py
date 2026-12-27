@@ -21,7 +21,7 @@ class Extras(Busy):
 
     def _list(self, found):
         tr = self.app.tr
-        rows = [Row("Add everything from D.E.O.T.", data={"id": "all"}, do=lambda: self._size("all"))] if not all(x["added"] for x in found) else []
+        rows = [Row("Add everything from D.E.O.T.", data={"id": "all"}, do=lambda: self._size("all"))] if not all(x["added"] for x in found if x.get("deot", True)) else []
         for x in found:
             if x["note"]:
                 value = tr("Added, not tested") if x["added"] else tr("Add, not tested")

@@ -106,7 +106,7 @@ def test_a_program_that_does_not_use_the_games_part_starts_anyway(world, monkeyp
 def test_which_rows_use_the_games_part():
     uses = {i for i, r in apps.APPS.items() if apps.uses_games(r)}
     assert uses == {"cavestory", "pico8", "tic80", "planet-busters", "opentyrian", "no909", "floppybird", "nyancat",
-                    "2048", "gsplauncher"}
+                    "2048", "gsplauncher", "devilutionx"}
 
 
 # ---- Add games here

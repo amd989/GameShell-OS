@@ -27,7 +27,9 @@ def marked(folder, *ids):
 def test_the_table():
     assert [(x.id, x.label) for x in extras.EXTRAS] == [
         ("scummvm", "ScummVM"), ("id", "Heretic, Hexen, Strife"), ("wswan", "WonderSwan"), ("vb", "Virtual Boy (slow)"),
-        ("pcsx-rearmed", "PlayStation (RetroArch)"), ("drastic", "Nintendo DS"), ("lowres-nx", "LowRes NX")]
+        ("pcsx-rearmed", "PlayStation (RetroArch)"), ("drastic", "Nintendo DS"), ("lowres-nx", "LowRes NX"),
+        ("devilutionx", "DevilutionX (Diablo)")]
+    assert [x.id for x in extras.EXTRAS if not x.deot] == ["devilutionx"]      # D.E.O.T. V2 did not have it
     ours = {e.name.casefold() for e in ENTRIES}
     assert not ours & {e.name.casefold() for x in extras.EXTRAS for e in x.entries}
     assert [e.name for x in extras.EXTRAS for e in x.entries] == ["SCUMMVM", "id", "Wswan", "Virtual Boy", "PCSX", "Drastic+"]
@@ -104,6 +106,13 @@ def test_dropped_files_of_an_added_extra_are_sorted(tmp_path, monkeypatch):
     p = add.place(tmp_path / "a.WSC", tmp_path, tmp_path / "home")
     assert (p.kind, p.to) == ("rom", tmp_path / "games/WSWAN")
     assert "WSWAN" in add.place(tmp_path / "a.7z", tmp_path, tmp_path / "home")
+
+
+def test_diablos_files_go_to_devilutionx_once_it_is_added(tmp_path, monkeypatch):
+    assert "mpq" not in add.homes(marked(tmp_path))
+    monkeypatch.setattr(extras, "MARKS", marked(tmp_path, "devilutionx"))
+    p = add.place(tmp_path / "DIABDAT.MPQ", tmp_path, tmp_path / "home")
+    assert (p.kind, p.to) == ("rom", tmp_path / "games/DevilutionX")
 
 
 def test_a_missing_program_names_the_extras_page(dev, tmp_path, monkeypatch):

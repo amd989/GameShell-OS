@@ -49,7 +49,7 @@ Debian's own packages are used for Chocolate Doom, FreeDM, LÖVE, cage and cog. 
 
 ## The extras
 
-What Settings, Extras can add. The two that we build are packages `gs-extra-<name>`, never on a card unasked. ScummVM,
+What Settings, Extras can add. The three that we build are packages `gs-extra-<name>`, never on a card unasked. ScummVM,
 Chocolate Doom and the WonderSwan and Virtual Boy emulators are Debian's own packages. DraStic is a closed program: it is
 not in GameShell OS, not in a package and not linked. The player copies their own.
 
@@ -57,6 +57,20 @@ not in GameShell OS, not in a package and not linked. The player copies their ow
 | --- | --- | --- | --- | --- |
 | pcsx-rearmed (PCSX) | https://github.com/notaz/pcsx_rearmed | `56fef013c5f06ee231ebefafb5897abd047a54ee` (r26) | GPL-2.0 | freely |
 | lowres-nx (LowRes NX) | https://github.com/timoinutilis/lowres-nx | `63d5988f74e1eea2ecd6ea0445a8ce260b0a9822` | zlib. Its example games are left out | freely |
+| devilutionx (DevilutionX 1.5.5) | https://github.com/diasurgical/DevilutionX | `7223eeac9e8274fbf665b4de86fda26d3b22c52f` | Sustainable Use License 1.0 (non-commercial) | free of charge only |
+| | https://github.com/fmtlib/fmt | `a0b8a92e3d1532361c2f7feb63babc5c18d00ef2` (10.0.0) | MIT | freely |
+| | https://github.com/realnc/SDL_audiolib | `cc1bb6af8d4cf5e200259072bde1edd1c8c5137e` | LGPL-3.0, built into the game: its whole source is here to build it again | freely |
+| | https://github.com/diasurgical/libsmackerdec | `91e732bb6953489077430572f43fc802bf2c75b2` | LGPL-2.1, as SDL_audiolib | freely |
+| | https://github.com/brofield/simpleini | `56499b5af5d2195c6acfc58c4630b70e0c9c4c21` | MIT | freely |
+| | https://github.com/diasurgical/devilutionx-mpq-tools | `8310ffc78a9ed923a0d3d69637acf50c3dd2582d` | Unlicense: the unpacking tool, a program of its own | freely |
+| | https://github.com/diasurgical/clx-conversion-tools | `ae39773dc2932b82328507bb51f79fa13b561ec0` | Unlicense | freely |
+| | https://github.com/diasurgical/libmpq | `6a9fbdc7ed3032ff00eb069590da4629bd95da5f` | GPL-2.0-or-later, in the unpacking tool only | freely |
+| | https://github.com/madler/zlib | `09155eaa2f9270dc4ed1fa13e2b4b2613e6e4851` (1.3) | Zlib | freely |
+| | https://sourceware.org/git/bzip2.git | `6a8690fc8d26c815e798c588f796eabe9d684cf0` (1.0.8) | bzip2-1.0.6 | freely |
+
+DevilutionX is built without libmpq: libmpq is GPL, and the GPL allows no limit on selling, which DevilutionX's
+license has. Its own unpacking tool, a separate program, uses libmpq and turns the player's `.mpq` files into plain
+files once; the game reads those. Diablo's game files are never in GameShell OS: the player brings `DIABDAT.MPQ`.
 
 # What wakes the GameShell
 

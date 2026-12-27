@@ -22,6 +22,7 @@ class Extra:
     drops: Mapping = field(default_factory=dict)        # {ending: folder} for Add games here
     note: str = ""                      # beside its value on the page
     built: bool = False                 # we build it (os/emulators/extras.tsv): that package is the extra
+    deot: bool = True                   # D.E.O.T. V2 had it: "Add everything from D.E.O.T." adds it
 
     @property
     def package(self):
@@ -47,6 +48,10 @@ EXTRAS = (
           drops={"nds": "NDS"}, note="not tested"),
     # its entry of Home comes in its package
     Extra("lowres-nx", "LowRes NX", (), folders=("LowResNX",), drops={"nx": "LowResNX"}, built=True),
+    # Diablo from the player's own DIABDAT.MPQ (GOG, a CD); Hellfire's .mpq files go beside it. Its entry of Home comes
+    # in its package and opens the row "devilutionx" of gsgames.apps.
+    Extra("devilutionx", "DevilutionX (Diablo)", (), folders=("DevilutionX",), drops={"mpq": "DevilutionX"}, built=True,
+          deot=False),
 )
 BY_ID = {x.id: x for x in EXTRAS}
 RUNS = {e.run for x in EXTRAS for e in x.entries}      # emulators that come back from the Extras page

@@ -186,7 +186,7 @@ def test_extras_are_listed(up):
     there(up, "vb", unfinished=["id"])                  # its setup did not finish: it can be added again
     found = do(up.extras())
     assert [e["id"] for e in found] == [x.id for x in extras.EXTRAS] and [e["id"] for e in found if e["added"]] == ["vb"]
-    assert next(e for e in found if e["id"] == "drastic") == {"id": "drastic", "label": "Nintendo DS", "note": "not tested", "added": False}
+    assert next(e for e in found if e["id"] == "drastic") == {"id": "drastic", "label": "Nintendo DS", "note": "not tested", "deot": True, "added": False}
 
 
 def test_extra_size(up):
@@ -215,11 +215,12 @@ def test_only_the_tables_ids(up):
 
 
 def test_all_means_those_not_added_yet(up):
-    there(up, *(x.id for x in extras.EXTRAS[:-3]), unfinished=[extras.EXTRAS[-3].id])
+    deot = [x for x in extras.EXTRAS if x.deot]          # "Add everything from D.E.O.T.": only what D.E.O.T. V2 had
+    there(up, *(x.id for x in deot[:-3]), unfinished=[deot[-3].id])
     do(up.extra_add("all"))
-    assert up.runs.commands[-1][-4:] == ("extra-add", *(x.package for x in extras.EXTRAS[-3:]))
+    assert up.runs.commands[-1][-4:] == ("extra-add", *(x.package for x in deot[-3:]))
     up.file.unlink()
-    there(up, *(x.id for x in extras.EXTRAS))
+    there(up, *(x.id for x in deot))
     with pytest.raises(Refused):
         do(up.extra_add("all"))
 

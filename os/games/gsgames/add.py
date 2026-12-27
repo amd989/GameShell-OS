@@ -119,6 +119,7 @@ READ_ME = """Put games here and the GameShell puts them where they belong:
 - ROMs: .gba .gb .gbc .nes .sfc .md .gg .gen .smd .32x .col .lnx .n64 .z64 .v64 .pbp and the other endings of
   Retro Games, alone or in a zip of one console.
 - PICO-8 carts (.p8 .p8.png), TIC-80 carts (.tic), LOVE games (.love).
+- Diablo's .mpq files, for DevilutionX (once it is added in Settings, Extras).
 A file leaves this folder once it is sorted. A file that replaces another moves the old one into .Trash of that folder.
 Files the GameShell cannot place stay here, with the reason in "Not sorted.txt".
 """

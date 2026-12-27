@@ -385,7 +385,7 @@ def sentences_of_home():
     said = {apps.NO_GAMES, fetch.STOPPED, fetch.WRONG, fetch.NO_NET}
     for row in apps.APPS.values():
         if row.needs:
-            said.add(apps.COPY % (row.copy, row.folder))
+            said.add(apps.lacking(row))
         if row.fetch:
             said.add(question(row))
     return said

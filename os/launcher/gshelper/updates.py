@@ -119,12 +119,12 @@ class Updates:
     @command("extras")
     async def extras(self):
         there = await self._added()
-        return [{"id": x.id, "label": x.label, "note": x.note, "added": x in there} for x in extras.EXTRAS]
+        return [{"id": x.id, "label": x.label, "note": x.note, "deot": x.deot, "added": x in there} for x in extras.EXTRAS]
 
     async def _packages(self, extra):
-        """The packages of one extra, or of "all" that are not added yet. Nothing but the table's gets through."""
+        """The packages of one extra, or of "all": those of D.E.O.T. that are not added yet. Nothing but the table's gets through."""
         there = await self._added() if extra == "all" else ()
-        found = [x.package for x in extras.EXTRAS if x.id == extra or extra == "all" and x not in there]
+        found = [x.package for x in extras.EXTRAS if x.id == extra or extra == "all" and x.deot and x not in there]
         if not found:
             raise Refused("That is not possible.")
         return found
