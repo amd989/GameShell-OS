@@ -126,6 +126,10 @@ class Wifi:
 
     @command("wifi-scan")
     async def scan(self):
+        await self.look_around()
+        return await self.list()
+
+    async def look_around(self):
         device = self._ready()
         last = lambda: self.mirror.get(device, "Device.Wireless").get("LastScan")
         before = last()
@@ -134,7 +138,6 @@ class Wifi:
             await self.mirror.until(lambda: last() != before, 15)
         except Failed as e:                         # it has just looked; the list is fresh
             log.info("scan: %s", e.name)
-        return await self.list()
 
     async def _call_out(self, device, ssid):
         """Asks for a network by its name. True when it has answered."""
@@ -229,6 +232,12 @@ class Wifi:
                 await self._delete(new)
             if why != "ok":
                 await self._go_back(before, device)
+
+    async def again(self, connection):
+        """The network in use once more, from the beginning (watch.py). None when the player was quicker: what they do comes first."""
+        if self.job.task or not connection or self._active()[0] != connection:
+            return None
+        return await self.job.run(self._connect(self._ready(), "/", b"", None, None, [(connection, "")]))
 
     async def _outcome(self, active, reasons):
         state = lambda: self.mirror.get(active, "Connection.Active").get("State")

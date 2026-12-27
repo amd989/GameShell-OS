@@ -20,6 +20,7 @@ from gshelper.status import Status
 from gshelper.system import System
 from gshelper.updates import Updates
 from gshelper.volume import Volume
+from gshelper.watch import Watch
 from gshelper.wifi import Wifi
 
 SOCKET, STATE = Path("/run/gs-helper/socket"), Path("/var/lib/gameshell/helper.json")
@@ -43,17 +44,18 @@ async def _main():
     updates.testing = cloud.testing = lambda: speed.testing
     speed.sharing = lambda: state.get("tinycloud", False) or cloud.busy.locked()
     status = Status(volume, power, wifi)
+    watch = Watch(wifi, power)
     helper = Helper([screen, volume, power, wifi, bluetooth, status, updates, sound, cloud, Gateway(wifi), System(state), speed, sleep])
     speed.begin()
     sleep.begin()
     try:
-        await _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed, sleep)
+        await _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed, sleep, watch)
     finally:
         machine.close()
         speed.close()                               # normal speed, and no note that looks like a freeze
 
 
-async def _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed, sleep):
+async def _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, updates, sound, speed, sleep, watch):
     await helper.listen(SOCKET)
     asyncio.get_running_loop().create_task(cloud.apply())        # an off may have been cut short
     await bus.connect()
@@ -61,7 +63,7 @@ async def _serve(helper, cloud, bus, wifi, bluetooth, volume, power, status, upd
     await bluetooth.mirror.start()
     end = asyncio.Event()
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, end.set)
-    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), updates.follow(), sound.follow(), speed.follow(), sleep.follow(), bus.ended(), end.wait())]
+    jobs = [asyncio.create_task(j) for j in (volume.run(), power.run_light(), power.run_battery(), status.run(), updates.follow(), sound.follow(), speed.follow(), sleep.follow(), watch.follow(), bus.ended(), end.wait())]
     done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
     for j in done:
         j.result()                                  # one that broke ends the helper; systemd starts it again

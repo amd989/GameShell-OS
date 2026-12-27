@@ -1,6 +1,7 @@
 """A NetworkManager for tests, on a bus of its own: networks, passwords, and everything that can go wrong. python-dbusmock's
 connects at once whatever it is asked, so it cannot play a wrong password."""
 import asyncio
+import time
 
 from dbus_fast import BusType, DBusError, Variant
 from dbus_fast.aio import MessageBus
@@ -16,6 +17,7 @@ class Ap(ServiceInterface):
     def __init__(self, ssid, strength, rsn, wpa, flags, address):
         super().__init__(N + ".AccessPoint")
         self.ssid, self.strength, self.rsn, self.wpa, self.flags, self.address = ssid, strength, rsn, wpa, flags, address
+        self.seen = int(time.clock_gettime(time.CLOCK_BOOTTIME))
 
     @dbus_property(access=READ)
     def Ssid(self) -> "ay":
@@ -41,6 +43,10 @@ class Ap(ServiceInterface):
     def HwAddress(self) -> "s":
         return self.address
 
+    @dbus_property(access=READ)
+    def LastSeen(self) -> "i":
+        return self.seen
+
 
 class Address(ServiceInterface):
     def __init__(self):
@@ -49,6 +55,10 @@ class Address(ServiceInterface):
     @dbus_property(access=READ)
     def AddressData(self) -> "aa{sv}":
         return [{"address": Variant("s", "192.168.1.117"), "prefix": Variant("u", 24)}]
+
+    @dbus_property(access=READ)
+    def Gateway(self) -> "s":
+        return "192.168.1.1"
 
 
 class Connection(ServiceInterface):
