@@ -1,0 +1,77 @@
+The unpacking tool's lists of files to leave out follow DevilutionX's main line, which stopped using some sounds in
+2024 (upstream commits 1f7c445 and 2e2b566). DevilutionX 1.5 still plays them, so starting a game stopped with
+"Audio file not found: sfx\items\bhit.wav". This takes those sounds off the lists again, so they are unpacked.
+
+--- a/mpq-tools/data/diabdat-rm.txt	2026-12-27 14:18:24.353680200 -0500
++++ b/mpq-tools/data/diabdat-rm.txt	2026-12-27 14:18:24.414835400 -0500
+@@ -334,8 +334,6 @@
+ sfx/items/armrfkd.wav
+ sfx/items/barfire.wav
+ sfx/items/bfire.wav
+-sfx/items/bhit.wav
+-sfx/items/bhit1.wav
+ sfx/items/flip.wav
+ sfx/items/flip1.wav
+ sfx/items/flipmag.wav
+@@ -366,7 +364,6 @@
+ sfx/misc/flash.wav
+ sfx/misc/fmag.wav
+ sfx/misc/golumded.wav
+-sfx/misc/grdlanch.wav
+ sfx/misc/healing.wav
+ sfx/misc/hyper.wav
+ sfx/misc/invpot.wav
+@@ -384,14 +381,8 @@
+ sfx/misc/walk3.wav
+ sfx/misc/walk4.wav
+ sfx/misc/wallstrt.wav
+-sfx/monsters/izual01.wav
+-sfx/monsters/laz02.wav
+-sfx/monsters/wlock01.wav
+ sfx/rogue/rogue69c.wav
+ sfx/rogue/rogue71b.wav
+-sfx/towners/bsmith11.wav
+-sfx/towners/bsmith54.wav
+-sfx/towners/cow8.wav
+ sfx/towners/priest00.wav
+ sfx/towners/priest01.wav
+ sfx/towners/priest02.wav
+@@ -400,13 +391,6 @@
+ sfx/towners/priest05.wav
+ sfx/towners/priest06.wav
+ sfx/towners/priest07.wav
+-sfx/towners/storyt32.wav
+-sfx/towners/tavown42.wav
+-sfx/warrior/wario95b.wav
+-sfx/warrior/wario95c.wav
+-sfx/warrior/wario95d.wav
+-sfx/warrior/wario95e.wav
+-sfx/warrior/wario95f.wav
+ sfx/warrior/wario96c.wav
+ sfx/warrior/warior96.wav
+ sfx/warrior/warior97.wav
+--- a/mpq-tools/data/spawn-rm.txt	2026-12-27 14:18:24.362266300 -0500
++++ b/mpq-tools/data/spawn-rm.txt	2026-12-27 14:18:24.438067900 -0500
+@@ -148,8 +148,6 @@
+ objects/waterjug.cel
+ sfx/items/barfire.wav
+ sfx/items/bfire.wav
+-sfx/items/bhit.wav
+-sfx/items/bhit1.wav
+ sfx/items/flip.wav
+ sfx/items/flip1.wav
+ sfx/items/flipsarc.wav
+@@ -160,13 +158,6 @@
+ sfx/misc/blank.wav
+ sfx/misc/bspirit.wav
+ sfx/misc/dserpatt.wav
+-sfx/misc/grdlanch.wav
+-sfx/towners/cow8.wav
+-sfx/warrior/wario95b.wav
+-sfx/warrior/wario95c.wav
+-sfx/warrior/wario95d.wav
+-sfx/warrior/wario95e.wav
+-sfx/warrior/wario95f.wav
+ sfx/warrior/wario96c.wav
+ towners/priest/priest8.cel
+ towners/smith/smithw.cel

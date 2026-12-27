@@ -1,0 +1,36 @@
+Saves in folders (UNPACKED_SAVES, which keeps libmpq out) did not work: the hero's folder was never made, so a new
+hero was not written and starting the game said "Unable to open archive". Deleting a hero left its folder behind.
+--- a/devilutionx/Source/pfile.h
++++ b/devilutionx/Source/pfile.h
+@@ -50,6 +50,7 @@
+ 	explicit SaveWriter(std::string &&dir)
+ 	    : dir_(std::move(dir))
+ 	{
++		RecursivelyCreateDir(dir_.c_str());
+ 	}
+ 
+ 	bool WriteFile(const char *filename, const byte *data, size_t size);
+--- a/devilutionx/Source/pfile.cpp
++++ b/devilutionx/Source/pfile.cpp
+@@ -32,6 +32,8 @@
+ #include "utils/utf8.hpp"
+ 
+ #ifdef UNPACKED_SAVES
++#include <filesystem>
++
+ #include "utils/file_util.h"
+ #else
+ #include "mpq/mpq_reader.hpp"
+@@ -720,7 +722,12 @@
+ 	uint32_t saveNum = heroInfo->saveNumber;
+ 	if (saveNum < MAX_CHARACTERS) {
+ 		hero_names[saveNum][0] = '\0';
++#ifdef UNPACKED_SAVES
++		std::error_code error;
++		std::filesystem::remove_all(std::filesystem::u8path(GetSavePath(saveNum)), error);
++#else
+ 		RemoveFile(GetSavePath(saveNum).c_str());
++#endif
+ 	}
+ 	return true;
+ }

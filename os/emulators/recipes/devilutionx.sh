@@ -1,4 +1,4 @@
-REVISION=1
+REVISION=2
 # DevilutionX, built for game files unpacked by its own tool: so libmpq (GPL-2) is not inside the game, whose license
 # limits who may sell it and the GPL allows no such limits. The tool is a program of its own and may use libmpq.
 # cpigamesh is DevilutionX's own setting for the GameShell: the keypad's keys as a game pad, no network play.
