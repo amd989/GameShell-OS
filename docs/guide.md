@@ -115,11 +115,14 @@ DevilutionX plays Diablo, and Hellfire too, from your own copy: the game's files
 Settings, Extras ("DevilutionX (Diablo)"; it is not one of D.E.O.T.'s, so "Add everything" leaves it out). It brings
 DevilutionX to Home.
 
-1. Find `DIABDAT.MPQ` in your Diablo folder (GOG, or the CD). For Hellfire also take `hellfire.mpq`, `hfmonk.mpq`,
-   `hfmusic.mpq` and `hfvoice.mpq`.
+1. Find `DIABDAT.MPQ` in your Diablo folder: from GOG, from Battle.net (Blizzard's own release) or from the CD. For
+   Hellfire also take `hellfire.mpq`, `hfmonk.mpq`, `hfmusic.mpq` and `hfvoice.mpq` (in its `HELLFIRE` folder in the
+   Battle.net release).
 2. Drop them into `games/Add games here`, or straight into `games/DevilutionX`.
 3. Start DevilutionX from Home. The first start, and the first after you add a file, unpacks the files once and takes
-   a few minutes: the screen says "Launching" until the game is there. Saves go to `saves/DevilutionX`.
+   about four minutes: the screen says "Launching" until the game is there. Saves go to `saves/DevilutionX`.
+
+With Hellfire the game takes about 1.6 GB on the card: 0.7 GB of `.mpq` files and 0.9 GB unpacked.
 
 | Button | In the game |
 | --- | --- |

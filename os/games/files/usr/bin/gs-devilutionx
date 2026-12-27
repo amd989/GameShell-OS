@@ -1,20 +1,21 @@
 #!/bin/sh
 # gs-devilutionx <folder with diabdat.mpq> <saves folder>   Diablo in DevilutionX, from the player's own files.
 # DevilutionX is built without libmpq (see its recipe), so DevilutionX's own tool unpacks the .mpq files into unpacked/
-# beside them: the first time, and again once one of them is added or changed. Its folders there are diabdat/,
-# hellfire/ and so on, which DevilutionX finds in --data-dir. The tool knows the files by lower-case names only: it
-# reads them through links of those names, kept off the games drive, which may not hold links.
+# beside them: the first time, and again once one of them, or the tool, is added or changed. Its folders there are
+# diabdat/, hellfire/ and so on, which DevilutionX finds in --data-dir. The tool knows the files by lower-case names
+# only: it reads them through links of those names, kept off the games drive, which may not hold links. The old
+# unpacked/ goes first: it is out of date, and the drive seldom holds two (about 900 MB each).
 DX=${GS_DEVILUTIONX:-/usr/lib/gameshell/devilutionx}
 cd "$1" || exit 1
-from=$(stat -c '%s %Y %n' -- *.[mM][pP][qQ] 2>/dev/null)
+from=$(stat -c '%s %Y %n' -- *.[mM][pP][qQ] 2>/dev/null; cksum < "$DX/unpack_and_minify_mpq")
 if [ "$(cat unpacked/.from 2>/dev/null)" != "$from" ]; then
 	links=$(mktemp -d) || exit 1
 	trap 'rm -rf "$links"' EXIT
 	for f in *.[mM][pP][qQ]; do
 		ln -s "$PWD/$f" "$links/$(printf %s "$f" | tr '[:upper:]' '[:lower:]')" || exit 1
 	done
-	rm -rf .unpacking && "$DX/unpack_and_minify_mpq" --output-dir .unpacking "$links"/*.mpq || exit 1
-	echo "$from" > .unpacking/.from && rm -rf unpacked && mv .unpacking unpacked || exit 1
+	rm -rf unpacked .unpacking && "$DX/unpack_and_minify_mpq" --output-dir .unpacking "$links"/*.mpq || exit 1
+	echo "$from" > .unpacking/.from && mv .unpacking unpacked || exit 1
 fi
 mkdir -p "$2" || exit 1
 exec "$DX/devilutionx" --data-dir "$PWD/unpacked" --save-dir "$2"

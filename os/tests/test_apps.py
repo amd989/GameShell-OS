@@ -431,15 +431,30 @@ def test_devilutionx_unpacks_once_and_again_for_a_new_file(tmp_path):
     assert (tmp_path / "unpacked").read_text() == "diabdat.mpq\ndiabdat.mpq\nhellfire.mpq\n"
 
 
-def test_devilutionx_keeps_what_was_unpacked_when_unpacking_fails(tmp_path):
+def test_devilutionx_unpacks_again_with_a_new_tool(tmp_path):
+    # a fixed tool must not leave a player with what an older one unpacked (seen: sounds left out, 2026-12-27)
+    game = tmp_path / "games/DevilutionX"
+    put(game / "DIABDAT.MPQ", "diablo")
+    run = devilutionx(tmp_path)
+    assert run(game).returncode == 0 and run(game).returncode == 0
+    tool = tmp_path / "dx/unpack_and_minify_mpq"
+    put(tool, tool.read_text() + "# a newer one\n")
+    assert run(game).returncode == 0
+    assert (tmp_path / "unpacked").read_text() == "diabdat.mpq\ndiabdat.mpq\n"
+
+
+def test_devilutionx_does_not_start_on_a_half_unpack(tmp_path):
+    # the old unpacked/ goes first, since the drive seldom holds two (518 MB left beside 912 MB on the owner's device)
     game = tmp_path / "games/DevilutionX"
     put(game / "DIABDAT.MPQ", "diablo")
     run = devilutionx(tmp_path)
     assert run(game).returncode == 0
     put(game / "hellfire.mpq", "broken")
-    put(tmp_path / "dx/unpack_and_minify_mpq", "#!/bin/sh\nexit 1\n")
+    put(tmp_path / "dx/unpack_and_minify_mpq", "#!/bin/sh\nmkdir -p \"$2/diabdat\"\nexit 1\n")
     r = run(game)
-    assert r.returncode != 0 and "--data-dir" not in r.stdout and (game / "unpacked/diabdat").is_dir()
+    assert r.returncode != 0 and "--data-dir" not in r.stdout and not (game / "unpacked").exists()
+    put(tmp_path / "dx/unpack_and_minify_mpq", "#!/bin/sh\nmkdir -p \"$2/diabdat\"\n")
+    assert run(game).returncode == 0 and (game / "unpacked/diabdat").is_dir()
 
 
 def test_opentyrian_starts_on_the_whole_screen(tmp_path, monkeypatch):
