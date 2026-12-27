@@ -98,6 +98,15 @@ def test_every_entry_has_its_icon(tmp_path):
     assert (SKIN / "Menu/GameShell/LowResNX.png").is_file()
 
 
+def test_devilutionx_icon_is_one_of_the_family():
+    # owner, 2026-12-27: DevilutionX's own coloured picture "does not follow the rest": Home's icons are one grey
+    import pygame
+    icon = pygame.image.load(str(SKIN / "Menu/GameShell/DevilutionX.png"))
+    seen = {tuple(icon.get_at((x, y)))[:3] for x in range(80) for y in range(80) if icon.get_at((x, y)).a}
+    assert icon.get_size() == (80, 80) and seen == {(83, 83, 83)}
+    assert icon.get_at((40, 1)).a == 255 and icon.get_at((8, 40)).a == 0           # the ring, and nothing behind it
+
+
 def test_dropped_files_of_an_added_extra_are_sorted(tmp_path, monkeypatch):
     assert add.homes(marked(tmp_path))["gba"] == "MGBA" and "ws" not in add.homes(marked(tmp_path))
     marks = marked(tmp_path, "wswan")

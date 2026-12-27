@@ -92,7 +92,7 @@ def test_devilutionx_brings_its_entry_of_home_without_libmpq(package, name):
         return
     menu_ = package / "usr/share/gameshell/menu"
     assert (menu_ / "34_DevilutionX.app").read_text().strip() == "devilutionx"
-    assert struct.unpack(">II", (menu_ / "DevilutionX.png").read_bytes()[16:24]) == (80, 80)       # Home's size
+    assert not (menu_ / "DevilutionX.png").exists()        # Home's own grey icon, in the skin; one here would win over it
     here = package / "usr/lib/gameshell/devilutionx"
     assert (here / "devilutionx").stat().st_mode & 0o111 and (here / "unpack_and_minify_mpq").stat().st_mode & 0o111
     assert (here / "assets/fonts").is_dir()

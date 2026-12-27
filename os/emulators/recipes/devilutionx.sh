@@ -19,9 +19,7 @@ install_to() {
 	alone out/devilutionx
 	alone tool/unpack_and_minify_mpq
 	cp -r out/assets "$P/usr/lib/gameshell/$NAME/"	# DevilutionX's own pictures and texts, beside the program
-	# Its entry of Home, and the picture beside it: DevilutionX's own for the GameShell, at Home's 80x80
+	# Its entry of Home. The icon is Home's own grey one, in the launcher's skin: a picture here would win over it
 	local M=$P/usr/share/gameshell/menu
 	mkdir -p "$M"; echo devilutionx > "$M/34_DevilutionX.app"
-	python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGBA").resize((80, 80), Image.LANCZOS).save(sys.argv[2])' \
-		devilutionx/Packaging/cpi-gamesh/Devilution.png "$M/DevilutionX.png"
 }
