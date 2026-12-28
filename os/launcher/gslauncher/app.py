@@ -27,7 +27,7 @@ class Credits(Page):
         self.app.back()
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         c.icon("sys.py/gameshell/icons/GS.png", (160, 55), center=True)
         for i, l in enumerate(self.lines):
             c.text((160, 106 + 12 * i), l, "varela", 15 if i == 0 else 11, "Text", align="center")
@@ -316,7 +316,7 @@ class App:
                     self._call(page, "draw", c)
             if self.loud:
                 for i in range(self.loud[0]):
-                    c.box(((c.width - 320) // 2 + 80 + i * 20, 80, 10, 40), "Front", 3)
+                    c.box(((c.width - 320) // 2 + 80 + i * 20, 80, 10, 40), c.theme.seen("Front", "White", least=100), 3)
             if self.message:
                 dialogs.message(c, self.tr(self.message))
         self._bars()

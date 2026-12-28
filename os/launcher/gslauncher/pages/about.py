@@ -48,10 +48,10 @@ class About(Page):
             super().key(name)
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         c.icon(ICONS % "about_bg", (230, 10 - self.y))
         for i, l in enumerate(("open source", "open hardware")):
-            c.text((271, 164 + 12 * i - self.y), l, "varela", 10, "Black", align="center")
+            c.text((271, 164 + 12 * i - self.y), l, "varela", 10, c.theme.seen("Black", "White", least=100), align="center")
         y = 10
         for label, value in self.rows:
             label = c.lang.tr(label)

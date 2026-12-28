@@ -44,7 +44,7 @@ class TinyCloud(Page):
         self.app.say(error)
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         if self.cloud is None:
             return
         if self.note:

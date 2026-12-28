@@ -30,8 +30,31 @@ class Canvas:
     def use(self, theme, lang):
         """Another skin or language, from the next picture on."""
         self.theme, self.lang = theme, lang
+        lang.wear(theme.words)
+        self._papers, self.papered = {}, False
         self._render = lru_cache(500)(self._rendered)
         self.fit = lru_cache(500)(self._fitted)
+
+    def paper(self):
+        """What a page is drawn on: the skin's background, as wide as the whole picture, or its white."""
+        whole = self.surface.get_abs_parent().get_width()
+        if whole not in self._papers:
+            s = None
+            try:
+                back = self.theme.icon("background.png")
+                if back:
+                    s = pygame.Surface((whole, HEIGHT), 0, self.surface)        # without transparency: drawn fast
+                    s.fill(self.theme.color("White"))
+                    s.blit(back if back.get_size() == s.get_size() else pygame.transform.smoothscale(back, s.get_size()), (0, 0))
+            except (ValueError, pygame.error):
+                s = None
+            self._papers[whole] = s
+        s = self._papers[whole]
+        self.papered = bool(s)
+        if s:
+            self.surface.blit(s, (0, 0), (self.surface.get_abs_offset()[0], 0, *self.surface.get_size()))
+        else:
+            self.surface.fill(self.theme.color("White"))
 
     # ---- the display. A game needs it for itself, so it can be given away and taken back
     def open(self):
@@ -63,12 +86,16 @@ class Canvas:
         if getattr(page, "wide", False) or self.width <= WIDTH:
             yield
             return
-        left = (self.width - WIDTH) // 2
+        left, self.papered = (self.width - WIDTH) // 2, False
         with self.part((left, 0, WIDTH, self.surface.get_height())):
             yield
             paper = self.surface.get_at((0, 0))
-        self.surface.fill(paper, (0, 0, left, self.surface.get_height()))
-        self.surface.fill(paper, (left + WIDTH, 0, self.width - left - WIDTH, self.surface.get_height()))
+        for side in ((0, 0, left, self.surface.get_height()), (left + WIDTH, 0, self.width - left - WIDTH, self.surface.get_height())):
+            if self.papered:
+                with self.part(side):
+                    self.paper()
+            else:
+                self.surface.fill(paper, side)
 
     # ---- text
     def _font(self, text, kind, size):

@@ -71,7 +71,7 @@ class Fetch(Page):
         return True
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         tr = c.lang.tr
         if not self.thread:
             for i, line in enumerate(c.wrapped(tr(self.question), "varela", 15, 290)[:7]):

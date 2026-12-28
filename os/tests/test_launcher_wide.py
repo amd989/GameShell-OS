@@ -89,6 +89,18 @@ def test_a_page_drawn_for_320_stands_in_the_middle(tmp_path):
     assert {wide.canvas.surface.get_at((x, 120))[:3] for x in (0, 52, 373, 425)} == {white}
 
 
+def test_the_background_goes_on_beside_such_a_page(tmp_path):
+    skin = place(tmp_path, "skin")
+    s = pygame.Surface((426, 240))
+    s.fill((200, 0, 0)), s.fill((0, 200, 0), (213, 0, 213, 240))
+    pygame.image.save(s, str(skin / "background.png"))
+    app = make(place(tmp_path, "w"), Credits(), width=426, skin=skin)
+    app.dirty = True
+    app.run_once([], app.now)
+    seen = [app.canvas.surface.get_at((x, 210))[:3] for x in (0, 52, 53, 372, 373, 425)]
+    assert seen == [(200, 0, 0)] * 3 + [(0, 200, 0)] * 3
+
+
 def test_wide_pictures(tmp_path):
     home = make(place(tmp_path, "h"), home_page(), width=426)
     picture("wide-home", home)

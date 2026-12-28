@@ -27,6 +27,6 @@ class Knob(Page):
             super().key(name)
 
     def draw_knob(self, c, picture, y):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         c.icon(ICONS % picture, (160, y), center=True)
         c.icon(ICONS % "scale", (160, 97), max(0, (self.value or 1) - 1), POINTER, center=True)

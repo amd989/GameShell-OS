@@ -106,7 +106,7 @@ class IconPage(Page):
             super().key(name)
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         p, width = self.progress, c.width
         scroll = self._scroll(self.at, width)
         if p < 1:
@@ -197,7 +197,7 @@ class ListPage(Page):
         return len(self.rows) * self.row_height > HEIGHT
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         if not self.rows:
             return self.draw_empty(c)
         left, w = 11 if self.scrollbar == "left" else 2, c.width

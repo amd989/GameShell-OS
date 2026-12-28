@@ -1,12 +1,15 @@
 """Skins, in the folders and with the config.ini of ClockworkOS 0.5: colours, fonts, pictures. Whatever a skin does not
 have, or has broken, comes from the default one."""
 import configparser
+import math
 import re
 from functools import lru_cache
 from pathlib import Path
 
 import pygame
 from pygame import _freetype as freetype             # pygame.freetype itself also loads pygame.font
+
+from gslauncher.lang import read
 
 COLORS = {"High": (51, 166, 255), "Text": (83, 83, 83), "ReadOnlyText": (130, 130, 130), "Front": (131, 199, 219),
           "URL": (51, 166, 255), "Line": (169, 169, 169), "TitleBg": (228, 228, 228), "Active": (175, 90, 0),
@@ -60,6 +63,7 @@ class Theme:
         self.trouble = "" if folder is None or folder.is_dir() else "The skin is not there any more."
         self.folders = ([folder] if folder and folder.is_dir() else []) + [default]
         self.ini = _ini(self.folders[0])
+        self.words = read(self.folders[0] / "words.ini")            # instead of the English ones
         self.colors, self.icons, self.fonts = dict(COLORS), {}, {}
         for name, value in self.ini.get("Colors", {}).items():
             m = re.fullmatch(r"\s*#?([0-9a-fA-F]{6})\s*", value)
@@ -68,6 +72,15 @@ class Theme:
 
     def color(self, name):
         return self.colors.get(name, (255, 0, 0)) if isinstance(name, str) else name
+
+    @property
+    def dark(self):
+        """Its white is a dark colour, as in D.E.O.T.'s skin."""
+        return sum(self.color("White")) < 384
+
+    def seen(self, name, on, other="Text", least=60):
+        """This colour, or the other one when it cannot be told from what it is drawn on."""
+        return name if math.dist(self.color(name), self.color(on)) >= least else other
 
     def icon(self, name):
         """A picture by its place in a skin, or None."""

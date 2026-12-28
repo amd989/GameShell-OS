@@ -102,7 +102,7 @@ class Test(Page):
         return "%d:%02d" % divmod(self.left, 60), "" if self.celsius is None else "%d °C" % self.celsius
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         tr, (left, warm) = c.lang.tr, self.lines()
         c.text((160, 16), tr("Testing %s MHz") % self.mhz, "varela", 18, "Text", align="center")
         c.text((160, 44), left, "varela", 60, "Text", align="center")

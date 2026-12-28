@@ -19,7 +19,7 @@ class Storage(Page):
             self.parts.append((name, total, used))
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         for i, (name, total, used) in enumerate(self.parts):
             y = 14 + i * 92
             c.icon(ICONS % "icon_sd", (12, y))
@@ -28,7 +28,7 @@ class Storage(Page):
             c.text((122, y), c.lang.tr(name), "varela", 15, "Text")
             c.text((122, y + 22), c.lang.tr("%s GB of %s GB used") % ("%.1f" % (used / 1e9), "%.1f" % (total / 1e9)), "varela", 12, "Text", width=190)
             c.box((122, y + 46, 180, 17), "Line", 5)
-            c.box((122, y + 46, max(10, 180 * used / total), 17), "Front", 5)
+            c.box((122, y + 46, max(10, 180 * used / total), 17), c.theme.seen("Front", "Line"), 5)
 
 
 def open(app):

@@ -67,6 +67,74 @@ def test_list_of_skins(tmp_path):
     assert skins([tmp_path / "a", tmp_path / "none", tmp_path / "b"]) == [("Default", None), ("Blue", tmp_path / "a/Blue"), ("Red", tmp_path / "b/Red")]
 
 
+# ---- a background, as 0.5's skins could have
+def backed(folder, size=(320, 240)):
+    """Red at the left, green at the right, blue below."""
+    s = pygame.Surface(size)
+    s.fill((200, 0, 0)), s.fill((0, 200, 0), (size[0] // 2, 0, size[0], size[1])), s.fill((0, 0, 200), (0, size[1] * 3 // 4, size[0], size[1]))
+    pygame.image.save(s, str(folder / "background.png"))
+    return folder
+
+
+def test_paper_without_a_background_is_the_skins_white(skin):
+    c = Canvas(Theme(skin("[Colors]\nWhite=#102030"), DEFAULT), Lang(LANGS, ""))
+    c.paper()
+    assert {c.surface.get_at(p)[:3] for p in ((0, 0), (160, 120), (319, 239))} == {(0x10, 0x20, 0x30)}
+
+
+@pytest.mark.parametrize("size", [(320, 240), (640, 480), (100, 300)])
+@pytest.mark.parametrize("width", [320, 426])
+def test_paper_is_the_background_from_the_pages_corner(skin, size, width):
+    c = Canvas(Theme(backed(skin(""), size), DEFAULT), Lang(LANGS, ""), width=width)
+    seen = lambda *at: "rgb"[max(range(3), key=lambda i: c.surface.get_at(at)[i])]
+    with c.part(c.area):
+        c.paper()
+        assert (seen(2, 2), seen(width - 2, 2), seen(2, 170), seen(2, 190)) == ("r", "g", "r", "b")
+        with c.part((width - 100, 0, 100, 195)):        # a part of the page shows its part of the picture
+            c.paper()
+            assert seen(0, 0) == "g"
+
+
+def test_a_clear_background_lets_the_white_through(skin):
+    folder = skin("[Colors]\nWhite=#102030")
+    pygame.image.save(pygame.Surface((320, 240), pygame.SRCALPHA), str(folder / "background.png"))
+    c = Canvas(Theme(folder, DEFAULT), Lang(LANGS, ""))
+    c.paper()
+    assert c.surface.get_at((9, 9))[:3] == (0x10, 0x20, 0x30)
+
+
+def test_a_damaged_background_is_none(skin):
+    folder = skin("")
+    (folder / "background.png").write_bytes(b"no picture")
+    c = Canvas(Theme(folder, DEFAULT), Lang(LANGS, ""))
+    c.paper()
+    assert c.surface.get_at((9, 9))[:3] == (255, 255, 255)
+
+
+# ---- a skin's own words
+def test_a_skins_words_are_for_english(skin):
+    folder = skin("")
+    (folder / "words.ini").write_text("[Langs]\nSettings=SETTINGS\n%s GB of %s GB used=100% GONE\n", encoding="utf-8")
+    english, german = Canvas(Theme(folder, DEFAULT), Lang(LANGS, "")), Canvas(Theme(folder, DEFAULT), Lang(LANGS, "07_Deutsch.ini"))
+    assert english.lang.tr("Settings") == "SETTINGS" and english.lang.tr("Nav") == "Nav" and german.lang.tr("Settings") == "Einstellungen"
+    assert english.lang.tr("%s GB of %s GB used") % (1, 2)              # words that lack a place for a number would break the page
+    english.use(Theme(None, DEFAULT), english.lang)
+    assert english.lang.tr("Settings") == "Settings"
+
+
+def test_damaged_words_are_none(skin):
+    folder = skin("")
+    (folder / "words.ini").write_bytes(b"\xff\xffSettings")
+    assert Canvas(Theme(folder, DEFAULT), Lang(LANGS, "")).lang.tr("Settings") == "Settings"
+
+
+# ---- colours that would not be seen
+def test_a_colour_that_does_not_stand_out_gives_way(skin):
+    classic, dark = Theme(None, DEFAULT), Theme(skin("[Colors]\nFront=#15463C\nLine=#15463C\nWhite=#0B1016\nText=#2A8C79"), DEFAULT)
+    assert classic.seen("Front", "Line") == "Front" and classic.seen("Black", "White") == "Black" and not classic.dark
+    assert dark.seen("Front", "Line") == "Text" and dark.seen("Black", "White", "Line") == "Line" and dark.dark
+
+
 # ---- languages
 def test_translation():
     assert Lang(LANGS, "07_Deutsch.ini").tr("Settings") == "Einstellungen"

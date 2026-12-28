@@ -209,6 +209,11 @@ class Library(ListPage):
         c.text((self.label_x, middle), r.label, *self.label_font, "Text", width=c.width - (15 if self.long else 4) - self.label_x, strong=r.active)
 
 
+def ink(theme):
+    """What the display is drawn with on its black: the white, or the text's colour in a dark skin."""
+    return "Text" if theme.dark else "White"
+
+
 class Rta(Page):
     """GameShell RTA: what the music looks like, from MPD's raw output."""
     title, hints = "GameShell RTA", {"nav": "Nav", "b": "Back"}
@@ -285,17 +290,18 @@ class Rta(Page):
 
     def draw(self, c):
         c.surface.fill(c.theme.color("Black"))
+        color = ink(c.theme)
         for i, (v, cap) in enumerate(zip(self.bars, self.caps)):
             x = 6 + 12 * i
-            c.box((x, int(121 - v), 10, int(v) + 2), "White")
-            c.box((x, int(121 - cap), 10, 2), "White")
+            c.box((x, int(121 - v), 10, int(v) + 2), color)
+            c.box((x, int(121 - cap), 10, 2), color)
         c.icon(ICONS % "tape", (43, 159), center=True)
         elapsed, total = self.playlist.time
         clock = lambda s: "%02d:%02d" % divmod(int(s), 60) if s <= 3600 else "%d:%02d:%02d" % (s // 3600, s % 3600 // 60, s % 60)
-        c.text((90, 140), c.lang.tr("Time:"), "veramono", 12, "White")
-        c.text((135, 140), "%s-%s" % (clock(elapsed), clock(total)), "veramono", 12, "White")
-        c.text((90, 167), c.lang.tr("Title:"), "veramono", 12, "White")
-        c.text((135, 165), self.playlist.playing or c.lang.tr("Untitled"), "cjk", 12, "White", width=180)
+        c.text((90, 140), c.lang.tr("Time:"), "veramono", 12, color)
+        c.text((135, 140), "%s-%s" % (clock(elapsed), clock(total)), "veramono", 12, color)
+        c.text((90, 167), c.lang.tr("Title:"), "veramono", 12, color)
+        c.text((135, 165), self.playlist.playing or c.lang.tr("Untitled"), "cjk", 12, color, width=180)
 
 
 def open(app):

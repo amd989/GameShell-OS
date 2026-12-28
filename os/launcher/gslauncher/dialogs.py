@@ -19,7 +19,7 @@ def message(c, text, font=MESSAGE, border="Black", padding=5):
     w, h = max(c.measure(l, *font)[0] for l in lines) + 2 * padding, len(lines) * high + 2 * padding
     x, y = (c.width - w) / 2, max(0, (HEIGHT - h) / 2)
     c.box((x, y, w, h), "White")
-    c.box((x, y, w, h), border, border=1)
+    c.box((x, y, w, h), c.theme.seen(border, "White", "Line", 100), border=1)
     for i, l in enumerate(lines):
         if y + (i + 1) * high > HEIGHT - 4:
             break
@@ -136,7 +136,7 @@ class Keyboard(Page):
             self.cursor += 1
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         c.box((4, 4, 312, 60), "TitleBg", 4)
         one = c.measure("X", "veramono", 24)[0]
         fits = 300 // one                               # letters in a line; two lines are shown
@@ -144,13 +144,13 @@ class Keyboard(Page):
         for n in range(2):
             c.text((9, 4 + 28 * n), self.text[first + n * fits:first + (n + 1) * fits], "veramono", 24, (8, 135, 174))
         at = self.cursor - first
-        c.text((9 + at % fits * one, 4 + 28 * (at // fits)), "_", "veramono", 24, "Black")
+        c.text((9 + at % fits * one, 4 + 28 * (at // fits)), "_", "veramono", 24, c.theme.seen("Black", "TitleBg", least=100))
         for r, (keys, y) in enumerate(zip(KEYS[self.section], (84, 113, 142, 171))):
             shown = [(k, 22 if k in (LEFT, RIGHT) else c.measure("Space", "veramono", 15)[0] if k == SPACE else one) for k in keys]
             x = (WIDTH - sum(w for _, w in shown) - 15 * (len(shown) - 1)) / 2
             for n, (k, w) in enumerate(shown):
                 if (r, n) == (self.row, self.column):
-                    c.box((x - 3, y - 15, w + 6, 30), (126, 206, 244), 3)
+                    c.box((x - 3, y - 15, w + 6, 30), "Front" if c.theme.dark else (126, 206, 244), 3)
                 if k in (LEFT, RIGHT):
                     c.icon("sys.py/gameshell/icons/%s.png" % ("_L" if k == LEFT else "_R"), (x + w / 2, y), center=True)
                 else:

@@ -14,7 +14,7 @@ class Buttons(Page):
             super().key(name)
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         c.icon(ICONS % "buttonslayout", (10, 22), 1 if self.app.layout == "snes" else 0, (300, 150))
 
 

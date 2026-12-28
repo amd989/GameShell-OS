@@ -212,7 +212,7 @@ class Loading(Page):
     nap = 0.4
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         text = c.lang.tr(self.text)
         c.text(((320 - c.measure(text, "varela", 18)[0]) / 2, 98), text, "varela", 18, "Text")
 
@@ -250,7 +250,7 @@ class Preview(Page):
         return False
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         if self.picture is None and self.file.is_file():
             self.tick(0)
         if self.picture is None:

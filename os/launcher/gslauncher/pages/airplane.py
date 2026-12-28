@@ -41,7 +41,7 @@ class Airplane(Page):
         return True
 
     def draw(self, c):
-        c.surface.fill(c.theme.color("White"))
+        c.paper()
         c.icon(ICONS % "airwire", (80, 93 - 43 * self.antenna), center=True)
         c.icon(ICONS % "GS", (98, 118), center=True)
         paper = (242, 242, 242)
