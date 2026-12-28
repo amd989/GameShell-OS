@@ -292,6 +292,26 @@ def test_a_skin_from_the_games_drive_is_kept_on_the_system(app):
     assert not list(app.user.rglob("*.part"))
 
 
+@pytest.mark.parametrize("name", ["Red", "Blue"])
+def test_a_skin_from_the_games_drive_brings_its_own_letters(app, name):
+    """Seen with CanisMinor and Kawaii: a font is opened again by its path, so the menu ended when the copy got its name."""
+    for n in ("Blue", "Red"):
+        (app.data / "skins" / n / "truetype").mkdir(parents=True)
+        (app.data / "skins" / n / "truetype/VarelaRound-Regular.ttf").write_bytes((DEFAULT.with_name("deot") / "truetype/Play-Bold.ttf").read_bytes())
+    skins.open(app)
+    before = app.theme.font("varela", 16).width("Settings")
+    at = [r.label for r in app.page.rows].index(name)
+    app.press(*[DOWN] * at, A)
+    assert app.page.rows[at].active and not app.message and app.state.get("skin", "").endswith(name)
+    assert app.theme.font("varela", 16).width("Settings") != before
+    app.press(*[UP] * at, *[DOWN] * (7 - at), A)            # the other one, then a page not seen yet
+    assert app.state.get("skin", "").endswith("Blue" if name == "Red" else "Red") and not app.message
+    app.back()
+    about.open(app)
+    app.press(DOWN)
+    assert not app.message and all(f == skins.place(app.user, app.data, app.state.get("skin", "")) or f == app.default_skin for f in app.theme.folders)
+
+
 def test_a_skin_that_breaks_the_launcher_is_taken_back(app, monkeypatch):
     (app.user / "skins/Bad").mkdir(parents=True)
     skins.open(app)

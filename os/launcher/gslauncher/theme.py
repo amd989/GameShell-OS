@@ -87,7 +87,7 @@ class Theme:
         self.words = read(self.folders[0] / "words.ini")            # instead of the English ones
         self.colors, self.icons, self.fonts = dict(COLORS), {}, {}
         for name, value in self.ini.get("Colors", {}).items():
-            m = re.fullmatch(r"\s*#?([0-9a-fA-F]{6})\s*", value)
+            m = re.fullmatch(r"\s*#?([0-9a-fA-F]{6})(\s.*)?", value)        # 0.5 took one with a remark behind it
             if name in COLORS and m:
                 self.colors[name] = tuple(bytes.fromhex(m[1]))
 

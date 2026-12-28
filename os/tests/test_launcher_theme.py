@@ -34,6 +34,12 @@ def test_a_skin_replaces_only_what_it_has(skin):
     assert t.icon(SYS).get_size() == (18, 36)
 
 
+def test_a_colour_with_a_remark_behind_it(skin):
+    """Kawaii's way of writing it, which 0.5 took."""
+    t = Theme(skin("[Colors]\nHigh =         #ef8fcf\t\t          # Font color of free space\nFront = #ffd1f3 ; list\nLine = #ffb2eb1\n"), DEFAULT)
+    assert t.color("High") == (0xEF, 0x8F, 0xCF) and t.color("Front") == (0xFF, 0xD1, 0xF3) and t.color("Line") == (169, 169, 169)
+
+
 @pytest.mark.parametrize("ini", ["", "garbage", "[Colors]\nFront=#zz\n", "[Colors]\nFront=\n", "[Colors]\nFront=%(x)s\n", b"\xff\xfe\x00"])
 def test_a_damaged_skin_is_the_default(skin, ini):
     assert Theme(skin(ini), DEFAULT).color("Front") == (131, 199, 219)

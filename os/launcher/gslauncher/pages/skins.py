@@ -26,13 +26,11 @@ def wear(app, folder):
     try:
         shutil.rmtree(part, ignore_errors=True)
         shutil.copytree(folder, part, ignore=shutil.ignore_patterns("NotoSans*", ".*"), copy_function=shutil.copyfile)
-        theme = Theme(part, app.default_skin)
-        if not app.use(theme=theme):
+        if not app.use(theme=Theme(part, app.default_skin)):
             return False
         shutil.rmtree(new, ignore_errors=True)
         part.rename(new)
-        theme.folders[0] = new                      # what it has not read yet is there now
-        return True
+        return app.use(theme=Theme(new, app.default_skin))      # once more: a font is opened again by its path, whenever it is needed
     finally:
         shutil.rmtree(part, ignore_errors=True)
 
