@@ -1,9 +1,11 @@
-"""Theme Manager: skins of 0.5 and others, from /home/cpi/skins and from the folder skins on the GAMES drive."""
+"""Theme Manager: the looks we bring, and skins of 0.5 and others, from /home/cpi/skins and from the folder skins on the GAMES drive."""
 import shutil
 from pathlib import Path
 
 from gslauncher.page import ListPage, Row
 from gslauncher.theme import Theme, skins
+
+OURS = (("D.E.O.T.", "deot"), ("D.E.O.T. Light", "deot-light"))       # beside the default one
 
 
 def place(user, data, chosen):
@@ -30,8 +32,10 @@ class Skins(ListPage):
 
     def enter(self):
         now = self.app.state.get("skin", "")
+        found = skins([self.app.user / "skins", self.app.data / "skins"])
+        found[1:1] = [(name, self.app.default_skin.with_name(folder)) for name, folder in OURS]
         self.set_rows([Row(name, active=(str(folder) if folder else "") == now, raw=True, data=folder, do=lambda f=folder: self._choose(f))
-                       for name, folder in skins([self.app.user / "skins", self.app.data / "skins"])])
+                       for name, folder in found])
 
     def _choose(self, folder):
         path = str(folder) if folder else ""

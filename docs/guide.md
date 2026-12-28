@@ -58,7 +58,8 @@ system until you empty it.
 
 ## Coming from D.E.O.T.
 
-D.E.O.T. V2 added emulators and programs to 0.5. They are not on a GameShell OS card, but you can bring them back.
+Its look is in Settings, Themes. D.E.O.T. V2 also added emulators and programs to 0.5. They are not on a GameShell OS
+card, but you can bring them back.
 
 1. Copy your old `games` folder onto `GAMES` as it is, with the saves in it. D.E.O.T. put some games into folders of its
    own (`GBA`, `GB`, `GBC`, `MegaDrive`): they show up in MGBA, GPSP, gpSP+ and PicoDrive+, at the top of the list.
@@ -225,9 +226,17 @@ power goes. Save your game before a long break, and switch the GameShell off if 
 
 ## Themes
 
+Settings, Themes has three looks: Default, as on 0.5, D.E.O.T. and D.E.O.T. Light. The last two bring D.E.O.T.'s colours,
+icons and lettering, and in English its words for the menu: Retro Games is PLAY there, TinyCloud is CONNECT and Utils is
+TOOLS. The boot picture stays ours. D.E.O.T.'s own light version could not be found, so the light one here is new.
+
 Themes made for 0.5 work here. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on
 `GAMES`), so that its `config.ini` is at `skins/<theme>/config.ini`. A 0.5 card has its own in `/home/cpi/skins`. Then
-choose one in Settings, Themes.
+choose one in Settings, Themes. A theme may also have:
+
+- `background.png`: a picture behind the pages, 320x240, as on 0.5.
+- `words.ini`: its own words, in English only. One line for each, `Retro Games=PLAY`, below a first line `[Langs]`. The
+  words it can change are in `/usr/share/gameshell/langs/00_English.ini`, and the names in the menu.
 
 ## BIOS files
 
@@ -269,7 +278,7 @@ GameShells: `bcm43438a0.hcd`) and keep it there.
   mupen64 kept theirs elsewhere on 0.5: copy those by hand (`README.txt` on `GAMESHELL` says from where). Saved states
   of 0.5 do not load.
 - The power button puts it to sleep. Switching off is Power Off in Home, or choose it in Settings, Power Button.
-- New: `Add games here`, updates from Settings, what D.E.O.T. had in Settings, Extras, the wide menu and the sound on a TV, PICO-8 with A and B set.
+- New: `Add games here`, updates from Settings, what D.E.O.T. had in Settings, Extras, its look in Settings, Themes, the wide menu and the sound on a TV, PICO-8 with A and B set.
 - Left out: Bean, the GPU driver switch (one driver works) and LauncherGo (no license to pass it on).
 
 ## Licenses

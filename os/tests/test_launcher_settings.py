@@ -257,20 +257,23 @@ def test_language(app):
     app.press(A)                                            # the active one: nothing
 
 
+LOOKS = [name for name, _ in skins.OURS]
+
+
 def test_skin(app):
     blue = app.user / "skins/Blue"
     blue.mkdir(parents=True)
     (blue / "config.ini").write_text("[Colors]\nFront = #0000ff\n")
     (app.data / "skins/Red").mkdir(parents=True)
     skins.open(app)
-    assert labels(app) == ["Default", "Blue", "Red"] and app.page.rows[0].active
-    app.press(DOWN, A)
-    assert app.theme.color("Front") == (0, 0, 255) and app.canvas.theme is app.theme and app.state.get("skin", "") == str(blue) and app.page.rows[1].active
-    app.press(UP, A)
+    assert labels(app) == ["Default", *LOOKS, "Blue", "Red"] and app.page.rows[0].active
+    app.press(*[DOWN] * 3, A)
+    assert app.theme.color("Front") == (0, 0, 255) and app.canvas.theme is app.theme and app.state.get("skin", "") == str(blue) and app.page.rows[3].active
+    app.press(*[UP] * 3, A)
     assert app.theme.color("Front") == (131, 199, 219) and app.state.get("skin", "?") == ""
     (app.data / "skins/New").mkdir()
     app.press(X)
-    assert labels(app) == ["Default", "Blue", "New", "Red"]
+    assert labels(app) == ["Default", *LOOKS, "Blue", "New", "Red"]
 
 
 def test_a_skin_from_the_games_drive_is_kept_on_the_system(app):
@@ -279,8 +282,8 @@ def test_a_skin_from_the_games_drive_is_kept_on_the_system(app):
     (red / "truetype").mkdir(parents=True), (red / "sys.py").mkdir()
     (red / "config.ini").write_text("[Colors]\nFront = #ff0000\n"), (red / "truetype/NotoSansCJK-Regular.ttf").write_bytes(b"x" * 100), (red / "truetype/Mine.ttf").touch()
     skins.open(app)
-    app.press(DOWN, A)
-    assert app.theme.color("Front") == (255, 0, 0) and app.state.get("skin", "") == str(red) and app.page.rows[1].active
+    app.press(*[DOWN] * 3, A)
+    assert app.theme.color("Front") == (255, 0, 0) and app.state.get("skin", "") == str(red) and app.page.rows[3].active
     kept = skins.place(app.user, app.data, str(red))
     assert kept.is_relative_to(app.user) and (kept / "config.ini").exists() and (kept / "truetype/Mine.ttf").exists()
     assert not (kept / "truetype/NotoSansCJK-Regular.ttf").exists()                 # 19 MB, and we have it
@@ -297,7 +300,7 @@ def test_a_skin_that_breaks_the_launcher_is_taken_back(app, monkeypatch):
         if theme is not old:
             theme.icon = lambda name: 1 / 0
     monkeypatch.setattr(app.canvas, "use", use)
-    app.press(DOWN, A)
+    app.press(*[DOWN] * 3, A)
     assert app.theme is old and app.canvas.theme is old and app.state.get("skin", "") == "" and "cannot be used" in app.message
 
 
@@ -306,7 +309,7 @@ def test_a_skin_with_pictures_of_another_size(app):
     bad.mkdir(parents=True)
     pygame.image.save(pygame.Surface((3, 2)), str(bad / "blueselector.png"))
     skins.open(app)
-    app.press(DOWN, A)
+    app.press(*[DOWN] * 3, A)
     app.draw()
 
 

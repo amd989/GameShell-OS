@@ -9,7 +9,7 @@ for m in gslauncher gshelper; do (cd /src/launcher; find $m -name '*.py' | cpio 
 find $P -type d -exec chmod 755 {} +; find $P -type f -exec chmod 644 {} +
 chmod 755 $P/usr/bin/* $P/usr/sbin/*
 echo $LAUNCHER_VERSION > $P/usr/share/gameshell/launcher-version
-{ echo "GameShell OS launcher, GPL-3.0. Pictures and translations from ClockworkPi's launcher, GPL-3.0:"; echo "https://github.com/clockworkpi/launcher, commit e15f615."; echo "Icons of the extras from its D.E.O.T. edition, GPL-3.0, drawn into our grey ring: https://github.com/clockworkpi/launcher_deot, commit 0d20568."; echo; cat /licenses/OFL-1.1.txt; } > $P/usr/share/doc/gs-launcher/copyright
+{ echo "GameShell OS launcher, GPL-3.0. Pictures and translations from ClockworkPi's launcher, GPL-3.0:"; echo "https://github.com/clockworkpi/launcher, commit e15f615."; echo "Icons of the extras from its D.E.O.T. edition, GPL-3.0, drawn into our grey ring: https://github.com/clockworkpi/launcher_deot, commit 0d20568."; echo "The looks D.E.O.T. and D.E.O.T. Light: from the same, the light one in our colours."; echo "Play-Bold.ttf: Copyright 2011, Jonas Hecksher, Playtypes, e-types AS (e-types.com), Reserved Font Names Play, Playtype and Playtype Sans, under the license below."; echo; cat /licenses/OFL-1.1.txt; } > $P/usr/share/doc/gs-launcher/copyright
 cat > $P/DEBIAN/control <<C
 Package: gs-launcher
 Version: $LAUNCHER_VERSION

@@ -123,7 +123,8 @@ original D.E.O.T. edition: included only if we find a license, otherwise the use
 - **Small things:** battery percentage in the title bar, Left/Right to jump a page in long lists, Wi-Fi address in the
   network details, forgetting a Bluetooth device, optional boot sound, quiet or detailed boot messages.
 - **The look:** D.E.O.T. theme, its light version, its boot picture, and its own words for the menu (PLAY, CONNECT,
-  TOOLS). One choice in Skins switches all of it.
+  TOOLS). One choice in Skins switches all of it. (Built 2026-12-28 without the boot picture, which is part of the
+  kernel and has no known license, and with a light version of our own. See `docs/os/stage-6-look-decisions.md`.)
 
 **Not needed any more:** these solved problems this system does not have. Resize (happens by itself), Empty Mail (no mail
 is created), Swap File (compressed memory does that), RetroArch and Debian updaters (Settings > Update), kernel chooser
