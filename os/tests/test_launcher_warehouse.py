@@ -6,14 +6,14 @@ import time
 import pytest
 
 from conftest import SRC
-from launcher_kit import A, B, X, Y, DOWN, make, picture
+from launcher_kit import A, B, DEFAULT as SKIN, X, Y, DOWN, make, picture
 from gsgames import play
 from gsgames.fetch import Failed
-from gsgames.warehouse import DEFAULT, OURS, Item, Store
+from gsgames.warehouse import DEFAULT, OURS, THEMES, Item, Store
 from gslauncher import dialogs, menu
 from gslauncher.downloads import Downloads
 from gslauncher.page import Entry, IconPage
-from gslauncher.pages import warehouse
+from gslauncher.pages import skins, warehouse
 
 RAW = "https://raw.githubusercontent.com/clockworkpi/warehouse/master/"
 JAM = Item("GameJam 19q4", RAW + "GameJam%2019q4/index.json", "dir")
@@ -84,7 +84,7 @@ def test_home_has_warehouse_after_indie_games():
 def test_the_top_level_lists_houses_and_add(app):
     app.store.add_house("github.com/a/b")
     app.page.enter()
-    assert labels(app) == [DEFAULT.title, OURS.title, "github.com/a/b", "Add new warehouse..."]
+    assert labels(app) == [DEFAULT.title, OURS.title, "github.com/a/b", "Theme Manager", "Add new warehouse..."]
     assert app.page.hints == {"nav": "Nav", "y": "Update", "x": "Remove", "b": "Back", "a": "Select"}
 
 
@@ -190,11 +190,11 @@ def test_update_at_the_top_forgets_the_lists(app):
 
 
 def test_add_warehouse_opens_the_keyboard_prefilled(app):
-    app.press(DOWN, DOWN, A)
+    app.press(DOWN, DOWN, DOWN, A)
     assert isinstance(app.page, dialogs.Keyboard) and app.page.text == DEFAULT.title and app.page.title == "Enter warehouse addr"
     app.page.text = "github.com/a/b"
     app.press(Y)                                        # Done
-    assert labels(app) == [DEFAULT.title, OURS.title, "github.com/a/b", "Add new warehouse..."]
+    assert labels(app) == [DEFAULT.title, OURS.title, "github.com/a/b", "Theme Manager", "Add new warehouse..."]
 
 
 def test_a_known_game_says_why_instead_of_starting(app, monkeypatch):
@@ -261,3 +261,96 @@ def test_warehouse_top_picture(app):
     app.store.add_house("github.com/a/b")
     app.page.enter()
     picture("warehouse-top", app)
+
+
+# ---- themes
+RED = Item("Red", "https://codeload.github.com/a/red/tar.gz/0123abc", "theme", "https://x/red.png")
+BLUE = Item("Blue", "https://codeload.github.com/a/blue/tar.gz/0123abc", "theme")
+
+
+def themes(app, *here):
+    """The list of themes, open; here: those already on the card, each with its own colour."""
+    app.default_skin = SKIN
+    listed(app.store, THEMES, [RED, BLUE])
+    for item in here:
+        wearable(app, item)
+    app.press(DOWN, DOWN, A)
+    assert labels(app) == ["Red", "Blue"]
+
+
+def wearable(app, item):
+    app.store.where(item).mkdir(parents=True)
+    (app.store.where(item) / "config.ini").write_text("[Colors]\nFront = %s\n" % {"Red": "#ff0000", "Blue": "#0000ff"}[item.title])
+
+
+def test_a_theme_is_downloaded_then_put_on(app, monkeypatch):
+    themes(app)
+    assert [r.readonly for r in app.page.rows] == [True, True] and app.page.hints == warehouse.GAME_HINTS
+    monkeypatch.setattr(app.store, "install", lambda item, archive, headers: wearable(app, item))
+    app.press(A)
+    until(app, lambda: not app.page.rows[0].readonly)
+    assert app.state.get("skin", "") == "" and not app.page.rows[0].active       # only when asked for
+    app.press(A)
+    assert app.theme.color("Front") == (255, 0, 0) and app.state.get("skin", "") == str(app.store.where(RED))
+    assert [r.active for r in app.page.rows] == [True, False] and not app.message
+    picture("warehouse-themes", app)
+    app.back()
+    skins.open(app)
+    assert [r.label for r in app.page.rows if r.active] == ["Red"]
+
+
+def test_a_theme_that_is_on_is_not_put_on_again(app, monkeypatch):
+    themes(app, RED)
+    app.press(A)
+    monkeypatch.setattr(skins, "wear", lambda *a: 1 / 0)
+    app.press(A)
+    assert app.page.rows[0].active and not app.message
+
+
+def test_a_theme_that_breaks_the_launcher_is_taken_back(app, monkeypatch):
+    themes(app, RED)
+    monkeypatch.setattr(app, "use", lambda **k: False)
+    app.press(A)
+    assert "cannot be used" in app.message and app.state.get("skin", "") == "" and not app.page.rows[0].active
+
+
+def test_a_removed_theme_that_was_on_gives_the_default_back(app):
+    themes(app, RED, BLUE)
+    app.press(A, DOWN, X, A)
+    assert not app.store.installed(BLUE) and app.theme.color("Front") == (255, 0, 0)        # another one: nothing changes
+    app.page.choose(0)
+    app.press(X)
+    assert app.page.text == "Remove Red?"
+    app.press(A)
+    assert not app.store.installed(RED) and app.state.get("skin", "?") == "" and app.theme.color("Front") == (131, 199, 219)
+    assert [r.readonly for r in app.page.rows] == [True, True]
+
+
+def test_a_theme_on_its_way_says_so(app):
+    themes(app)
+    app.net.hold = threading.Event()
+    app.press(A, A)
+    assert app.message == "Getting the theme now"
+    app.net.hold.set()
+
+
+def test_update_forgets_the_list_of_themes_too(app):
+    listed(app.store, THEMES, [RED])
+    app.press(DOWN, DOWN, Y)
+    assert app.message == "Done" and app.store.read(THEMES) is None
+
+
+def test_the_row_of_themes_cannot_be_removed(app):
+    app.press(DOWN, DOWN, X)
+    assert isinstance(app.page, warehouse.Warehouse)
+
+
+@pytest.mark.parametrize("depth", [32, 8])
+def test_a_large_preview_is_made_to_fit(app, depth):
+    import pygame
+    themes(app)
+    shot = app.store.cached(RED.shots)
+    shot.parent.mkdir(parents=True)
+    pygame.image.save(pygame.Surface((1725, 1761), 0, depth), str(shot))
+    app.press(Y)
+    assert app.page.picture.get_size() == (191, 195)

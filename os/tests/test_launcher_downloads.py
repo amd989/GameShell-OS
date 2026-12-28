@@ -129,3 +129,20 @@ def test_the_title_bar_shows_a_download(tmp_path):
     assert app.status.downloading
     picture("title-downloading", app)
     hold.set()
+
+
+def test_a_download_that_does_not_say_its_size_reports_percent_of_what_the_list_says(tmp_path):
+    go, hold = threading.Event(), threading.Event()
+
+    def get(url, to, progress, stop):
+        progress(25, 25)                                # GitHub's own archives: only what came so far is known
+        go.set()
+        hold.wait(5)
+        progress(120, 120)
+        return {"etag": "", "size": 0}
+    d = Downloads(get=get)
+    d.start("Red", "http://x/red", tmp_path / "red", lambda p, h: None, 100)
+    go.wait(5)
+    assert d.percent("Red") == 25
+    hold.set()
+    until(lambda: d.waiting("Red"))

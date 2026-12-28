@@ -24,17 +24,18 @@ class Downloads:
     def __init__(self, get=warehouse.get):
         self.get, self.jobs, self.lock = get, {}, threading.Lock()
 
-    def start(self, key, url, to, done):
-        """Downloads url into to; done(to, headers) runs later, from settle(). A key already busy is left alone."""
+    def start(self, key, url, to, done, size=0):
+        """Downloads url into to; done(to, headers) runs later, from settle(). A key already busy is left alone.
+        size: about how much it is, for what comes without its size."""
         with self.lock:
             if key in self.jobs and not self.jobs[key].error:
                 return
             job = self.jobs[key] = Job(done, to)
-        threading.Thread(target=self._fetch, args=(key, job, url), daemon=True).start()
+        threading.Thread(target=self._fetch, args=(key, job, url, size), daemon=True).start()
 
-    def _fetch(self, key, job, url):
+    def _fetch(self, key, job, url, size):
         def progress(done, total):
-            job.percent = min(99, done * 100 // max(1, total))
+            job.percent = min(99, done * 100 // max(1, total, size))
         try:
             headers = self.get(url, job.to, progress, job.stop)
         except Failed as x:

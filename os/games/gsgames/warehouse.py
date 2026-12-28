@@ -1,6 +1,7 @@
 """Warehouse, as on ClockworkOS 0.5 (docs/os/classic-apps.md, section 3): lists of games on GitHub ("warehouses"), and
 the games installed from them. Here a game counts as installed when its folder is there (0.5 looked at the downloaded
-archive), an update keeps what the player saved, and a removed game goes to .Trash, where a PC can bring it back."""
+archive), an update keeps what the player saved, and a removed game goes to .Trash, where a PC can bring it back.
+Themes come the same way, from their makers' own pages on GitHub."""
 import http.client
 import json
 import shutil
@@ -22,14 +23,19 @@ EXISTED, URL_ERROR = "Warehouse existed!", "Warehouse url error!"       # 0.5's 
 class Item:
     title: str
     file: str                           # a list (source, dir) or the game's archive or cart
-    type: str                           # "source", "dir", "launcher", "pico8", "tic80"
+    type: str                           # "source", "themes", "dir", "launcher", "pico8", "tic80", "theme"
     shots: str = ""                     # a picture of the game, for Preview
+    folder: str = ""                    # of a theme: where it is in its archive, below GitHub's own folder
+    pictures: tuple = ()                # of a theme: (the name our menu looks for, the name it has there)
+    size: int = 0                       # of a theme: about how large its archive is, which GitHub does not say
 
 
 DEFAULT = Item("github.com/clockworkpi/warehouse", "https://%s/clockworkpi/warehouse/master/index.json" % RAW, "source")
 OURS = Item("github.com/amd989/gameshell-warehouse", "https://%s/amd989/gameshell-warehouse/master/index.json" % RAW, "source")
 BUILT_IN = (DEFAULT, OURS)
+THEMES = Item("Themes", "https://%s/amd989/gameshell-warehouse/master/themes.json" % RAW, "themes")   # a list of its own: older menus take a theme for a game
 GAMES = ("launcher", "pico8", "tic80")
+PARTS = ("Menu", "sys.py", "wallpaper", "truetype", "config.ini", "background.png", "words.ini")        # what the menu reads of a theme
 
 
 def _json(path, default):
@@ -60,6 +66,12 @@ def _trash(path, folder):
 def _plain(name):
     """A name a list may give to a folder or a cart: one name, not hidden, leading nowhere else."""
     return bool(name) and "/" not in name and "\\" not in name and not name.startswith(".")
+
+
+def _below(folder, name):
+    """This file of a theme, or None when its name is no plain way down from there."""
+    parts = PurePosixPath(name).parts
+    return folder.joinpath(*parts) if parts and all(_plain(p) for p in parts) else None
 
 
 def _cart_name(url):
@@ -120,9 +132,10 @@ class Store:
             return None
         try:
             rows = json.loads(f.read_text())["list"]
-            items = [Item(r["title"], r["file"], r["type"], r.get("shots", "")) for r in rows]
-            return [i for i in items if i.type not in GAMES or _plain(i.title if i.type == "launcher" else _cart_name(i.file))]
-        except (KeyError, TypeError) as x:
+            items = [Item(r["title"], r["file"], r["type"], r.get("shots", ""), r.get("folder", ""), tuple(r.get("pictures", {}).items()),
+                          int(r.get("size", 0))) for r in rows]
+            return [i for i in items if i.type not in (*GAMES, "theme") or _plain(self._name(i))]
+        except (KeyError, TypeError, AttributeError) as x:
             raise ValueError(x)
 
     def read_quietly(self, item):
@@ -139,9 +152,12 @@ class Store:
             if f != self.record:
                 f.unlink()
 
-    # ---- games
+    # ---- games and themes
+    def _name(self, item):
+        return _cart_name(item.file) if item.type in ("pico8", "tic80") else item.title
+
     def folder(self, item):
-        return self.root / item.title
+        return (self.data / "skins" if item.type == "theme" else self.root) / item.title
 
     def _cart(self, item):
         name = _cart_name(item.file)
@@ -149,7 +165,7 @@ class Store:
 
     def where(self, item):
         """What the game is on the card: its folder, or its cart."""
-        return self.folder(item) if item.type == "launcher" else self._cart(item)
+        return self._cart(item) if item.type in ("pico8", "tic80") else self.folder(item)
 
     def installed(self, item):
         return self.where(item).exists()
@@ -166,9 +182,9 @@ class Store:
         """The downloaded archive (or cart) into place. An old copy goes to .Trash, after what the player saved in it was
         carried over. ValueError, and nothing changed, when the archive is broken or leads out of its folder."""
         archive = Path(archive)
-        if not _plain(item.title if item.type == "launcher" else _cart_name(item.file)):
+        if not _plain(self._name(item)):
             raise ValueError("%s leads out of its folder" % item.title)
-        if item.type != "launcher":
+        if item.type in ("pico8", "tic80"):
             to = self._cart(item)
             to.parent.mkdir(parents=True, exist_ok=True)
             if to.exists():
@@ -176,13 +192,17 @@ class Store:
             shutil.move(str(archive), str(to))
             self._note(item, headers)
             return
-        temp, target = self.root / (".%s.new" % item.title), self.folder(item)
+        target = self.folder(item)
+        temp, trash = target.with_name(".%s.new" % item.title), target.with_name(".Trash")
         shutil.rmtree(temp, ignore_errors=True)
         temp.mkdir(parents=True)
         try:
             try:
                 with tarfile.open(archive) as t:
-                    t.extractall(temp, filter="data")       # refuses names and links that lead out
+                    if item.type == "theme":
+                        self._theme(item, t, temp)
+                    else:
+                        t.extractall(temp, filter="data")   # refuses names and links that lead out
             except (tarfile.TarError, OSError, EOFError) as x:
                 raise ValueError(x)
             for f in sorted(temp.rglob("*"), reverse=True):
@@ -197,17 +217,37 @@ class Store:
                     if f.is_file() and not keep.exists() and not _leftover(f.name):       # saves, scores: what the game wrote
                         keep.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(f, keep)
-                _trash(target, self.trash)
+                _trash(target, trash)
             new.rename(target)
         finally:
             shutil.rmtree(temp, ignore_errors=True)
         archive.unlink(missing_ok=True)
         self._note(item, headers)
 
+    def _theme(self, item, t, to):
+        """Of a theme's archive only what the menu reads, its pictures also under the names our menu looks for."""
+        top = PurePosixPath(item.folder).parts
+        for m in t:
+            parts = PurePosixPath(m.name).parts[1:]                                 # GitHub packs a folder of its own around it
+            name, inside = "/".join(parts[len(top):]), parts[:len(top)] == top
+            f = _below(to, name)
+            if not (m.isfile() and inside and f) or parts[len(top)] not in PARTS or f.name.startswith("NotoSans"):      # we bring that font
+                continue
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with t.extractfile(m) as a, open(f, "wb") as b:
+                shutil.copyfileobj(a, b)
+        if not (to / "config.ini").is_file():
+            raise ValueError("there is no theme in it")
+        pairs = [(_below(to, new), _below(to, old)) for new, old in item.pictures]
+        for f, picture in [(new, old.read_bytes()) for new, old in pairs if new and old and old.is_file()]:     # all read before one is written
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.unlink(missing_ok=True)                   # the card keeps the old name when only capitals differ
+            f.write_bytes(picture)
+
     def remove(self, item):
         where = self.where(item)
         if where.exists():
-            _trash(where, self.trash if item.type == "launcher" else where.parent / ".Trash")
+            _trash(where, where.parent / ".Trash")
         self._note(item, None)
 
     def changed(self, item, headers):

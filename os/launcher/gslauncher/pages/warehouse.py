@@ -1,6 +1,7 @@
 """Warehouse: 0.5's store of games on GitHub (docs/os/classic-apps.md, section 3), with the design's fixes: a game is
 installed when its folder is there, Update reaches games, a level starts at its top, Remove asks with the game's name.
-Downloads belong to the launcher (app.downloads), so they go on when the player leaves this page or plays."""
+Downloads belong to the launcher (app.downloads), so they go on when the player leaves this page or plays. Themes are
+listed, downloaded and removed like games; A puts one on."""
 import threading
 from pathlib import Path
 
@@ -8,12 +9,14 @@ import pygame
 
 from gsgames import play, warehouse
 from gsgames.fetch import Failed
-from gsgames.warehouse import BUILT_IN, DEFAULT, GAMES, Item, Store
+from gsgames.warehouse import BUILT_IN, DEFAULT, GAMES, THEMES, Item, Store
 from gslauncher.page import BACK, ICONS, OK, ListPage, Page, Row
+from gslauncher.pages import skins
 
 ADD = Item("Add new warehouse...", "", "add_house")
 TOP_HINTS = {"nav": "Nav", "y": "Update", "x": "Remove", "b": "Back", "a": "Select"}
 FOLDER_HINTS = {"nav": "Nav", "b": "Back", "a": "Select"}
+THINGS = (*GAMES, "theme")                       # what is downloaded, not opened
 GAME_HINTS = {"nav": "Nav", "y": "Preview", "x": "Remove", "b": "Back", "a": "Select"}
 
 
@@ -30,7 +33,7 @@ class Warehouse(ListPage):
     # ---- rows
     @property
     def items(self):
-        return self.levels[-1][1] if self.levels else self.store.houses() + [ADD]
+        return self.levels[-1][1] if self.levels else [*self.store.houses(), THEMES, ADD]
 
     def enter(self):
         self.show()
@@ -38,7 +41,7 @@ class Warehouse(ListPage):
     def show(self, top=False):
         """The rows of the level shown; top: the choice goes to the first row (a new level)."""
         items = self.items
-        self.hints = TOP_HINTS if not self.levels else GAME_HINTS if any(i.type in GAMES for i in items) else FOLDER_HINTS
+        self.hints = TOP_HINTS if not self.levels else GAME_HINTS if any(i.type in THINGS for i in items) else FOLDER_HINTS
         self.set_rows([self._row(i) for i in items])
         if top:
             self.choose(0)
@@ -47,12 +50,14 @@ class Warehouse(ListPage):
     def _row(self, i):
         if i.type == "add_house":
             return Row(i.title, icon=(ICONS % "add", 0), data=i, do=self._add)
+        if i.type == "themes":
+            return Row("Theme Manager", icon=(ICONS % "ware", 0), data=i, do=lambda: self._open(i))
         if i.type in ("source", "dir"):
             grey = i.type == "dir" and self.store.read_quietly(i) is None
             return Row(i.title, icon=(ICONS % "ware", 0), raw=True, readonly=grey, data=i, do=lambda: self._open(i))
         here = self.store.installed(i)
         return Row(i.title, icon=(ICONS % ("app" if here else "appdling"), 0), raw=True, readonly=not here,
-                   value=self._value(i), data=i, do=lambda: self._game(i))
+                   active=i.type == "theme" and self._worn(i), value=self._value(i), data=i, do=lambda: self._game(i))
 
     def _value(self, i):
         d = self.app.downloads if self.app else None
@@ -93,15 +98,15 @@ class Warehouse(ListPage):
             self.levels.pop()
             self.show(top=True)
         elif name == "y" and item:
-            if not self.levels and item.type == "source":
+            if item.type in ("source", "themes"):
                 self.store.forget(item)
                 self.app.say("Done")
-            elif item.type in GAMES and item.shots:
+            elif item.type in THINGS and item.shots:
                 self.app.push(Preview(item, self.store, self.get))
         elif name == "x" and item:
             if not self.levels and item.type == "source" and item not in BUILT_IN:
                 self.app.ask("Remove %s?" % item.title, "Yes", lambda: (self.store.remove_house(item), self.show()), title="Are you sure?")
-            elif item.type in GAMES and self.store.installed(item):
+            elif item.type in THINGS and self.store.installed(item):
                 self.app.ask("Remove %s?" % item.title, "Yes", lambda: self._remove(item), title="Are you sure?")
         else:
             super().key(name)
@@ -119,12 +124,15 @@ class Warehouse(ListPage):
     def _game(self, item):
         d = self.app.downloads
         if d.percent(item.file) is not None:
-            return self.app.say("Getting the game now", 0.8)
+            return self.app.say("Getting the %s now" % ("theme" if item.type == "theme" else "game"), 0.8)
         reason = self.store.known(item)
         if reason:
             return self.app.say(reason)
         if not self.store.installed(item):
             return self._download(item)
+        if item.type == "theme":
+            skins.choose(self.app, self.store.where(item))
+            return self.show()
         if item.file in self.new:
             return self.app.ask("Update %s?" % item.title, "Yes", lambda: self._download(item))
         self._play(item)
@@ -133,10 +141,15 @@ class Warehouse(ListPage):
         self.new.discard(item.file)
         self.said.discard(item.file)
         self.app.downloads.start(item.file, item.file, self.store.cached(item.file),
-                                 lambda archive, headers: self.store.install(item, archive, headers))
+                                 lambda archive, headers: self.store.install(item, archive, headers), item.size)
         self.show()
 
+    def _worn(self, item):
+        return self.app is not None and self.app.state.get("skin", "") == str(self.store.where(item))
+
     def _remove(self, item):
+        if item.type == "theme" and self._worn(item):
+            skins.choose(self.app, None)
         self.store.remove(item)
         self.show()
 
@@ -161,7 +174,7 @@ class Warehouse(ListPage):
         d, changed = self.app.downloads, False
         for i, r in enumerate(self.rows):
             item = r.data
-            if item is None or item.type not in GAMES:
+            if item is None or item.type not in THINGS:
                 continue
             failed = d.failed(item.file)
             if failed and item.file not in self.said:
@@ -217,8 +230,18 @@ class Loading(Page):
         c.text(((320 - c.measure(text, "varela", 18)[0]) / 2, 98), text, "varela", 18, "Text")
 
 
+def _fitting(s, most=(320, 195)):
+    """A picture larger than the page, made as large as it."""
+    scale = min(m / n for m, n in zip(most, s.get_size()))
+    if scale >= 1:
+        return s
+    whole = pygame.Surface(s.get_size(), pygame.SRCALPHA, 32)
+    whole.blit(s, (0, 0))
+    return pygame.transform.smoothscale(whole, [max(1, round(n * scale)) for n in s.get_size()])
+
+
 class Preview(Page):
-    """0.5's: the game's picture, as big as it is, in the middle; "Loading" while it comes."""
+    """0.5's: the game's picture, as big as it is when it fits, in the middle; "Loading" while it comes."""
     title, hints, nap = "Preview", {"nav": "Nav.", "b": "Back"}, 0.3
 
     def __init__(self, item, store, get):
@@ -243,7 +266,7 @@ class Preview(Page):
     def tick(self, now):
         if self.picture is None and self.file.is_file():
             try:
-                self.picture = pygame.image.load(str(self.file))
+                self.picture = _fitting(pygame.image.load(str(self.file)))
             except pygame.error:
                 return False
             return True

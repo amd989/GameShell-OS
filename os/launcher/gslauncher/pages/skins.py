@@ -35,6 +35,21 @@ def wear(app, folder):
         shutil.rmtree(part, ignore_errors=True)
 
 
+def choose(app, folder):
+    """Puts this skin on and remembers it, or says that it cannot be used. None: the default one."""
+    path = str(folder) if folder else ""
+    if path == app.state.get("skin", ""):
+        return
+    try:
+        works = wear(app, folder)
+    except OSError:
+        works = False
+    if works:
+        app.state.set("skin", path)
+    else:
+        app.say("This skin cannot be used.")
+
+
 class Skins(ListPage):
     title, hints = "Skin selection", {"nav": "Nav", "x": "Scan", "b": "Back", "a": "Select"}
 
@@ -46,18 +61,8 @@ class Skins(ListPage):
                        for name, folder in found])
 
     def _choose(self, folder):
-        path = str(folder) if folder else ""
-        if path == self.app.state.get("skin", ""):
-            return
-        try:
-            works = wear(self.app, folder)
-        except OSError:
-            works = False
-        if works:
-            self.app.state.set("skin", path)
-            self.enter()
-        else:
-            self.app.say("This skin cannot be used.")
+        choose(self.app, folder)
+        self.enter()
 
     def key(self, name):
         if name == "x":

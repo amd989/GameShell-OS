@@ -36,3 +36,10 @@ Choices made while building, each with what it costs if it was wrong. What was s
 11. **Our own warehouse, github.com/amd989/gameshell-warehouse, is built in, second after ClockworkPi's** (owner,
     2026-12-23). It cannot be removed, and one that was added by hand before is shown once. *A player who does not want
     it sees one row more.*
+12. **Themes are a row of Warehouse with a list of its own, `themes.json` in our warehouse** (owner, 2026-12-28). A menu
+    from before takes a theme in an ordinary list for a cart and puts it among the TIC-80 games, so it must not see one.
+    *Themes of other warehouses are shown when their list has them, but would confuse older menus.*
+13. **A theme is downloaded from its maker's repository, at one commit**: the known ones have no license, so we pass none
+    on. The list says which of its pictures has which name here, and the GameShell copies them. Only what the menu reads is
+    unpacked. *A theme whose maker takes it down cannot be downloaded any more; a newer version needs a new line in the
+    list, and removing and downloading it again.*

@@ -48,7 +48,7 @@ ends any game. Shift+Start and Shift+Select change the volume.
   `saves` and `skins`. Drop files into `games`, `Add games here`.
 - **With the card in a PC.** The `GAMES` part opens like a USB stick. Copy a 0.5 card's games folders as they are.
 - **Warehouse.** Games from ClockworkPi's warehouse and any other you add by its GitHub address, as on 0.5. A few of
-  them do not run here; the page says why.
+  them do not run here; the page says why. Its row `Themes` has themes for the menu, see [Themes](#themes).
 - **Programs you bring yourself.** PICO-8 is sold by Lexaloffle and cannot be included: drop its zip as above. No.909,
   FloppyBird, NyanCat, Planet-Busters and GSPLauncher's games come from your 0.5 card's `games` folder. When something
   is missing, its menu entry says where to drop it.
@@ -230,7 +230,11 @@ Settings, Themes has three looks: Default, as on 0.5, D.E.O.T. and D.E.O.T. Ligh
 icons and lettering, and in English its words for the menu: Retro Games is PLAY there, TinyCloud is CONNECT and Utils is
 TOOLS. The boot picture stays ours. D.E.O.T.'s own light version could not be found, so the light one here is new.
 
-Themes made for 0.5 work here. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on
+Warehouse, Themes has themes other people made: A downloads one, A again puts it on, Y shows a picture and X removes it.
+They come straight from their makers' pages on GitHub and are then in Settings, Themes too. The first time one is put on
+can take some seconds.
+
+Other themes made for 0.5 work here as well. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on
 `GAMES`), so that its `config.ini` is at `skins/<theme>/config.ini`. A 0.5 card has its own in `/home/cpi/skins`. Then
 choose one in Settings, Themes. A theme may also have:
 
