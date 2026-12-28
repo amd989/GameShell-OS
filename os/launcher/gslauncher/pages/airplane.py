@@ -49,10 +49,11 @@ class Airplane(Page):
         c.box((145, 23, 150, 93), "Text", 8, border=1)
         pygame.draw.polygon(c.surface, paper, ((146, 70), (137, 78), (146, 86)))
         pygame.draw.lines(c.surface, c.theme.color("Text"), False, ((145, 70), (137, 78), (145, 86)))
+        ink = c.theme.seen("Text", paper, (83, 83, 83), 150)                # this bubble is light in every skin
         if self.on is not None:
             lines = c.wrapped(c.lang.tr("All radio is off" if self.on else "Wi-Fi and Bluetooth may be used"), "varela", 15, 130)
             for i, l in enumerate(lines[:4]):
-                c.text((220, 70 - 10 * len(lines) + 20 * i), l, "varela", 15, "Text", align="center")
+                c.text((220, 70 - 10 * len(lines) + 20 * i), l, "varela", 15, ink, align="center")
 
 
 def open(app):

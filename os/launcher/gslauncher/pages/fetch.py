@@ -79,7 +79,7 @@ class Fetch(Page):
             return
         c.text((15, 60), tr("Downloading..."), "varela", 15, "Text")
         c.box((15, 100, 290, 14), "Line", 1)
-        c.box((15, 100, int(290 * min(1.0, self.done / max(1, self.total))), 14), "Front")
+        c.box((15, 100, int(290 * min(1.0, self.done / max(1, self.total))), 14), c.theme.seen("Front", "Line"))
 
 
 def open(app, row, data):

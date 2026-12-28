@@ -103,6 +103,14 @@ def test_a_clear_background_lets_the_white_through(skin):
     assert c.surface.get_at((9, 9))[:3] == (0x10, 0x20, 0x30)
 
 
+def test_a_background_too_large_for_the_memory_is_none(skin):
+    folder = skin("")
+    pygame.image.save(pygame.Surface((3000, 2000)), str(folder / "background.png"))
+    c = Canvas(Theme(folder, DEFAULT), Lang(LANGS, ""))
+    c.paper()
+    assert c.surface.get_at((9, 9))[:3] == (255, 255, 255)
+
+
 def test_a_damaged_background_is_none(skin):
     folder = skin("")
     (folder / "background.png").write_bytes(b"no picture")
@@ -120,6 +128,14 @@ def test_a_skins_words_are_for_english(skin):
     assert english.lang.tr("%s GB of %s GB used") % (1, 2)              # words that lack a place for a number would break the page
     english.use(Theme(None, DEFAULT), english.lang)
     assert english.lang.tr("Settings") == "Settings"
+
+
+@pytest.mark.parametrize("bad", ["LOW, %s left of 100%", "%s LEFT %\\n", "LOW", "%s %s", "%d LEFT", "%(x)s"])
+def test_words_that_cannot_be_filled_in_are_not_used(skin, bad):
+    folder, sentence = skin(""), "The battery is low: %s left"
+    (folder / "words.ini").write_text("[Langs]\n%s=%s\nSettings=100%%\n" % (sentence, bad), encoding="utf-8")
+    lang = Canvas(Theme(folder, DEFAULT), Lang(LANGS, "")).lang
+    assert lang.tr(sentence) % "5 %" == "The battery is low: 5 % left"
 
 
 def test_damaged_words_are_none(skin):

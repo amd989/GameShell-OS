@@ -234,7 +234,7 @@ Themes made for 0.5 work here. Copy each theme's whole folder into `skins`, over
 `GAMES`), so that its `config.ini` is at `skins/<theme>/config.ini`. A 0.5 card has its own in `/home/cpi/skins`. Then
 choose one in Settings, Themes. A theme may also have:
 
-- `background.png`: a picture behind the pages, 320x240, as on 0.5.
+- `background.png`: a picture behind the pages, 320x240, as on 0.5. One larger than 1920x1080 is not shown.
 - `words.ini`: its own words, in English only. One line for each, `Retro Games=PLAY`, below a first line `[Langs]`. The
   words it can change are in `/usr/share/gameshell/langs/00_English.ini`, and the names in the menu.
 

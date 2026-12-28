@@ -48,6 +48,7 @@ class Canvas:
                     s.blit(back if back.get_size() == s.get_size() else pygame.transform.smoothscale(back, s.get_size()), (0, 0))
             except (ValueError, pygame.error):
                 s = None
+            self.theme.icons.pop(("background.png", None), None)            # only the one in the right size is kept
             self._papers[whole] = s
         s = self._papers[whole]
         self.papered = bool(s)

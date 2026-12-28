@@ -14,6 +14,7 @@ from gslauncher import bars
 from gslauncher.lang import Lang, languages
 from gslauncher.page import Entry, IconPage
 from gslauncher.pages import about, airplane, brightness, buttons, games, languages as language_page, notification, settings, skins, sound, storage, timezone, wifi
+from gslauncher.theme import Theme
 
 
 @pytest.fixture
@@ -302,6 +303,31 @@ def test_a_skin_that_breaks_the_launcher_is_taken_back(app, monkeypatch):
     monkeypatch.setattr(app.canvas, "use", use)
     app.press(*[DOWN] * 3, A)
     assert app.theme is old and app.canvas.theme is old and app.state.get("skin", "") == "" and "cannot be used" in app.message
+
+
+@pytest.mark.parametrize("killed", [False, True])
+def test_a_refused_skin_does_not_take_the_place_of_the_one_in_use(app, monkeypatch, killed):
+    """Both from the GAMES drive, where only one is kept on the system."""
+    for name, color in (("Aa", "#ff0000"), ("Bb", "#0000ff")):
+        (app.data / "skins" / name).mkdir(parents=True)
+        (app.data / "skins" / name / "config.ini").write_text("[Colors]\nFront = %s\n" % color)
+    skins.open(app)
+    app.press(*[DOWN] * 3, A)
+    good = app.theme
+    def use(theme=None, lang=None):
+        if killed:
+            raise KeyboardInterrupt
+        return False
+    monkeypatch.setattr(app, "use", use)
+    if killed:
+        with pytest.raises(KeyboardInterrupt):
+            app.press(DOWN, A)
+    else:
+        app.press(DOWN, A)
+    assert app.state.get("skin", "") == str(app.data / "skins/Aa") and app.theme is good
+    at_the_next_start = skins.place(app.user, app.data, app.state.get("skin", ""))
+    assert Theme(at_the_next_start, DEFAULT).color("Front") == (255, 0, 0)
+    assert [d.name for d in at_the_next_start.parent.iterdir() if d.name.startswith("skin")] == ["skin"]
 
 
 def test_a_skin_with_pictures_of_another_size(app):

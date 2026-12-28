@@ -210,8 +210,8 @@ class Library(ListPage):
 
 
 def ink(theme):
-    """What the display is drawn with on its black: the white, or the text's colour in a dark skin."""
-    return "Text" if theme.dark else "White"
+    """What the display is drawn with on its black: the white, or the text's colour where the two are alike."""
+    return theme.seen("White", "Black")
 
 
 class Rta(Page):

@@ -34,7 +34,7 @@ class Lang:
 
     def wear(self, words):
         """A skin's own words, in English only. One with other places for numbers and names would break its sentence."""
-        places = lambda text: re.findall(r"%.", text.replace("%%", ""))
+        places = lambda text: re.findall(r"%.?", text.replace("%%", ""), re.DOTALL)         # also a % that nothing follows
         self.words = {k: v for k, v in words.items() if places(v) == places(self.texts.get(k, k))} if self.file == ENGLISH else {}
 
     def tr(self, text):

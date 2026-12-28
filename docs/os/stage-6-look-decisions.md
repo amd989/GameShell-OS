@@ -20,3 +20,7 @@ costs if it is wrong.
    pictures still match. *A theme that wants invisible bars does not get them.*
 8. **D.E.O.T.'s manners are not part of the look:** its lists went around at the ends and jumped with Left and Right. *Someone
    who misses them.*
+9. **A picture in a theme with more dots than full HD is not loaded** (other kinds than PNG: more than 500 kB). It would take
+   the memory the games need. *A theme with a photo as its background shows its plain colour instead.*
+10. **A theme from the GAMES drive replaces the kept copy only after it has worked once.** One that is refused, or ends the
+    menu, is not there at the next start. *None.*

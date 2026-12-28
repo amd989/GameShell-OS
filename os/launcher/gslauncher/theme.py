@@ -3,6 +3,7 @@ have, or has broken, comes from the default one."""
 import configparser
 import math
 import re
+import struct
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,6 +18,26 @@ COLORS = {"High": (51, 166, 255), "Text": (83, 83, 83), "ReadOnlyText": (130, 13
 FONTS = {"varela": "VarelaRound-Regular", "veramono": "VeraMono"}
 VERA = Path("/usr/share/fonts/truetype/ttf-bitstream-vera/VeraMono.ttf")
 CJK = Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
+
+
+MOST = 2_100_000                                    # dots in a picture, as in full HD: a larger one takes the memory the games need
+
+
+def _load(file):
+    """A picture, unless it is too large: what its first bytes say, or for other kinds than PNG the size of the file."""
+    with open(file, "rb") as f:
+        head = f.read(24)
+    if head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) == 24:
+        w, h = struct.unpack(">II", head[16:])
+        large = w * h > MOST
+    else:
+        large = file.stat().st_size > 500_000
+    if large:
+        raise ValueError("too large")
+    s = pygame.image.load(str(file))
+    same = pygame.Surface(s.get_size(), pygame.SRCALPHA, 32)        # one kind for all, which is drawn fast
+    same.blit(s, (0, 0))
+    return same
 
 
 class Font:
@@ -82,19 +103,18 @@ class Theme:
         """This colour, or the other one when it cannot be told from what it is drawn on."""
         return name if math.dist(self.color(name), self.color(on)) >= least else other
 
-    def icon(self, name):
-        """A picture by its place in a skin, or None."""
-        if name not in self.icons:
-            self.icons[name] = None
+    def icon(self, name, most=None):
+        """A picture by its place in a skin, or None. One larger than `most` dots is made that size."""
+        if (name, most) not in self.icons:
+            self.icons[name, most] = None
             for f in self.folders:
                 try:
-                    s = pygame.image.load(str(f / name))
-                    self.icons[name] = pygame.Surface(s.get_size(), pygame.SRCALPHA, 32)        # one kind for all, which is drawn fast
-                    self.icons[name].blit(s, (0, 0))
+                    s = _load(f / name)
+                    self.icons[name, most] = pygame.transform.smoothscale(s, (most, most)) if most and max(s.get_size()) > most else s
                     break
-                except (OSError, pygame.error):
+                except (OSError, ValueError, pygame.error):
                     continue
-        return self.icons[name]
+        return self.icons[name, most]
 
     def font(self, kind, size, face=0):
         key = (kind, size, face)

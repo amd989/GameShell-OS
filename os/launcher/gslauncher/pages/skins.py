@@ -16,15 +16,25 @@ def place(user, data, chosen):
     return user / ".local/share/gameshell/skin" if Path(chosen).is_relative_to(data) else Path(chosen)
 
 
-def fetch(user, data, folder):
-    new = place(user, data, str(folder) if folder else "")
-    if new and new != folder:
-        part = new.with_name("skin.part")
+def wear(app, folder):
+    """Shows this skin. True: it works. The copy of the one in use is replaced only after that: a skin that is refused, or
+    ends the launcher, must not be there at the next start."""
+    new = place(app.user, app.data, str(folder) if folder else "")
+    if not new or new == folder:
+        return app.use(theme=Theme(new, app.default_skin))
+    part = new.with_name("skin.part")
+    try:
         shutil.rmtree(part, ignore_errors=True)
         shutil.copytree(folder, part, ignore=shutil.ignore_patterns("NotoSans*", ".*"), copy_function=shutil.copyfile)
+        theme = Theme(part, app.default_skin)
+        if not app.use(theme=theme):
+            return False
         shutil.rmtree(new, ignore_errors=True)
         part.rename(new)
-    return new
+        theme.folders[0] = new                      # what it has not read yet is there now
+        return True
+    finally:
+        shutil.rmtree(part, ignore_errors=True)
 
 
 class Skins(ListPage):
@@ -42,7 +52,7 @@ class Skins(ListPage):
         if path == self.app.state.get("skin", ""):
             return
         try:
-            works = self.app.use(theme=Theme(fetch(self.app.user, self.app.data, folder), self.app.default_skin))
+            works = wear(self.app, folder)
         except OSError:
             works = False
         if works:

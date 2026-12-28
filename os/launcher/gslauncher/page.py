@@ -118,7 +118,7 @@ class IconPage(Page):
             x, y = self._x(i, width) - scroll, 97.5 - up
             if not -60 < x < width + 60:
                 continue
-            icon = c.theme.icon(e.icon) if isinstance(e.icon, str) else e.icon
+            icon = c.theme.icon(e.icon, 80) if isinstance(e.icon, str) else e.icon
             if icon:
                 if max(icon.get_size()) > 80:
                     icon = e.icon = pygame.transform.smoothscale(icon, (80, 80))
