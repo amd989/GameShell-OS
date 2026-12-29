@@ -4,10 +4,11 @@ A current system for the [ClockworkPi GameShell](https://github.com/clockworkpi/
 everything ClockworkOS 0.5 can do, with updates from Settings.
 
 **[Download the latest release](https://github.com/amd989/GameShell-OS/releases/latest)**, then read
-[the guide](docs/guide.md): writing the card, adding games, updates, SSH, and what differs from 0.5. Releases marked
+[the wiki](https://github.com/amd989/GameShell-OS/wiki): writing the card, adding games, updates, SSH, and what differs from 0.5. Releases marked
 "Pre-release" are testing builds nobody has tried yet.
 
-- [The guide](docs/guide.md)
+- [The wiki](https://github.com/amd989/GameShell-OS/wiki): how to install and use it, with pictures
+- [The guide](docs/guide.md): the same on one page
 - [What it is meant to be](docs/superpowers/specs/2026-12-12-gameshell-os-design.md)
 - [How to build it](os/README.md)
 - [Who made the emulators, and their licenses](docs/os/licenses.md)
