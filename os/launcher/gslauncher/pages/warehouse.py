@@ -64,7 +64,7 @@ class Warehouse(ListPage):
         percent = d and d.percent(i.file)
         if percent is not None:
             return "Waiting" if d.waiting(i.file) else "%d%%" % percent
-        return "New" if i.file in self.new else ""
+        return "New" if i.file in self.new else "by " + i.author if i.type == "theme" and i.author else ""
 
     # ---- levels
     def _open(self, item):

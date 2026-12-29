@@ -28,6 +28,7 @@ class Item:
     folder: str = ""                    # of a theme: where it is in its archive, below GitHub's own folder
     pictures: tuple = ()                # of a theme: (the name our menu looks for, the name it has there)
     size: int = 0                       # of a theme: about how large its archive is, which GitHub does not say
+    author: str = ""                    # who made it
 
 
 DEFAULT = Item("github.com/clockworkpi/warehouse", "https://%s/clockworkpi/warehouse/master/index.json" % RAW, "source")
@@ -35,6 +36,7 @@ OURS = Item("github.com/amd989/gameshell-warehouse", "https://%s/amd989/gameshel
 BUILT_IN = (DEFAULT, OURS)
 THEMES = Item("Themes", "https://%s/amd989/gameshell-warehouse/master/themes.json" % RAW, "themes")   # a list of its own: older menus take a theme for a game
 GAMES = ("launcher", "pico8", "tic80")
+REFUSED = set('<>:"|?*')                              # in a name: the GAMES part, made for PCs, cannot keep it
 PARTS = ("Menu", "sys.py", "wallpaper", "truetype", "config.ini", "background.png", "words.ini")        # what the menu reads of a theme
 
 
@@ -133,7 +135,7 @@ class Store:
         try:
             rows = json.loads(f.read_text())["list"]
             items = [Item(r["title"], r["file"], r["type"], r.get("shots", ""), r.get("folder", ""), tuple(r.get("pictures", {}).items()),
-                          int(r.get("size", 0))) for r in rows]
+                          int(r.get("size", 0)), r.get("author", "")) for r in rows]
             return [i for i in items if i.type not in (*GAMES, "theme") or _plain(self._name(i))]
         except (KeyError, TypeError, AttributeError) as x:
             raise ValueError(x)
@@ -231,7 +233,7 @@ class Store:
             parts = PurePosixPath(m.name).parts[1:]                                 # GitHub packs a folder of its own around it
             name, inside = "/".join(parts[len(top):]), parts[:len(top)] == top
             f = _below(to, name)
-            if not (m.isfile() and inside and f) or parts[len(top)] not in PARTS or f.name.startswith("NotoSans"):      # we bring that font
+            if not (m.isfile() and inside and f) or parts[len(top)] not in PARTS or REFUSED & set(name) or f.name.startswith("NotoSans"):      # we bring that font
                 continue
             f.parent.mkdir(parents=True, exist_ok=True)
             with t.extractfile(m) as a, open(f, "wb") as b:

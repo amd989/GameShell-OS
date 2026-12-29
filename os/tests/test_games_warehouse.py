@@ -301,6 +301,8 @@ def test_a_theme_in_a_list_says_where_it_is_and_which_pictures_it_has(store):
     row = {"title": "Kawaii", "type": "theme", "file": theme().file, "folder": "kawaii", "pictures": {"Menu/GameShell/TinyCloud.png": "Menu/GameShell/Connect.png"}}
     f.write_text(json.dumps({"list": [row, row | {"title": "../games"}, row | {"title": ".hidden"}]}))
     assert store.read(THEMES) == [theme("kawaii", [("Menu/GameShell/TinyCloud.png", "Menu/GameShell/Connect.png")])]
+    f.write_text(json.dumps({"list": [row | {"author": "jigglycrumb"}]}))
+    assert store.read(THEMES)[0].author == "jigglycrumb"
     f.write_text(json.dumps({"list": [row | {"pictures": ["x"]}]}))
     with pytest.raises(ValueError):
         store.read(THEMES)
@@ -314,6 +316,12 @@ def test_a_theme_goes_into_skins_without_what_a_theme_does_not_need(store, tmp_p
     assert sorted(f.relative_to(to).as_posix() for f in to.rglob("*") if f.is_file()) == [
         "Menu/GameShell/Connect.png", "config.ini", "sys.py/gameshell/icons/sys.png", "truetype/VeraMono.ttf"]
     assert [d.name for d in (store.data / "skins").iterdir()] == ["Kawaii"]
+
+
+def test_a_file_whose_name_the_card_cannot_keep_is_left_out(store, tmp_path):
+    a = themed(tmp_path, **{"Menu/GameShell/GameSH>.png": b"x", "Menu/What?/a.png": b"x"})
+    store.install(theme(), a, {})
+    assert [f.name for f in (store.data / "skins/Kawaii/Menu").rglob("*")] == ["GameShell", "Connect.png"]
 
 
 def test_a_theme_in_a_folder_of_its_archive(store, tmp_path):

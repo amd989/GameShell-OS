@@ -43,3 +43,7 @@ Choices made while building, each with what it costs if it was wrong. What was s
     on. The list says which of its pictures has which name here, and the GameShell copies them. Only what the menu reads is
     unpacked. *A theme whose maker takes it down cannot be downloaded any more; a newer version needs a new line in the
     list, and removing and downloading it again.*
+14. **The list names who made each theme**, beside it on the GameShell and with links in our warehouse (owner, 2026-12-28:
+    "are we able to give credit to these people?"). That is the designer, not who put it on GitHub. *None.*
+15. **Pirate is not in the list**: it is only on its maker's Google Drive and has no license. *A player who wants it copies
+    it into `skins` by hand; with its wide letters the outer keys of the keyboard are cut off.*

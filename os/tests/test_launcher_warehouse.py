@@ -35,7 +35,7 @@ def until(app, true, seconds=5):
 def listed(store, item, rows):
     f = store.cached(item.file)
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"list": [{"title": r.title, "file": r.file, "type": r.type, "shots": r.shots} for r in rows]}))
+    f.write_text(json.dumps({"list": [{"title": r.title, "file": r.file, "type": r.type, "shots": r.shots, "author": r.author} for r in rows]}))
 
 
 class Net:
@@ -264,7 +264,7 @@ def test_warehouse_top_picture(app):
 
 
 # ---- themes
-RED = Item("Red", "https://codeload.github.com/a/red/tar.gz/0123abc", "theme", "https://x/red.png")
+RED = Item("Red", "https://codeload.github.com/a/red/tar.gz/0123abc", "theme", "https://x/red.png", author="stingray")
 BLUE = Item("Blue", "https://codeload.github.com/a/blue/tar.gz/0123abc", "theme")
 
 
@@ -297,6 +297,16 @@ def test_a_theme_is_downloaded_then_put_on(app, monkeypatch):
     app.back()
     skins.open(app)
     assert [r.label for r in app.page.rows if r.active] == ["Red"]
+
+
+def test_a_themes_maker_is_named(app):
+    themes(app)
+    assert [r.value for r in app.page.rows] == ["by stingray", ""]
+    app.net.hold = threading.Event()
+    app.press(A)
+    until(app, lambda: app.page.rows[0].value == "0%")
+    app.net.hold.set()
+    until(app, lambda: app.page.rows[0].value == "by stingray")
 
 
 def test_a_theme_that_is_on_is_not_put_on_again(app, monkeypatch):

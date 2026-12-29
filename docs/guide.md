@@ -228,11 +228,14 @@ power goes. Save your game before a long break, and switch the GameShell off if 
 
 Settings, Themes has three looks: Default, as on 0.5, D.E.O.T. and D.E.O.T. Light. The last two bring D.E.O.T.'s colours,
 icons and lettering, and in English its words for the menu: Retro Games is PLAY there, TinyCloud is CONNECT and Utils is
-TOOLS. The boot picture stays ours. D.E.O.T.'s own light version could not be found, so the light one here is new.
+TOOLS. The boot picture stays ours. D.E.O.T.'s own light version could not be found, so the light one here is new. D.E.O.T.'s
+look comes from ClockworkPi's [launcher_deot](https://github.com/clockworkpi/launcher_deot), by hi80482 and cuu, and
+javelinface's D.E.O.T. V2 card.
 
 Warehouse, Themes has themes other people made: A downloads one, A again puts it on, Y shows a picture and X removes it.
 They come straight from their makers' pages on GitHub and are then in Settings, Themes too. The first time one is put on
-can take some seconds.
+can take some seconds. The list names who made each one: CanisMinor by canisminor1990, Greey by domichal, Kawaii by
+jigglycrumb and OP1 by stingray, with links [in our warehouse](https://github.com/amd989/gameshell-warehouse). Thank you!
 
 Other themes made for 0.5 work here as well. Copy each theme's whole folder into `skins`, over TinyCloud or with the card in a PC (on
 `GAMES`), so that its `config.ini` is at `skins/<theme>/config.ini`. A 0.5 card has its own in `/home/cpi/skins`. Then
