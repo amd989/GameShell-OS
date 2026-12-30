@@ -121,7 +121,8 @@ DevilutionX to Home.
    Battle.net release).
 2. Drop them into `games/Add games here`, or straight into `games/DevilutionX`.
 3. Start DevilutionX from Home. The first start, and the first after you add a file, unpacks the files once and takes
-   about four minutes: the screen says "Launching" until the game is there. Saves go to `saves/DevilutionX`.
+   a few minutes. The screen says so until the game is there; holding MENU stops it, and the next start begins again.
+   Saves go to `saves/DevilutionX`.
 
 With Hellfire the game takes about 1.6 GB on the card: 0.7 GB of `.mpq` files and 0.9 GB unpacked.
 

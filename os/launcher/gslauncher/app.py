@@ -330,9 +330,10 @@ class App:
             bars.footer(self.canvas, self.page.hints)
 
     # ---- the real thing
-    def play(self, do):
-        """Gives the screen away, does it (a game, a program), and takes the screen back. do() returns an Outcome."""
-        self.say("Launching")
+    def play(self, do, saying=""):
+        """Gives the screen away, does it (a game, a program), and takes the screen back. do() returns an Outcome.
+        saying: what stands there until the program draws, when that takes long."""
+        self.say(saying or "Launching")
         self.draw()
         self.canvas.close()
         try:

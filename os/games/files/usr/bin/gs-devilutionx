@@ -5,10 +5,14 @@
 # diabdat/, hellfire/ and so on, which DevilutionX finds in --data-dir. The tool knows the files by lower-case names
 # only: it reads them through links of those names, kept off the games drive, which may not hold links. The old
 # unpacked/ goes first: it is out of date, and the drive seldom holds two (about 900 MB each).
+# gs-devilutionx --ready <folder>   Changes nothing: ends with 1 when a start would have to unpack first, for minutes.
 DX=${GS_DEVILUTIONX:-/usr/lib/gameshell/devilutionx}
-cd "$1" || exit 1
+ready=
+[ "$1" = --ready ] && ready=1 && shift
+cd "$1" || exit 2
 from=$(stat -c '%s %Y %n' -- *.[mM][pP][qQ] 2>/dev/null; cksum < "$DX/unpack_and_minify_mpq")
 if [ "$(cat unpacked/.from 2>/dev/null)" != "$from" ]; then
+	[ "$ready" ] && exit 1
 	links=$(mktemp -d) || exit 1
 	trap 'rm -rf "$links"' EXIT
 	for f in *.[mM][pP][qQ]; do
@@ -17,5 +21,6 @@ if [ "$(cat unpacked/.from 2>/dev/null)" != "$from" ]; then
 	rm -rf unpacked .unpacking && "$DX/unpack_and_minify_mpq" --output-dir .unpacking "$links"/*.mpq || exit 1
 	echo "$from" > .unpacking/.from && mv .unpacking unpacked || exit 1
 fi
+[ "$ready" ] && exit 0
 mkdir -p "$2" || exit 1
 exec "$DX/devilutionx" --data-dir "$PWD/unpacked" --save-dir "$2"

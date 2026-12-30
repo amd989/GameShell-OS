@@ -2,6 +2,7 @@
 <name>.app names a row of APPS, as <name>.page names a page of the launcher. Rows of programs the player adds say what
 to copy from their 0.5 card, and where."""
 import shutil
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
@@ -32,6 +33,7 @@ class App:
     fallback: str = ""                  # "cage": started again inside cage when it ends at once with an error
     core: str = ""                      # a libretro core: run is the content, started like a game of RetroArch
     extra: str = ""                     # the extra whose package brings its entry of Home (gsgames.extras)
+    opening: str = ""                   # what the screen says when a start takes minutes: "<command> --ready {found}" ends with 1
 
 
 GLES = {"LOVE_GRAPHICS_USE_OPENGLES": "1"}         # LÖVE's desktop OpenGL is not there on this chip
@@ -84,7 +86,8 @@ _ROWS = [
     # is built without libmpq, see its recipe). Keys are DevilutionX's own for the GameShell: B attack, talk; A spell;
     # Y pick up, open; X cast; START menus; L/R health, mana; SELECT with the D-pad moves a pointer.
     App("devilutionx", "DevilutionX", ("gs-devilutionx", "{found}", "{data}/saves/DevilutionX"), needs=("diabdat.mpq",),
-        folder="DevilutionX", home="{home}", drop="DIABDAT.MPQ", extra="devilutionx"),
+        folder="DevilutionX", home="{home}", drop="DIABDAT.MPQ", extra="devilutionx",
+        opening="Unpacking Diablo's files. This takes a few minutes, only once."),
     # 0.5's GSP games, in a browser without a window around it. Its pages read their lists from files, as 0.5's nwjs let them.
     App("gsplauncher", "GSPLauncher", ("cog", "--allow-file-access-from-file-urls=true", "file://{found}/index.html"), needs=("index.html",), folder="GSP",
         copy="games/GSP", cage="wayland", home="{home}"),
@@ -128,6 +131,18 @@ def missing(app, data):
     if not Path(data).is_dir():
         return NO_GAMES
     return "" if where(app, data) else lacking(app)
+
+
+def opening(app, data):
+    """What the launcher says in place of "Launching" while the row starts; "" when this start is a quick one."""
+    if not app.opening:
+        return ""
+    try:
+        r = subprocess.run([app.run[0], "--ready", str(where(app, data))], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return app.opening if r.returncode == 1 else ""
 
 
 def lacking(app):

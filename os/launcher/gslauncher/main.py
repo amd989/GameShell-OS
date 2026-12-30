@@ -67,7 +67,7 @@ class Menu(IconPage):
             elif lacking:
                 self.app.say(lacking)
             else:
-                self.app.play(lambda: play.run_app(row, data))
+                self.app.play(lambda: play.run_app(row, data), apps.opening(row, data))
         elif e.kind == "emulator":
             page("games").open(self.app, menu.emulator(e.path))
         else:

@@ -457,6 +457,30 @@ def test_devilutionx_does_not_start_on_a_half_unpack(tmp_path):
     assert run(game).returncode == 0 and (game / "unpacked/diabdat").is_dir()
 
 
+def test_the_launcher_knows_when_diablos_files_must_be_unpacked(tmp_path, monkeypatch):
+    # "Launching" stood there for minutes, and the owner took it for a crash (2026-12-29)
+    game, row = tmp_path / "games/DevilutionX", apps.APPS["devilutionx"]
+    put(game / "DIABDAT.MPQ", "diablo")
+    run = devilutionx(tmp_path)
+    monkeypatch.setenv("GS_DEVILUTIONX", str(tmp_path / "dx"))
+    monkeypatch.setenv("PATH", "%s:%s" % (SRC / "games/files/usr/bin", os.environ["PATH"]))
+    said = "Unpacking Diablo's files. This takes a few minutes, only once."
+    assert apps.opening(row, tmp_path) == said
+    assert not (tmp_path / "unpacked").exists() and not (tmp_path / "saves").exists()       # asking changes nothing
+    assert run(game).returncode == 0
+    assert apps.opening(row, tmp_path) == ""
+    put(game / "hellfire.mpq", "hellfire")
+    assert apps.opening(row, tmp_path) == said
+
+
+def test_other_programs_have_nothing_to_say_before_they_start(tmp_path, monkeypatch):
+    assert [a.id for a in apps.APPS.values() if a.opening] == ["devilutionx"]
+    assert apps.opening(apps.APPS["2048"], tmp_path) == ""
+    monkeypatch.setenv("PATH", str(tmp_path))           # the starter is not there: the start itself says what is wrong
+    put(tmp_path / "games/DevilutionX/diabdat.mpq", "diablo")
+    assert apps.opening(apps.APPS["devilutionx"], tmp_path) == ""
+
+
 def test_opentyrian_starts_on_the_whole_screen(tmp_path, monkeypatch):
     # its own default is a 640x400 window, which stays black on the bare screen (seen on the device)
     monkeypatch.setattr(apps, "SETTINGS", SRC / "games/files/usr/share/gameshell/apps")

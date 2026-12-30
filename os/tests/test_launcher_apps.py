@@ -109,6 +109,28 @@ def test_which_rows_use_the_games_part():
                     "2048", "gsplauncher", "devilutionx"}
 
 
+def seen_while_starting(app, monkeypatch):
+    """What stands on the screen when the launcher gives it away, and stays there until the program draws."""
+    seen = []
+    monkeypatch.setattr(app.canvas, "close", lambda: seen.append(app.message))
+    app.press(A)
+    return seen
+
+
+def test_a_long_first_start_says_why(world, monkeypatch):
+    monkeypatch.setitem(apps.APPS, "cavestory", App("cavestory", "DevilutionX", ("hurrican",)))
+    monkeypatch.setattr(apps, "opening", lambda row, data: "Unpacking Diablo's files. This takes a few minutes, only once.")
+    assert seen_while_starting(world, monkeypatch) == ["Unpacking Diablo's files. This takes a few minutes, only once."]
+    assert world.started == ["cavestory"] and world.message == ""
+    world.say("Unpacking Diablo's files. This takes a few minutes, only once.")
+    picture("unpacking", world)
+
+
+def test_every_other_start_says_launching(world, monkeypatch):
+    monkeypatch.setitem(apps.APPS, "cavestory", App("cavestory", "Hurrican", ("hurrican",)))
+    assert seen_while_starting(world, monkeypatch) == ["Launching"]
+
+
 # ---- Add games here
 @pytest.fixture
 def lacking(tmp_path, monkeypatch):
